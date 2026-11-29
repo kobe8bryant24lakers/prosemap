@@ -604,8 +604,11 @@ test('a 10 MiB UTF-8 file shares, converges, reconnects and restores from disk',
   const start = '# Synthetic large shared draft\n\nAlpha paragraph.\n\nBravo paragraph.\n\n![Synthetic figure](images/figure.png)\n\n';
   const block = ('合成资料 Synthetic text. '.repeat(80) + '\n\n');
   const ending = '\n\n## Synthetic last section\n';
-  const available = max - Buffer.byteLength(start + ending);
-  const fixture = start + block.repeat(Math.floor(available / Buffer.byteLength(block))) + 'x'.repeat(available % Buffer.byteLength(block)) + ending;
+  const fill = ('x'.repeat(128) + '\n\n').repeat(400).slice(0, 48 * 1024 - start.length - 64);
+  const diagram = '```mermaid\nflowchart LR\n\n A[Synthetic preview boundary] --> B[Whole diagram]\n```\n\n';
+  const prefix = start + fill + '\n\n' + diagram;
+  const available = max - Buffer.byteLength(prefix + ending);
+  const fixture = prefix + block.repeat(Math.floor(available / Buffer.byteLength(block))) + 'x'.repeat(available % Buffer.byteLength(block)) + ending;
   assert.equal(Buffer.byteLength(fixture), max);
   const links = await openCopy(author, service, 'remote', service.origin, { documentFile: fixture });
   await enter(guest, links.edit);
@@ -639,6 +642,8 @@ test('a 10 MiB UTF-8 file shares, converges, reconnects and restores from disk',
   await expect.poll(() => digest(reader), { timeout: 45000 }).toBe(hash(restored));
   const viewer = reader.locator('.shared-workspace');
   await viewer.getByRole('button', { name:'Preview', exact:true }).click();
+  await viewer.getByRole('button', { name:'Next preview section' }).click();
+  await expect(viewer.locator('.mermaid-svg svg').filter({ hasText: 'Synthetic preview boundary' })).toBeVisible();
   await viewer.getByRole('button', { name:'Document outline', exact:true }).click();
   await viewer.locator('.outline-link').filter({ hasText:'Synthetic last section' }).click();
   await expect(viewer.locator('.markdown-body h2')).toHaveText('Synthetic last section');

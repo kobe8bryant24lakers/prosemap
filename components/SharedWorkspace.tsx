@@ -8,10 +8,10 @@ import { languages } from '@codemirror/language-data';
 import { classHighlighter } from '@lezer/highlight';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 import { UndoManager } from 'yjs';
-import { ArrowLeft, Check, Copy, Eye, FileDown, Paperclip, PenLine, Sparkles, UserRoundPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Eye, FileDown, Paperclip, PenLine, Sparkles, UserRoundPlus, Users, Workflow, X } from 'lucide-react';
 import { t, uiMessage, setLocale } from '@/lib/i18n';
 import { useLocale } from '@/lib/use-locale';
-import { safeDocumentName } from '@/lib/editor';
+import { findMermaidTarget, safeDocumentName, type MermaidTarget } from '@/lib/editor';
 import { useModalFocus } from '@/lib/use-modal-focus';
 import { sessionUrl, type SessionLink } from '@/lib/collaboration-address';
 import { SharedSession, type SessionState } from '@/lib/collaboration-session';
@@ -23,6 +23,7 @@ import type { SelectedAttachment } from '@/lib/collaboration-attachments';
 import { captureSharedRange, type SharedRange } from '@/lib/shared-range';
 import SharedAiEditor from './SharedAiEditor';
 import { useSharedModels } from './SharedModels';
+import SharedMermaidWorkbench, { type DiagramDraft } from './SharedMermaidWorkbench';
 
 const statusText = (s: SessionState) => {
   if (s.status === 'denied') return t('此邀请已失效或没有访问权限。');
@@ -41,6 +42,7 @@ function SharedEditor({ session, locked }: { session: SharedSession; locked: boo
   const editor = useRef<EditorView | null>(null);
   const models = useSharedModels();
   const [ai, setAi] = useState<SharedRange | null>(null);
+  const [diagram, setDiagram] = useState<DiagramDraft | null>(null);
   const [toolError, setToolError] = useState('');
   const subscribe = useCallback((cb: () => void) => { session.body.observe(cb); return () => session.body.unobserve(cb); }, [session]);
   const text = useSyncExternalStore(subscribe, () => session.body.toString());
@@ -70,14 +72,25 @@ function SharedEditor({ session, locked }: { session: SharedSession; locked: boo
     if (to - from > 100000) { setToolError(t('AI 单次处理内容不能超过 10 万字符，请先选择较小范围')); return; }
     setToolError(''); setAi(captureSharedRange(session.body, from, to));
   }
+  function openDiagram(target?: MermaidTarget) {
+    if (locked || !session.state.guardedEdits) return;
+    const at = editor.current?.state.selection.main.head ?? session.body.length;
+    const source = session.body.toString();
+    const current = target === undefined ? findMermaidTarget(source, at) : target;
+    if (current && source.slice(current.from, current.to) !== current.fenced) { setToolError(t('预览正在更新，请稍后再打开图表')); return; }
+    setToolError(''); setDiagram({ diagram: current, range: captureSharedRange(session.body, current?.from ?? at, current?.to ?? at) });
+  }
   return <><div className="shared-panes">
     <section className="editor-pane"><header className="pane-header"><span className="pane-title"><PenLine size={15}/>{t('Markdown 正文')}</span>
       <button className="header-button" disabled={locked || !session.state.guardedEdits} title={!session.state.guardedEdits ? t('请先连接新版服务并等待正文同步。') : undefined}
-        onClick={openAi}><Sparkles size={14}/>{t('AI 改写')}</button></header><div ref={host} className="editor-surface"/></section>
-    <section className="preview-pane"><header className="pane-header"><span className="pane-title"><Eye size={15}/>{t('可视化预览')}</span></header>
-      <div className="preview-scroll"><MarkdownPreview markdown={preview} shared/></div></section>
+        onClick={openAi}><Sparkles size={14}/>{t('AI 改写')}</button>
+      <button className="header-button" disabled={locked || !session.state.guardedEdits} onClick={() => openDiagram()}><Workflow size={14}/>{t('Mermaid 可视化画布')}</button></header><div ref={host} className="editor-surface"/></section>
+    <section className="preview-pane"><header className="pane-header"><span className="pane-title"><Eye size={15}/>{t('可视化预览')}</span>
+      <button className="header-button" disabled={locked || !session.state.guardedEdits} onClick={() => openDiagram(null)}><Workflow size={14}/>{t('新建图表')}</button></header>
+      <div className="preview-scroll"><MarkdownPreview markdown={preview} shared onEditMermaid={!locked && session.state.guardedEdits ? openDiagram : undefined}/></div></section>
   </div>{toolError && <p className="collab-error" role="status">{toolError}</p>}
     {ai && !locked && <SharedAiEditor session={session} config={models.config} target={ai} settings={models.openSettings} close={() => setAi(null)}/>}
+    {diagram && !locked && <SharedMermaidWorkbench session={session} draft={diagram} models={models} close={() => setDiagram(null)}/>}
     {models.dialogs}</>;
 }
 

@@ -36,6 +36,8 @@ export const english: Record<string, string> = {
   "连接中断，请重连后核对正文。": "The connection was interrupted. Check the text after reconnecting.",
   "按要求修改": "Edit to instruction",
   "将发送的选区或段落": "Selection or paragraph to send",
+  "共享图表的 AI 只使用本次指令和所选的图表源码。": "Diagram AI uses your instruction and the diagram source you choose to include.",
+  "将图表指令及 {0} 个源码字符发送给 {1}。": "Send the diagram instruction and {0} characters of source to {1}.",
   "指令或问题": "Instruction or question",
   "发送到当前模型？": "Send to the selected model?",
   "确认发送": "Confirm and send",

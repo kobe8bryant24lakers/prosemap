@@ -322,6 +322,46 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await expect(writer.locator('.cm-content')).toHaveText('# Synthetic private guest draft');
 });
 
+test('the shared Mermaid workbench inserts and edits a diagram while another paragraph changes', { timeout: 90000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-diagram-'));
+  const service = await serverProcess('remote', root);
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const owner = await browser.newPage(), writer = await browser.newPage(), reader = await browser.newPage();
+  const links = await openCopy(owner, service, 'remote');
+  await enter(writer, links.edit); await enter(reader, links.read);
+  const room = p => p.locator('.shared-workspace');
+  await expect(room(reader).getByRole('button', { name: 'New diagram' })).toBeDisabled();
+  await expect(room(reader).locator('.diagram-edit-action')).toHaveCount(0);
+  await content(writer).focus();
+  await writer.keyboard.press(process.platform === 'darwin' ? 'Meta+End' : 'Control+End');
+  await room(writer).getByRole('button', { name: 'New diagram' }).click();
+  const bench = p => p.locator('.mermaid-workbench');
+  await bench(writer).getByRole('button', { name: 'Templates', exact: true }).click();
+  await bench(writer).getByRole('button', { name: 'Source', exact: true }).click();
+  const initial = 'flowchart LR\n  A[Synthetic seed] --> B[Review]';
+  await bench(writer).getByLabel('Mermaid source editor').fill(initial);
+  await content(owner).locator('.cm-line').nth(2).click(); await owner.keyboard.insertText(' Outside diagram.');
+  await bench(writer).getByRole('button', { name: 'Apply to document' }).click();
+  await expect.poll(() => source(reader)).toContain(initial);
+  const figure = room(owner).getByRole('figure').filter({ hasText: 'Synthetic seed' });
+  await figure.locator('.diagram-edit-action').click();
+  await bench(owner).getByRole('button', { name: 'Source', exact: true }).click();
+  const changed = initial.replace('Synthetic seed', 'Synthetic revised figure');
+  await bench(owner).getByLabel('Mermaid source editor').fill(changed);
+  await bench(owner).getByRole('button', { name: 'Apply to document' }).click();
+  await expect(room(reader).locator('.markdown-body svg').filter({ hasText: 'Synthetic revised figure' }).first()).toBeVisible();
+  const expected = await source(reader);
+  assert.ok(expected.includes('Outside diagram.') && expected.includes(changed));
+  await service.stop(); await service.start();
+  const fresh = await browser.newPage(); await enter(fresh, links.read);
+  await expect.poll(() => source(fresh)).toBe(expected);
+  const download = fresh.waitForEvent('download'); await room(fresh).getByRole('button', { name: 'Export .md' }).click();
+  assert.equal(readFileSync(await (await download).path(), 'utf8'), expected);
+});
+
 test('shared AI confirms the excerpt and guards proposals against concurrent changes', { timeout: 100000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-ai-'));
   const service = await serverProcess('remote', root);

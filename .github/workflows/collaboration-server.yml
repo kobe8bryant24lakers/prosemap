@@ -30,8 +30,10 @@ jobs:
         include:
           - platform: linux-x64
             os: ubuntu-22.04
+            previous: ProseMap-Server-Linux-x64-v0.17.0.tar.gz
           - platform: windows-x64
             os: windows-2022
+            previous: ProseMap-Server-Windows-x64-v0.17.0.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -44,8 +46,10 @@ jobs:
           cache: npm
       - name: Check that tag and archive version match
         if: github.ref_type == 'tag'
-        run: node -e "if (process.env.GITHUB_REF_NAME !== 'server-v'+require('./package.json').version) process.exit(1)"
+        run: node -e "if (process.env.GITHUB_REF_NAME !== 'server-v'+require('node:fs').readFileSync('collaboration/VERSION','utf8').trim()) process.exit(1)"
       - run: npm ci
+      - name: Check server permissions, invitation expiry and room isolation
+        run: node --experimental-strip-types --test tests/collaboration.test.mjs
       - run: npm run server:stage
       - name: Package offline server with verified runtime
         run: python scripts/package-collaboration-server.py ${{ matrix.platform }}
@@ -53,8 +57,26 @@ jobs:
         run: npx playwright install --with-deps chromium
       - if: runner.os == 'Windows'
         run: npx playwright install chromium
-      - name: Exercise launchers and editing from the extracted archive
-        run: node scripts/test-collaboration-archive.mjs
+      - name: Retrieve the previous public archive for an in-place data upgrade
+        shell: bash
+        run: |
+          mkdir -p artifacts/server-baseline
+          curl --fail --location --silent --show-error --retry 3 --output "artifacts/server-baseline/${{ matrix.previous }}" \
+            "https://github.com/kobe8bryant24lakers/prosemap/releases/download/server-v0.17.0/${{ matrix.previous }}"
+      - name: Test Linux launchers, the private listener, editing and upgrade in an offline namespace
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo unshare --net bash -euc '
+            ip link set lo up
+            ip address add 192.168.1.100/32 dev lo
+            exec sudo -H -u "$SUDO_USER" -- "$1" scripts/test-collaboration-archive.mjs
+          ' -- "$(command -v node)"
+      - name: Test Windows launchers, the private listener, editing and upgrade with a synthetic loopback adapter
+        if: runner.os == 'Windows'
+        env:
+          PROSEMAP_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./scripts/test-collaboration-windows.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: server-${{ matrix.platform }}

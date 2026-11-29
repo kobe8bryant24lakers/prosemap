@@ -1,7 +1,6 @@
 """Build the offline server archive from the Vite/Rolldown stage and official Node distribution."""
 import argparse
 import hashlib
-import json
 import shutil
 import tarfile
 import tempfile
@@ -47,7 +46,7 @@ def runtime_archive(platform):
 
 
 def assemble(platform):
-    version = json.loads((ROOT / "package.json").read_text())["version"]
+    version = (ROOT / "collaboration/VERSION").read_text().strip()
     name = f"ProseMap-Server-v{version}"
     out = ARTIFACTS / "server"
     out.mkdir(parents=True, exist_ok=True)

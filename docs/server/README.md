@@ -6,6 +6,20 @@ Download the Windows x64 ZIP or Linux x64 tar.gz and `SHA256SUMS-server.txt`. On
 
 ## Start
 
+On Windows right-click the ZIP and choose **Extract All**, or use PowerShell:
+
+```powershell
+Expand-Archive -LiteralPath .\ProseMap-Server-Windows-x64-v0.17.0.zip -DestinationPath .
+cd .\ProseMap-Server-v0.17.0
+```
+
+On Linux:
+
+```sh
+tar -xzf ProseMap-Server-Linux-x64-v0.17.0.tar.gz
+cd ProseMap-Server-v0.17.0
+```
+
 1. Open `server.json` in a text editor. The default `http://127.0.0.1:8787` serves this computer only.
 2. For a trusted private network or VPN, set `publicUrl` to the server's actual reachable private address, for example `http://10.20.0.8:8787`. The server binds that IP and port. HTTP transmits the draft and access credentials in cleartext. For private DNS over HTTP, set `publicUrl` to the private name, `listenHost` to a private IP and `trustedHttp` to `true`.
 3. On Windows double-click **start-server.cmd** or run `.\start-server.cmd` in a terminal. On Linux run `./start-server.sh`. Wait for “service ready”. Keep the process running. Ctrl+C stops a foreground server.

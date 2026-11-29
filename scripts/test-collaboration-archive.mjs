@@ -27,7 +27,14 @@ let active, browser;
 async function extract(folder) {
   const dest = join(tmp, folder);
   await mkdir(dest);
-  execFileSync('tar', ['-xf', archive, '-C', dest]);
+  if (windows) {
+    execFileSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+      'Expand-Archive -LiteralPath $env:PROSEMAP_TEST_ZIP -DestinationPath $env:PROSEMAP_TEST_DEST -ErrorAction Stop'], {
+      env: { ...process.env, PROSEMAP_TEST_ZIP: archive, PROSEMAP_TEST_DEST: dest },
+    });
+  } else {
+    execFileSync('tar', ['-xf', archive, '-C', dest]);
+  }
   const pack = join(dest, 'ProseMap-Server-v' + version);
   const node = join(pack, 'runtime', windows ? 'node.exe' : 'node');
   assert.equal(execFileSync(node, ['-p', 'process.version+" "+process.platform+" "+process.arch'], { encoding: 'utf8' }).trim(),
@@ -177,7 +184,7 @@ try {
 
   const certFile = join(tmp, 'synthetic cert.pem'), keyFile = join(tmp, 'synthetic key.pem');
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
-    '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', keyFile, '-out', certFile], { stdio: 'ignore' });
+    '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', 'synthetic key.pem', '-out', 'synthetic cert.pem'], { cwd: tmp, stdio: 'ignore' });
   const ca = await readFile(certFile);
   await start(upgraded, { publicUrl: 'https://127.0.0.1:' + port, certFile, keyFile });
   assert.equal(await status('https://127.0.0.1:' + port, { ca }), 200);

@@ -6,6 +6,20 @@
 
 ## 启动和加入
 
+Windows 可右击 ZIP 选择「全部解压缩」，也可在 PowerShell 中执行以下命令。
+
+```powershell
+Expand-Archive -LiteralPath .\ProseMap-Server-Windows-x64-v0.17.0.zip -DestinationPath .
+cd .\ProseMap-Server-v0.17.0
+```
+
+Linux 在保存压缩包的目录运行以下命令。
+
+```sh
+tar -xzf ProseMap-Server-Linux-x64-v0.17.0.tar.gz
+cd ProseMap-Server-v0.17.0
+```
+
 1. 打开包内的 `server.json`。默认 `publicUrl` 为 `http://127.0.0.1:8787`，仅本机可访问。
 2. 公司内网或受保护的 VPN 可以填服务器实际的私网 IP，例如 `http://10.20.0.8:8787`，服务将监听该 IP 和端口。HTTP 会明文传输正文、创建密钥和邀请。私网 HTTP 域名还需设置私网 IP 的 `listenHost` 以及 `"trustedHttp": true`。
 3. Windows 双击 **start-server.cmd**，也可以在终端运行 `.\start-server.cmd`。Linux 在解压目录运行 `./start-server.sh`。看到 “service ready” 后保留进程运行，前台模式按 Ctrl+C 停止。

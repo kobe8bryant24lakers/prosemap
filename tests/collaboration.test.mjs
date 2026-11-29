@@ -211,6 +211,8 @@ async function verifyRoomPermissions(t, mode, externalOrigin) {
   assert.match(readonly.user.name, /^P\d{1,5}$/);
   assert.equal(readonly.invites, undefined);
   const asset = { path: 'figures/synthetic.txt', data: Buffer.from('Synthetic attachment').toString('base64'), request: 1 };
+  reader.send({ type: 'replace-range', request: 7, original: '', replacement: 'Synthetic denied edit' });
+  assert.equal((await reader.next('replace-result')).error, 'readonly');
   reader.send({ type: 'attachment-put', ...asset });
   assert.equal((await reader.next('attachment-result')).error, 'readonly');
   owner.send({ type: 'attachment-put', ...asset });

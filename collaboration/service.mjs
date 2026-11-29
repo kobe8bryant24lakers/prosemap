@@ -150,7 +150,7 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
           members.set(ws, peer);
           rooms.set(m.room, members);
           const { title, state } = store.snapshot(m.room);
-          send(ws, { type: 'ready', role, title, maxTextBytes: maxSharedTextBytes, attachments: store.attachments(m.room), state: Buffer.from(state).toString('base64'),
+          send(ws, { type: 'ready', role, title, guardedEdits: true, maxTextBytes: maxSharedTextBytes, attachments: store.attachments(m.room), state: Buffer.from(state).toString('base64'),
             vector: Buffer.from(Y.encodeStateVectorFromUpdate(state)).toString('base64'), user,
             invites: role === 'owner' ? store.invitations(m.room) : undefined });
           for (const other of members.values()) {
@@ -174,6 +174,20 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
           peer.cursor = m.cursor == null ? null : { anchor: cursorPoint(m.cursor.anchor), head: cursorPoint(m.cursor.head) };
           peer.clock = m.clock;
           broadcast(room, presence(peer), ws);
+        } else if (m.type === 'replace-range' && validId(m.request)) {
+          const reply = { type: 'replace-result', request: m.request };
+          if (peer.role === 'read') { send(ws, { ...reply, error: 'readonly' }); return; }
+          if (typeof m.original !== 'string' || typeof m.replacement !== 'string' || m.original.length > 100000 || m.replacement.length > 200000) {
+            send(ws, { ...reply, error: 'range-limit' }); return;
+          }
+          try {
+            const diff = store.replaceRange(room, { original: m.original, from: cursorPoint(m.from), to: cursorPoint(m.to) }, m.replacement);
+            if (!diff) { send(ws, { ...reply, error: 'conflict' }); return; }
+            broadcast(room, { type: 'update', data: Buffer.from(diff).toString('base64'), author: peer.client, request: m.request });
+            send(ws, reply);
+          } catch (error) {
+            send(ws, { ...reply, error: error instanceof DocumentLimitError ? error.reason : 'conflict' });
+          }
         } else if ((m.type === 'attachment-get' || m.type === 'attachment-put') && validId(m.request)) {
           const result = { type: 'attachment-result', request: m.request };
           if (!validAttachmentPath(m.path)) { send(ws, { ...result, error: 'invalid' }); return; }

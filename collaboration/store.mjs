@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import * as Y from 'yjs';
 import { maxSharedStateBytes, maxSharedTextBytes } from '../lib/collaboration-limits.ts';
 import { maxAttachmentBytes, maxRoomAttachmentBytes, maxRoomAttachments, validAttachmentPath } from '../lib/collaboration-attachments.ts';
+import { resolveSharedRange } from '../lib/shared-range.ts';
 
 export class DocumentLimitError extends Error {
   constructor(reason) { super(reason); this.reason = reason; }
@@ -114,6 +115,21 @@ export class RoomStore {
   }
 
   // Validate in a disposable document. Only publish/ack after the durable write.
+  replaceRange(room, target, replacement) {
+    const doc = new Y.Doc();
+    try {
+      const body = doc.getText('markdown');
+      Y.applyUpdate(doc, this.snapshot(room).state);
+      const range = resolveSharedRange(body, target);
+      if (!range) return;
+      const vector = Y.encodeStateVector(doc);
+      doc.transact(() => { body.delete(range.from, range.to - range.from); body.insert(range.from, replacement); });
+      const diff = Y.encodeStateAsUpdate(doc, vector);
+      if (!this.apply(room, diff)) throw new Error('Invalid edit');
+      return diff;
+    } finally { doc.destroy(); }
+  }
+
   apply(room, bytes) {
     if (bytes.length > maxSharedStateBytes) throw new DocumentLimitError('history-limit');
     const doc = new Y.Doc();

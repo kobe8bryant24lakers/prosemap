@@ -8,7 +8,7 @@ import { languages } from '@codemirror/language-data';
 import { classHighlighter } from '@lezer/highlight';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 import { UndoManager } from 'yjs';
-import { ArrowLeft, Check, Copy, Eye, FileDown, Paperclip, PenLine, UserRoundPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Eye, FileDown, Paperclip, PenLine, Sparkles, UserRoundPlus, Users, X } from 'lucide-react';
 import { t, uiMessage, setLocale } from '@/lib/i18n';
 import { useLocale } from '@/lib/use-locale';
 import { safeDocumentName } from '@/lib/editor';
@@ -20,6 +20,9 @@ import ConfirmDialog from './ConfirmDialog';
 import { AttachmentDialog } from './SharedAttachments';
 import { SharedFiles } from './SharedAttachmentPreview';
 import type { SelectedAttachment } from '@/lib/collaboration-attachments';
+import { captureSharedRange, type SharedRange } from '@/lib/shared-range';
+import SharedAiEditor from './SharedAiEditor';
+import { useSharedModels } from './SharedModels';
 
 const statusText = (s: SessionState) => {
   if (s.status === 'denied') return t('此邀请已失效或没有访问权限。');
@@ -35,11 +38,15 @@ const statusText = (s: SessionState) => {
 
 function SharedEditor({ session, locked }: { session: SharedSession; locked: boolean }) {
   const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<EditorView | null>(null);
+  const models = useSharedModels();
+  const [ai, setAi] = useState<SharedRange | null>(null);
+  const [toolError, setToolError] = useState('');
   const subscribe = useCallback((cb: () => void) => { session.body.observe(cb); return () => session.body.unobserve(cb); }, [session]);
   const text = useSyncExternalStore(subscribe, () => session.body.toString());
   const preview = useDeferredValue(text);
   useLayoutEffect(() => {
-    const undo = locked ? false : new UndoManager(session.body, { trackedOrigins: new Set() });
+    const undo = locked ? false : new UndoManager(session.body, { trackedOrigins: new Set([session.confirmedEdit]) });
     const view = new EditorView({ parent: host.current!, state: EditorState.create({
       doc: session.body.toString(),
       extensions: [lineNumbers(), drawSelection(), markdown({ codeLanguages: languages }), syntaxHighlighting(classHighlighter),
@@ -47,13 +54,31 @@ function SharedEditor({ session, locked }: { session: SharedSession; locked: boo
         EditorView.contentAttributes.of({ 'aria-label': t('共享 Markdown 正文'), role: 'textbox', 'aria-readonly': String(locked), tabindex: '0' }),
         yCollab(session.body, session.awareness, { undoManager: undo }), Prec.high(keymap.of(locked ? [] : yUndoManagerKeymap)), keymap.of(defaultKeymap)],
     }) });
-    return () => { view.destroy(); if (undo) undo.destroy(); };
+    editor.current = view;
+    return () => { editor.current = null; view.destroy(); if (undo) undo.destroy(); };
   }, [session, locked]);
-  return <div className="shared-panes">
-    <section className="editor-pane"><header className="pane-header"><span className="pane-title"><PenLine size={15}/>{t('Markdown 正文')}</span></header><div ref={host} className="editor-surface"/></section>
+  function openAi() {
+    const selection = editor.current?.state.selection.main;
+    if (!selection || locked) return;
+    const source = session.body.toString();
+    let { from, to } = selection;
+    if (from === to) {
+      const before = source.lastIndexOf('\n\n', Math.max(0, from - 2));
+      const after = source.indexOf('\n\n', from);
+      from = before < 0 ? 0 : before + 2; to = after < 0 ? source.length : after;
+    }
+    if (to - from > 100000) { setToolError(t('AI 单次处理内容不能超过 10 万字符，请先选择较小范围')); return; }
+    setToolError(''); setAi(captureSharedRange(session.body, from, to));
+  }
+  return <><div className="shared-panes">
+    <section className="editor-pane"><header className="pane-header"><span className="pane-title"><PenLine size={15}/>{t('Markdown 正文')}</span>
+      <button className="header-button" disabled={locked || !session.state.guardedEdits} title={!session.state.guardedEdits ? t('请先连接新版服务并等待正文同步。') : undefined}
+        onClick={openAi}><Sparkles size={14}/>{t('AI 改写')}</button></header><div ref={host} className="editor-surface"/></section>
     <section className="preview-pane"><header className="pane-header"><span className="pane-title"><Eye size={15}/>{t('可视化预览')}</span></header>
       <div className="preview-scroll"><MarkdownPreview markdown={preview} shared/></div></section>
-  </div>;
+  </div>{toolError && <p className="collab-error" role="status">{toolError}</p>}
+    {ai && !locked && <SharedAiEditor session={session} config={models.config} target={ai} settings={models.openSettings} close={() => setAi(null)}/>}
+    {models.dialogs}</>;
 }
 
 function CopyLink({ label, value }: { label: string; value: string }) {

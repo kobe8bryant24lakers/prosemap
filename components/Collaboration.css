@@ -62,6 +62,9 @@
 .shared-asset-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-block: 7px; overflow-wrap: anywhere; }
 .shared-asset-list small, .shared-file-preview small, .shared-file-preview img { display: block; }
 .shared-file-preview button { background: transparent; border: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.shared-ai-dialog { width: min(100%, 650px); }
+.shared-ai-source { max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.shared-ai-dialog textarea { width: 100%; min-height: 64px; resize: vertical; padding: 8px; border: 1px solid var(--line-strong); border-radius: 6px; }
 @media (max-width: 680px) {
   .shared-header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
   .shared-identity { order: 1; flex-basis: 100%; }

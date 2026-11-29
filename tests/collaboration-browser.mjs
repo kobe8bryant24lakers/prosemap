@@ -322,6 +322,93 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await expect(writer.locator('.cm-content')).toHaveText('# Synthetic private guest draft');
 });
 
+test('shared AI confirms the excerpt and guards proposals against concurrent changes', { timeout: 100000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-ai-'));
+  const service = await serverProcess('remote', root);
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const owner = await browser.newPage(), writer = await browser.newPage(), reader = await browser.newPage();
+  const links = await openCopy(owner, service, 'remote');
+  const frames = [];
+  writer.on('websocket', socket => socket.on('framesent', frame => frames.push(String(frame.payload))));
+  await enter(writer, links.edit); await enter(reader, links.read);
+  const aiButton = p => p.locator('.shared-workspace').getByRole('button', { name: 'AI rewrite', exact: true });
+  await expect(aiButton(reader)).toBeDisabled();
+  await content(writer).locator('.cm-line').nth(2).click();
+  await aiButton(writer).click();
+  await expect(writer.getByText('Model requests are only available in the ProseMap desktop app')).toBeVisible();
+  await writer.locator('.shared-ai-dialog').getByRole('button', { name: 'Close' }).click();
+  // Emulate only device model IPC after the real browser socket is connected.
+  await writer.evaluate(() => {
+    window.isTauri = true;
+    window.modelFixture = { requests: [], response: '', fail: false };
+    window.__TAURI_INTERNALS__ = {
+      transformCallback: () => 1, unregisterCallback() {},
+      async invoke(command, args) {
+        if (command === 'save_model_profiles' || command === 'model_config_storage') return 'memory';
+        if (command === 'stream_ai') {
+          const fixture = window.modelFixture;
+          fixture.requests.push(args.request.prompt);
+          await new Promise(resolve => { fixture.release = resolve; });
+          if (fixture.fail) throw new Error('Synthetic model failure');
+          args.onEvent.onmessage({ type: 'delta', text: fixture.response });
+          args.onEvent.onmessage({ type: 'done' }); return;
+        }
+        if (command === 'cancel_ai') return;
+        throw new Error('Unexpected synthetic model command');
+      },
+    };
+  });
+  async function openTarget() {
+    await content(writer).locator('.cm-line').nth(2).click();
+    await aiButton(writer).click();
+    return writer.locator('.shared-ai-dialog');
+  }
+  let dialog = await openTarget();
+  await dialog.getByRole('button', { name: 'Model settings' }).click();
+  await writer.getByLabel('Model name', { exact: true }).fill('Synthetic model');
+  await writer.getByLabel('API key', { exact: true }).fill('synthetic-model-only');
+  await writer.getByRole('button', { name: 'Save securely' }).click();
+  await expect(dialog.getByText(/Synthetic model ·/)).toBeVisible();
+  await expect(dialog.locator('pre')).toHaveText('Shared paragraph.');
+  async function run(expected, replacement, fail = false) {
+    await dialog.getByLabel('Instruction or question').fill('Synthetic revision instruction');
+    await writer.evaluate(({ expected, replacement, fail }) => {
+      Object.assign(window.modelFixture, { response: JSON.stringify({ edits: [{ oldText: expected, newText: replacement }] }), fail, release: null });
+    }, { expected, replacement, fail });
+    const before = await writer.evaluate(() => window.modelFixture.requests.length);
+    await expect(dialog.getByRole('button', { name: 'Generate suggestion' })).toBeEnabled();
+    await dialog.getByRole('button', { name: 'Generate suggestion' }).click();
+    assert.equal(await writer.evaluate(() => window.modelFixture.requests.length), before);
+    await writer.getByRole('button', { name: 'Confirm and send' }).click();
+    await expect.poll(() => writer.evaluate(() => Boolean(window.modelFixture.release))).toBe(true);
+    const prompt = await writer.evaluate(() => window.modelFixture.requests.at(-1));
+    assert.ok(prompt.includes(expected)); assert.ok(!prompt.includes('only-local') && !prompt.includes('# Synthetic collaboration fixture'));
+  }
+  await run('Shared paragraph.', 'Synthetic revised paragraph.');
+  await content(owner).locator('.cm-line').first().click(); await owner.keyboard.insertText('Outside ');
+  await writer.evaluate(() => window.modelFixture.release());
+  await dialog.getByRole('button', { name: 'Apply to document' }).click();
+  await expect.poll(() => source(reader)).toContain('Synthetic revised paragraph.');
+  assert.ok((await source(reader)).includes('Outside '));
+  dialog = await openTarget(); await run('Synthetic revised paragraph.', 'Stale proposal.');
+  await content(owner).locator('.cm-line').nth(2).click(); await owner.keyboard.insertText('Concurrent ');
+  await writer.evaluate(() => window.modelFixture.release());
+  await dialog.getByRole('button', { name: 'Apply to document' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('target text changed');
+  assert.ok(!(await source(owner)).includes('Stale proposal.'));
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  const beforeFailure = await source(reader);
+  dialog = await openTarget(); await run('Concurrent', 'Any', true);
+  await writer.evaluate(() => window.modelFixture.release());
+  await expect(dialog.getByRole('alert')).toContainText('Synthetic model failure');
+  assert.equal(await source(reader), beforeFailure);
+  assert.ok(frames.some(frame => JSON.parse(frame).type === 'replace-range'));
+  assert.ok(frames.every(frame => !frame.includes('synthetic-model-only') && !frame.includes('Synthetic revision instruction')));
+});
+
 test('selected referenced images and subsequently attached files reach authorized readers', { timeout: 90000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-attachments-'));
   const service = await serverProcess('remote', root);
@@ -466,7 +553,7 @@ test('production clients converge, reconnect, export and isolate LAN and indepen
     } finally { FileReader.prototype.readAsText = original; }
   });
   assert.deepEqual(blockedFiles, { drop: true, paste: true, fileReads: 0 });
-  await expect(writer.getByText('Shared sessions accept text only. Attachments stay on this device.')).toBeVisible();
+  await expect(writer.getByText('Choose files to upload from Shared attachments.')).toBeVisible();
   assert.equal(await source(writer), synthetic);
   await content(writer).evaluate(editor => {
     const transfer = new DataTransfer();

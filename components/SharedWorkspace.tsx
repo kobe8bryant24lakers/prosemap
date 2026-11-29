@@ -92,7 +92,7 @@ function Invitations({ session, state, close }: { session: SharedSession; state:
     </div></section></div>;
 }
 
-export default function SharedWorkspace({ link, onClose, onPending }: { link: SessionLink; onClose: () => void; onPending?: (v: boolean) => void }) {
+export default function SharedWorkspace({ link, displayName, onClose, onPending }: { link: SessionLink; displayName: string; onClose: () => void; onPending?: (v: boolean) => void }) {
   const locale = useLocale();
   const [connection, setConnection] = useState<{ session: SharedSession; state: SessionState }>();
   const { session, state } = connection ?? {};
@@ -101,12 +101,12 @@ export default function SharedWorkspace({ link, onClose, onPending }: { link: Se
   const [notice, setNotice] = useState('');
   const dialog = useModalFocus(() => {}, undefined, { captureEscape: false });
   useEffect(() => {
-    const live = new SharedSession(link, state => { setConnection({ session: live, state }); onPending?.(state.dirty); });
+    const live = new SharedSession(link, state => { setConnection({ session: live, state }); onPending?.(state.dirty); }, displayName);
     live.connect();
     const warn = (event: BeforeUnloadEvent) => { if (live.state.dirty) { event.preventDefault(); event.returnValue = ''; } };
     window.addEventListener('beforeunload', warn);
     return () => { window.removeEventListener('beforeunload', warn); live.destroy(); onPending?.(false); };
-  }, [link, onPending]);
+  }, [link, displayName, onPending]);
   function leave() { if (session?.state.dirty) setLeaving(true); else onClose(); }
   const showDocument = Boolean(state?.role && (state.status !== 'denied' || state.dirty));
   function blockAttachments(event: DragEvent<HTMLElement> | ClipboardEvent<HTMLElement>) {

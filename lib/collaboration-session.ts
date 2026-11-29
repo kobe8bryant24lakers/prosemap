@@ -103,6 +103,7 @@ export class SharedSession {
   readonly link: SessionLink;
   state: SessionState = { status: 'connecting', title: '', dirty: false, people: 0, invites: { edit: null, read: null } };
   private changed: (s: SessionState) => void;
+  private readonly displayName: string;
   private wire?: Wire;
   private epoch = 0;
   private retry = 0;
@@ -112,9 +113,10 @@ export class SharedSession {
   private seq = 0;
   private inFlight = 0;
 
-  constructor(link: SessionLink, changed: (s: SessionState) => void) {
+  constructor(link: SessionLink, changed: (s: SessionState) => void, displayName: string) {
     this.link = link;
     this.changed = changed;
+    this.displayName = displayName;
     this.doc.on('update', (update: Uint8Array, origin: unknown) => {
       if (origin === network) return;
       this.set({ dirty: true });
@@ -200,7 +202,8 @@ export class SharedSession {
       if (this.epoch !== epoch) { wire.close(); return; }
       this.wire = wire;
       const { mode, room, token } = this.link;
-      this.send({ type: 'join', mode, room, token, client: this.doc.clientID, ...transportConsent(this.link) });
+      this.send({ type: 'join', mode, room, token, client: this.doc.clientID,
+        ...(this.displayName && { displayName: this.displayName }), ...transportConsent(this.link) });
     }).catch(() => { if (this.epoch === epoch) this.disconnected(); });
   }
 

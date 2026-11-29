@@ -6,6 +6,7 @@ import { useLocale } from '@/lib/use-locale';
 import { useModalFocus } from '@/lib/use-modal-focus';
 import { isLoopbackOrigin, parseSessionLink, serviceOrigin, sessionUrl, type SessionLink, type ServiceMode } from '@/lib/collaboration-address';
 import { createSharedCopy, newRoomLink } from '@/lib/collaboration-session';
+import { maxDisplayNameLength, normalizeDisplayName } from '@/lib/collaboration-display-name';
 import { preferredMode, rememberSharedService, remoteServices, savedAddress } from '@/lib/collaboration-preferences';
 import { useCollaborationService } from '@/lib/use-collaboration-service';
 import CollaborationServiceStatus from './CollaborationServiceStatus';
@@ -14,13 +15,16 @@ import SharedWorkspace from './SharedWorkspace';
 import './Collaboration.css';
 
 type Props = { current?: { title: string; markdown: string }; invitation?: string; onClose: () => void; onPending?: (value: boolean) => void };
+type SessionEntry = { link: SessionLink; displayName: string };
 
-function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { enter: (link: SessionLink) => void }) {
+function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { enter: (entry: SessionEntry) => void }) {
   useLocale();
   const [joining, setJoining] = useState(!current || Boolean(invitation));
   const [mode, setMode] = useState<ServiceMode>(preferredMode);
   const [address, setAddress] = useState(() => savedAddress(mode));
   const [key, setKey] = useState('');
+  const [nameInput, setNameInput] = useState('');
+  const displayName = normalizeDisplayName(nameInput);
   const [linkInput, setLinkInput] = useState(invitation);
   const [checkedInvite, setCheckedInvite] = useState(Boolean(invitation));
   const [plaintextConfirmed, setPlaintextConfirmed] = useState(false);
@@ -94,12 +98,12 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending.current) return;
+    if (pending.current || displayName === undefined) return;
     setError('');
     try {
       const origin = joining ? parseSessionLink(linkInput).origin : serviceOrigin(address, mode);
       if (!canConnect || (origin.startsWith('http:') && !plaintextConfirmed)) return;
-      if (joining) { enter(parseSessionLink(linkInput)); return; }
+      if (joining) { enter({ link: parseSessionLink(linkInput), displayName }); return; }
       if (!current || !key.trim()) throw new Error('请输入服务创建密钥。');
       const { title, markdown } = current;
       if (new TextEncoder().encode(markdown).length > 2 * 1024 * 1024) throw new Error('共享正文不能超过 2 MB。');
@@ -111,7 +115,7 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
       await createSharedCopy(link, key.trim(), title, markdown, controller.signal);
       if (!controller.signal.aborted) {
         rememberSharedService(mode, origin);
-        enter(link);
+        enter({ link, displayName });
       }
     } catch (reason) {
       if (!pending.current?.signal.aborted) setError(reason instanceof Error ? uiMessage(reason.message) : t('无法连接协作服务，请检查地址和网络。'));
@@ -152,27 +156,34 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
           {mode === 'lan' && isLoopbackOrigin(address) && <small id="lan-address-hint" className="collab-field-hint">{t('此地址仅供本机使用。要邀请其他设备，请填写宿主的局域网 IP 地址。')}</small>}
           <label>{t('创建密钥')}<input type="password" required readOnly={busy} autoComplete="off" value={key} onChange={e => { touched.current = true; setKey(e.target.value); }}/><small>{t('由服务管理员从数据目录的 create.key 提供。')}</small></label>
         </>}
+        <div className="collab-endpoint">
+          <label>{t('显示姓名（可选）')}<input type="text" autoComplete="off" readOnly={busy} value={nameInput}
+            aria-invalid={displayName === undefined} aria-describedby="collab-name-hint" onChange={e => setNameInput(e.target.value)}/></label>
+          {displayName === undefined
+            ? <small id="collab-name-hint" className="collab-error" role="alert">{t('请输入可见文字，最多 {0} 个字符。', maxDisplayNameLength)}</small>
+            : <small id="collab-name-hint">{t('别人将鼠标移到你的光标上时会看到此姓名。留空使用临时 ID。')}</small>}
+        </div>
         {cleartext && <label className="collab-consent"><input type="checkbox" checked={plaintextConfirmed} disabled={busy} onChange={e => { touched.current = true; setPlaintextConfirmed(e.target.checked); }}/><span>{targetMode === 'lan'
           ? t('此局域网连接使用明文。我确认只用合成测试内容。')
           : t('HTTP 会明文传输正文和访问凭据。我同意使用此连接。')}</span></label>}
         {error && <p className="collab-error" role="alert">{uiMessage(error)}</p>}
       </div>
       <footer><button type="button" className="secondary-button" disabled={busy} onClick={onClose}>{t('取消')}</button>
-        <button type="submit" className="header-primary" disabled={busy || !canConnect || (cleartext && !plaintextConfirmed)}>{busy ? t('正在创建…') : joining ? t('加入会话') : t('确认创建共享副本')}</button></footer>
+        <button type="submit" className="header-primary" disabled={busy || displayName === undefined || !canConnect || (cleartext && !plaintextConfirmed)}>{busy ? t('正在创建…') : joining ? t('加入会话') : t('确认创建共享副本')}</button></footer>
     </form>
   </section></div>{configuring && <CollaborationServers initialAddress={address} onClose={settingsClosed}/>}</>;
 }
 
 export default function CollaborationFlow(props: Props) {
-  const [link, setLink] = useState<SessionLink | null>(null);
+  const [entry, setEntry] = useState<SessionEntry | null>(null);
   const original = useRef(location.href);
-  function enter(next: SessionLink) {
-    if (next.origin === location.origin) history.replaceState(null, '', sessionUrl(next));
-    setLink(next);
+  function enter(next: SessionEntry) {
+    if (next.link.origin === location.origin) history.replaceState(null, '', sessionUrl(next.link));
+    setEntry(next);
   }
   function leave() {
-    if (link?.origin === location.origin && !props.invitation) history.replaceState(null, '', original.current);
+    if (entry?.link.origin === location.origin && !props.invitation) history.replaceState(null, '', original.current);
     props.onClose();
   }
-  return createPortal(link ? <SharedWorkspace link={link} onClose={leave} onPending={props.onPending}/> : <ConnectionForm {...props} enter={enter}/>, document.body);
+  return createPortal(entry ? <SharedWorkspace {...entry} onClose={leave} onPending={props.onPending}/> : <ConnectionForm {...props} enter={enter}/>, document.body);
 }

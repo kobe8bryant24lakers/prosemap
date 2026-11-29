@@ -69,7 +69,7 @@ function startTestProxy(binary, root, service, tlsFiles = []) {
   };
 }
 
-async function openCopy(page, server, mode, appOrigin = server.origin, { configured, alternate } = {}) {
+async function openCopy(page, server, mode, appOrigin = server.origin, { configured, alternate, displayName } = {}) {
   let connections = 0;
   const frames = [];
   const connected = ws => {
@@ -101,6 +101,15 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
     await page.getByLabel('Service address').fill(server.origin);
   }
   await expect(page.getByText('ProseMap service online')).toBeVisible();
+  if (displayName) {
+    const name = page.getByLabel('Display name (optional)');
+    await name.fill('界'.repeat(33));
+    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText('Use visible text, up to 32 characters.')).toBeVisible();
+    await name.fill(displayName);
+    await expect(name).toHaveAttribute('aria-invalid', 'false');
+    await capture(page, 'name-share');
+  }
   await page.getByLabel('Creation key').fill(server.key);
   if (server.origin.startsWith('http:')) {
     await expect(page.getByRole('button', { name: 'Create shared copy' })).toBeDisabled();
@@ -123,12 +132,13 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   return links;
 }
-async function enter(page, url) {
+async function enter(page, url, displayName) {
   await page.goto(url);
+  if (displayName) await page.getByLabel('Display name (optional)').fill(displayName);
   if (url.startsWith('http:')) await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Join session', exact: true }).click();
 }
-async function joinInApp(page, appOrigin, invite) {
+async function joinInApp(page, appOrigin, invite, displayName) {
   await page.goto(appOrigin);
   await page.locator('.cm-content').fill('# Synthetic private guest draft');
   await page.getByRole('button', { name: 'Join shared document' }).click();
@@ -148,6 +158,10 @@ async function joinInApp(page, appOrigin, invite) {
   await expect(form.getByRole('alert')).toContainText('full collaboration service origin');
   await form.getByLabel('Invitation link').fill(invite);
   await expect(form.getByText('ProseMap service online')).toBeVisible();
+  if (displayName) {
+    await form.getByLabel('Display name (optional)').fill(displayName);
+    await capture(page, 'name-join');
+  }
   assert.deepEqual(sent, [{ type: 'probe' }]);
   page.off('websocket', captureProbe);
   await expect(form.getByLabel('Creation key')).toHaveCount(0);
@@ -161,6 +175,15 @@ async function joinInApp(page, appOrigin, invite) {
 }
 const content = p => p.locator('.shared-workspace .cm-content');
 const source = p => content(p).evaluate(el => el.cmTile.root.view.state.doc.toString());
+async function hoverCursor(page, name) {
+  const caret = page.locator('.cm-ySelectionCaret').filter({ hasText: name });
+  const label = caret.locator('.cm-ySelectionInfo');
+  await page.locator('.shared-identity h1').hover();
+  await expect(label).toHaveCSS('opacity', '0');
+  await caret.hover();
+  await expect(label).toHaveText(name);
+  await expect(label).toHaveCSS('opacity', '1');
+}
 async function insertAtParagraph(page, value) {
   // Place both carets through the actual view and type through normal editor input.
   await page.bringToFront();
@@ -191,8 +214,8 @@ async function capture(page, name) {
   if (!process.env.PROSEMAP_COLLAB_CAPTURE) return;
   const directory = 'outputs/collaboration/review';
   mkdirSync(directory, { recursive: true });
-  await page.screenshot({ path: join(directory, name + '.png'),
-    mask: [page.locator('.collab-copy input:visible'), page.getByRole('textbox', { name: 'Invitation link', exact: true })] });
+  await page.screenshot({ path: join(directory, name + '.png'), maskColor: '#d7dce2',
+    mask: [page.locator('.collab-copy input:visible, .collab-dialog input[type=password]:visible'), page.getByRole('textbox', { name: 'Invitation link', exact: true })] });
 }
 
 test('remote HTTP works from settings and invitations and merges edits after a service restart', { timeout: 90000 }, async t => {
@@ -214,6 +237,8 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   }
   browser = await chromium.launch();
   const owner = await browser.newPage(), writer = await browser.newPage(), reader = await browser.newPage();
+  await owner.setViewportSize({ width: 1280, height: 920 });
+  await writer.setViewportSize({ width: 390, height: 844 });
   await owner.goto(app.origin);
   await owner.getByRole('button', { name: 'Settings', exact: true }).click();
   await owner.getByRole('button', { name: 'Configure remote servers' }).click();
@@ -222,22 +247,31 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await expect(settings.getByText('ProseMap service online')).toBeVisible();
   await settings.getByRole('button', { name: 'Save as default server' }).click();
   await owner.getByRole('button', { name: 'Close model settings' }).click();
-  const links = await openCopy(owner, remote, 'remote', app.origin, { configured: true });
+  const ownerName = '合成作者', writerName = 'Demo Editor', readerName = 'Demo Reader';
+  const links = await openCopy(owner, remote, 'remote', app.origin, { configured: true, displayName: ownerName });
   assert.equal(parseSessionLink(links.edit).origin, remote.origin);
   assert.equal(parseSessionLink(links.edit).mode, 'remote');
-  await joinInApp(writer, app.origin, links.edit);
+  await joinInApp(writer, app.origin, links.edit, writerName);
   await reader.goto(remote.origin);
   if (!isLoopbackOrigin(remote.origin)) assert.equal(await reader.evaluate(() => window.isSecureContext), false);
   await reader.getByRole('button', { name: 'Share this document' }).click();
   await expect(reader.getByLabel('Service location')).toHaveValue('remote');
   await expect(reader.getByLabel('Service address')).toHaveValue(remote.origin);
-  await enter(reader, links.read);
+  await enter(reader, links.read, readerName);
   await expect(content(reader)).toHaveAttribute('contenteditable', 'false');
   for (const client of [owner, writer, reader]) {
     await expect(client.getByText('Unencrypted HTTP connection', { exact: true })).toBeVisible();
     await expect(client.getByText('Unencrypted LAN · Synthetic content only')).toHaveCount(0);
   }
   await expect(owner.getByText('3 online', { exact: true })).toBeVisible();
+  for (const [page, line] of [[owner, 0], [writer, 2], [reader, 4]]) {
+    await content(page).locator('.cm-line').nth(line).click();
+    await page.keyboard.press('ArrowRight');
+  }
+  await hoverCursor(owner, writerName);
+  await capture(owner, 'name-hover');
+  await hoverCursor(writer, ownerName);
+  await hoverCursor(owner, readerName);
   await app.stop();
   await insertAtParagraph(writer, ' [Synthetic live HTTP]');
   await expect.poll(() => source(owner)).toContain('[Synthetic live HTTP]');
@@ -253,6 +287,9 @@ test('remote HTTP works from settings and invitations and merges edits after a s
     await expect.poll(() => source(reader)).toContain(marker);
   }
   const merged = await source(reader);
+  await content(writer).locator('.cm-line').nth(2).click();
+  await writer.keyboard.press('ArrowRight');
+  await hoverCursor(owner, writerName);
   for (const editor of [owner, writer]) {
     await expect.poll(() => source(editor)).toBe(merged);
     await expect(editor.getByText('Saved to server', { exact: true })).toBeVisible();

@@ -11,7 +11,17 @@ import { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { startService } from '../collaboration/service.mjs';
 import { standaloneEndpoint } from '../collaboration/standalone-endpoint.mjs';
+import { normalizeDisplayName } from '../lib/collaboration-display-name.ts';
 import { isLocalAddress, parseSessionLink, serviceOrigin, sessionUrl, socketUrl } from '../lib/collaboration-address.ts';
+
+test('optional cursor names normalize Unicode and bound the displayed text', () => {
+  assert.equal(normalizeDisplayName('  合成  Cafe\u0301  '), '合成 Café');
+  assert.equal(normalizeDisplayName('📖'.repeat(32)), '📖'.repeat(32));
+  assert.equal(normalizeDisplayName('  '), '');
+  for (const invalid of ['界'.repeat(33), 'Demo\u202eName', '\u200d', {}, undefined]) {
+    assert.equal(normalizeDisplayName(invalid), undefined);
+  }
+});
 
 test('remote invitations preserve the chosen transport and LAN plaintext requires a private address and synthetic mode', () => {
   for (const [http, ws] of [['http', 'ws'], ['https', 'wss']]) {
@@ -136,16 +146,18 @@ async function verifyRoomPermissions(t, mode, externalOrigin) {
   await joinRoom(a, 'denied');
   for (const room of [a, b]) await (await create(room)).next('created');
   await joinRoom(a, 'denied', wrongConsent);
-  const [owner, initial] = await joinRoom(a);
+  const [owner, initial] = await joinRoom({ ...a, displayName: '  合成房主  ' });
   assert.equal(initial.role, 'owner');
+  assert.equal(initial.user.name, '合成房主');
   async function invitation(action, role) {
     owner.send({ type: 'invite', action, role });
     return (await owner.next('invites')).invites[role];
   }
   const read = await invitation('issue', 'read');
   const edit = await invitation('issue', 'edit');
-  const [reader, readonly] = await joinRoom({ room: a.room, token: read.token });
+  const [reader, readonly] = await joinRoom({ room: a.room, token: read.token, displayName: '界'.repeat(33) });
   assert.equal(readonly.role, 'read');
+  assert.match(readonly.user.name, /^P\d{1,5}$/);
   assert.equal(readonly.invites, undefined);
   await joinRoom({ room: b.room, token: read.token }, 'denied');
   await joinRoom({ room: a.room, token: b.token }, 'denied');
@@ -157,6 +169,8 @@ async function verifyRoomPermissions(t, mode, externalOrigin) {
   reader.send(update);
   await reader.next('denied');
   const [writer, unchanged] = await joinRoom({ room: a.room, token: edit.token });
+  assert.match(unchanged.user.name, /^P\d{1,5}$/);
+  assert.equal((await writer.next('presence')).user.name, '合成房主');
   assert.equal(unchanged.state, initial.state);
   const [observer] = await joinRoom({ room: a.room, token: read.token });
   writer.send(update);

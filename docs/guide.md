@@ -9,6 +9,8 @@ In the source build, **Share this document** checks the selected service and cre
 
 Build the frontend with `npm ci` and `npm run build`. For a synthetic LAN test, start `npm run collab:serve -- --mode lan --host 192.168.1.10 --synthetic-demo` on the host, substituting its actual private IP. Enter `http://192.168.1.10:8787` and the host’s private `create.key` in the sharing form. Plaintext LAN is limited to synthetic content. TLS is available with `--cert` and `--key`.
 
+When sharing or joining, enter an optional **Display name** of up to 32 Unicode code points. Other participants see it when they hover over your cursor. The name lasts for the session, including reconnects. Invitations still determine permissions. An updated service and sharing or joining client enable names. An empty name or an older service uses the temporary ID.
+
 For a cloud or VPN deployment, open **Settings → Configure remote servers**. Enter the full HTTP or HTTPS origin and select **Save as default server**. You can keep several addresses on the device. Sharing checks the default server automatically. Guests can join an invitation to a different server. On a local network, the desktop sharing window also discovers advertised ProseMap services via mDNS. Service checks send no document or invitation credentials.
 
 The service persists rooms in SQLite. HTTPS addresses use WSS. HTTP addresses use WS and transmit text and access credentials in cleartext. Both the owner and guests confirm before using HTTP. Use the desktop app or open the HTTP invitation directly in a browser. An HTTPS editor page can only connect to encrypted services.

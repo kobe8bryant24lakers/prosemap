@@ -5,6 +5,7 @@ import { join, extname } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { RoomStore, MAX_STATE } from './store.mjs';
+import { normalizeDisplayName } from '../lib/collaboration-display-name.ts';
 import { collaborationProtocol, collaborationService, isLocalAddress, serviceOrigin, socketUrl } from '../lib/collaboration-address.ts';
 
 const colors = ['#365f9d', '#963e58', '#33765d', '#785698', '#925d24', '#2e7385'];
@@ -108,7 +109,7 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
           if (!role || !validId(m.client)) { deny(ws); return; }
           const members = rooms.get(m.room) ?? new Map();
           if (members.size >= 64 || Array.from(members.values()).some(p => p.client === m.client)) { ws.close(1013, 'Retry later'); return; }
-          const user = { name: 'P' + String(m.client).slice(-5), color: colors[m.client % colors.length] };
+          const user = { name: normalizeDisplayName(m.displayName) || 'P' + String(m.client).slice(-5), color: colors[m.client % colors.length] };
           peer = { room: m.room, token: m.token, role, client: m.client, user, clock: 0, cursor: null };
           clearTimeout(authTimeout);
           if (role !== 'owner') {

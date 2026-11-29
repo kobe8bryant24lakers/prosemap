@@ -23,7 +23,9 @@ try {
     $adapter = Get-NetAdapter -IncludeHidden | Where-Object { $_.PnPDeviceID -eq $device.InstanceId }
     if (-not $adapter) { throw 'The synthetic adapter is unavailable.' }
     # A /32 on a software-only adapter, without a gateway, uplink or port forwarding.
-    New-NetIPAddress -InterfaceIndex $adapter.ifIndex -IPAddress $address -PrefixLength 32 -SkipAsSource $true -PolicyStore ActiveStore | Out-Null
+    # The browser and the server both use this address locally. Keep it eligible as a source.
+    Set-DnsClient -InterfaceIndex $adapter.ifIndex -RegisterThisConnectionsAddress $false
+    New-NetIPAddress -InterfaceIndex $adapter.ifIndex -IPAddress $address -PrefixLength 32 -PolicyStore ActiveStore | Out-Null
     for ($attempt = 0; $attempt -lt 20; $attempt++) {
         $ip = Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -IPAddress $address -ErrorAction SilentlyContinue
         if ($ip.AddressState -eq 'Preferred') { break }

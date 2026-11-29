@@ -1,0 +1,63 @@
+name: Collaboration server archives
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/collaboration-server.yml'
+      - 'collaboration/**'
+      - 'deploy/collaboration/**'
+      - 'scripts/*collaboration*'
+      - 'docs/server/**'
+      - 'package*.json'
+      - 'vite.config.ts'
+      - 'lib/**'
+      - 'components/**'
+      - 'app/**'
+      - 'desktop/**'
+  push:
+    tags: ['server-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Extract and test ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            os: ubuntu-22.04
+          - platform: windows-x64
+            os: windows-2022
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - name: Check that tag and archive version match
+        if: github.ref_type == 'tag'
+        run: node -e "if (process.env.GITHUB_REF_NAME !== 'server-v'+require('./package.json').version) process.exit(1)"
+      - run: npm ci
+      - run: npm run server:stage
+      - name: Package offline server with verified runtime
+        run: python scripts/package-collaboration-server.py ${{ matrix.platform }}
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+      - if: runner.os == 'Windows'
+        run: npx playwright install chromium
+      - name: Exercise launchers and editing from the extracted archive
+        run: node scripts/test-collaboration-archive.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: server-${{ matrix.platform }}
+          path: artifacts/server/
+          if-no-files-found: error
+          retention-days: 14

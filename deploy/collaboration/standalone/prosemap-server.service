@@ -1,0 +1,21 @@
+[Unit]
+Description=ProseMap collaboration server
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=prosemap-collab
+StateDirectoryMode=0700
+Environment=PROSEMAP_DATA_DIR=/var/lib/prosemap-collab
+ExecStart=/opt/prosemap-server/start-server.sh --config /etc/prosemap-server/server.json
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

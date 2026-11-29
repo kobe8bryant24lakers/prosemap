@@ -3,7 +3,7 @@
 import { t, uiMessage } from '@/lib/i18n';
 import { useLocale } from '@/lib/use-locale';
 
-import { createContext, memo, useContext, useMemo, useState, type ImgHTMLAttributes } from 'react';
+import { createContext, memo, useContext, useLayoutEffect, useMemo, useRef, useState, type ImgHTMLAttributes } from 'react';
 import PreviewImage from './PreviewImage';
 import { SharedAttachmentPreview } from './SharedAttachmentPreview';
 import { isDesktopRuntime } from '@/lib/ai-client';
@@ -26,6 +26,7 @@ type MarkdownPreviewProps = {
   markdown: string;
   documentPath?: string | null;
   shared?: boolean;
+  revealHeading?: { line: number };
   onEditMermaid?: (target: NonNullable<MermaidTarget>) => void;
 };
 
@@ -77,12 +78,28 @@ const PreviewCode: Components['code'] = ({ className, children, node, ...props }
   return <code className={className} {...props}>{children}</code>;
 };
 
-function MarkdownPreview({ markdown, documentPath, onEditMermaid, shared }: MarkdownPreviewProps) {
+function MarkdownPreview({ markdown, documentPath, onEditMermaid, shared, revealHeading }: MarkdownPreviewProps) {
   useLocale();
   const [linkError, setLinkError] = useState('');
   const sections = useMemo(() => previewSections(markdown), [markdown]);
-  const [selected, setSelected] = useState(0);
-  const page = Math.min(selected, sections.length - 1);
+  const article = useRef<HTMLElement>(null);
+  const [selection, setSelection] = useState<{ page: number; heading?: { line: number } }>({ page: 0 });
+  const nextSection = revealHeading ? sections.findIndex(section => section.linesBefore >= revealHeading.line) : -1;
+  const page = revealHeading && selection.heading !== revealHeading
+    ? (nextSection < 0 ? sections.length - 1 : Math.max(0, nextSection - 1))
+    : Math.min(selection.page, sections.length - 1);
+  const setSelected = (page: number) => setSelection({ page, heading: revealHeading });
+  useLayoutEffect(() => {
+    if (!revealHeading) return;
+    const target = article.current?.querySelector<HTMLElement>('[data-heading-line="' + revealHeading.line + '"]');
+    const pane = article.current?.closest('.preview-scroll');
+    if (target && pane) {
+      for (let parent = target.parentElement; parent && parent !== pane; parent = parent.parentElement) {
+        if (parent instanceof HTMLDetailsElement) parent.open = true;
+      }
+      pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top - 20;
+    }
+  }, [revealHeading]);
   const { offset, linesBefore } = sections[page];
   const visible = markdown.slice(offset, sections[page + 1]?.offset);
   const context = useMemo(() => ({ markdown, documentPath, onEditMermaid, shared, offset }), [markdown, documentPath, onEditMermaid, shared, offset]);
@@ -153,8 +170,8 @@ function MarkdownPreview({ markdown, documentPath, onEditMermaid, shared }: Mark
       <button className="icon-button" disabled={page === 0} aria-label={t('上一段预览')} onClick={() => setSelected(page - 1)}><ChevronLeft size={16}/></button>
       <span>{t('分段预览 {0} / {1}', page + 1, sections.length)}</span>
       <button className="icon-button" disabled={page === sections.length - 1} aria-label={t('下一段预览')} onClick={() => setSelected(page + 1)}><ChevronRight size={16}/></button>
-    </nav>}<article className="markdown-body">
-      <>{linkError && <div className="preview-link-error" role="alert">{uiMessage(linkError)}</div>}<ReactMarkdown remarkPlugins={[remarkGfm, relativeFileLinks, previewLineBreaks]} skipHtml={shared} rehypePlugins={[...(shared ? [] : [rehypeRaw]), previewHtmlSanitize, [previewHeadingIds, linesBefore], [previewSourceLines, linesBefore]]} components={components}>{visible}</ReactMarkdown></>
+    </nav>}<article ref={article} className="markdown-body">
+      <>{linkError && <div className="preview-link-error" role="alert">{uiMessage(linkError)}</div>}<ReactMarkdown remarkPlugins={[remarkGfm, relativeFileLinks, previewLineBreaks]} rehypePlugins={[rehypeRaw, [previewHtmlSanitize, shared], [previewHeadingIds, linesBefore], [previewSourceLines, linesBefore]]} components={components}>{visible}</ReactMarkdown></>
     </article></PreviewContext.Provider>
   );
 }

@@ -16,9 +16,12 @@ function colorStyles(style: string): string {
   }).join('; ');
 }
 
-export function previewHtmlSanitize() {
+export function previewHtmlSanitize(shared = false) {
   const sanitize = rehypeSanitize({
     ...defaultSchema,
+    // Room images and links render through permission-checked React components.
+    // A raw source element could otherwise load resources outside that path.
+    ...(shared ? { tagNames: defaultSchema.tagNames?.filter(tag => tag !== 'source' && tag !== 'picture') } : {}),
     attributes: {
       ...defaultSchema.attributes,
       '*': [...(defaultSchema.attributes?.['*'] ?? []), 'style'],

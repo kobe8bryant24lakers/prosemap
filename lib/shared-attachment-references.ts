@@ -1,11 +1,17 @@
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import type { RootContent } from 'mdast';
+import type { Element, Root } from 'hast';
+import remarkRehype from 'remark-rehype';
+import rehypeRaw from 'rehype-raw';
+import { previewHtmlSanitize } from './preview-html.ts';
 import { relativeFileLinks } from './relative-file-links.ts';
 import { referencedAttachment } from './collaboration-attachments.ts';
 import { previewSections } from './large-markdown-preview.ts';
 
 const parser = unified().use(remarkParse).use(relativeFileLinks);
+
+const htmlParser = unified().use(remarkParse).use(remarkRehype, { allowDangerousHtml: true }).use(rehypeRaw).use(previewHtmlSanitize, true);
 
 export function attachmentReferences(markdown: string): string[] {
   const paths = new Set<string>(), definitions = new Map<string, string>(), used = new Set<string>();
@@ -21,6 +27,17 @@ export function attachmentReferences(markdown: string): string[] {
   const sections = previewSections(markdown);
   for (const [i, section] of sections.entries()) {
     const text = markdown.slice(section.offset, sections[i + 1]?.offset);
+    if (/<(?:img|a)\s/i.test(text)) {
+      const visitHtml = (node: Root | Element) => {
+        if (node.type === 'element' && (node.tagName === 'img' || node.tagName === 'a')) {
+          const url = node.properties[node.tagName === 'img' ? 'src' : 'href'];
+          const path = typeof url === 'string' && referencedAttachment(url);
+          if (path) paths.add(path);
+        }
+        for (const child of node.children) if (child.type === 'element') visitHtml(child);
+      };
+      visitHtml(htmlParser.runSync(htmlParser.parse(text), text) as Root);
+    }
     if (!text.includes(']')) continue;
     const tree = parser.parse(text);
     parser.runSync(tree, text);

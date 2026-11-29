@@ -82,6 +82,10 @@ export class RoomStore {
     else this.db.prepare('DELETE FROM invites WHERE room=? AND role=?').run(room, role);
   }
 
+  rename(room, previous, title) {
+    return this.db.prepare('UPDATE rooms SET title=? WHERE id=? AND title=?').run(title, room, previous).changes === 1;
+  }
+
   snapshot(room) {
     return this.db.prepare('SELECT title,state FROM rooms WHERE id=?').get(room);
   }

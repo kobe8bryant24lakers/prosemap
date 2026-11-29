@@ -1,4 +1,4 @@
-export const attachmentExtension = /\.(?:xlsx?|xlsm|xlsb|csv|tsv|ods|numbers|docx?|odt|rtf|pages|pptx?|odp|key|pdf|txt|md|markdown|mdown|mkdn|log|json|png|jpe?g|gif|webp|bmp|svg|avif|tiff?|mp3|wav|m4a|ogg|flac|mp4|mov|webm|mkv|zip)$/i;
+export const attachmentExtension = /\.(?:xlsx?|xlsm|xlsb|csv|tsv|ods|numbers|docx?|odt|rtf|pages|pptx?|odp|pdf|txt|md|markdown|mdown|mkdn|log|json|png|jpe?g|gif|webp|bmp|svg|avif|tiff?|mp3|wav|m4a|ogg|flac|mp4|mov|webm|mkv|zip)$/i;
 export const maxAttachmentBytes = 10 * 1024 * 1024;
 export const maxRoomAttachmentBytes = 64 * 1024 * 1024;
 export const maxRoomAttachments = 32;
@@ -17,6 +17,12 @@ export function referencedAttachment(url: string) {
     const path = decodeURIComponent(url.split(/[?#]/, 1)[0]).replace(/^\.\//, '');
     return validAttachmentPath(path) ? path : undefined;
   } catch { return undefined; }
+}
+
+export function newAttachmentPath(name: string) {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  const id = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  return 'attachments/' + id + '/' + name;
 }
 
 export function attachmentFilename(path: string) { return path.slice(path.lastIndexOf('/') + 1); }

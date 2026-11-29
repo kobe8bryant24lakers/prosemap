@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download, Paperclip, X } from 'lucide-react';
-import { attachmentFilename, attachmentMarkdown, maxAttachmentBytes, maxRoomAttachments, maxRoomAttachmentBytes, validAttachmentPath, type SelectedAttachment, type SharedAttachment } from '@/lib/collaboration-attachments';
+import { attachmentFilename, newAttachmentPath, maxAttachmentBytes, maxRoomAttachments, maxRoomAttachmentBytes, validAttachmentPath, type SelectedAttachment, type SharedAttachment } from '@/lib/collaboration-attachments';
 import { attachmentReferences } from '@/lib/shared-attachment-references';
-import { maxSharedTextBytes } from '@/lib/collaboration-limits';
 import type { SharedSession } from '@/lib/collaboration-session';
 import { t, uiMessage } from '@/lib/i18n';
 import { useModalFocus } from '@/lib/use-modal-focus';
@@ -45,41 +44,33 @@ export function ShareReferencedFiles({ markdown, enabled, busy, selected, change
   </details>;
 }
 
-export function AttachmentDialog({ session, pending, uploading, uploadError, retry, close }: {
-  session: SharedSession; pending: SelectedAttachment[]; uploading: boolean; uploadError: string; retry: () => void; close: () => void;
+export function AttachmentDialog({ session, pending, uploading, uploadError, retry, onActivity, close }: {
+  session: SharedSession; pending: SelectedAttachment[]; uploading: boolean; uploadError: string; retry: () => void; onActivity: (busy: boolean) => void; close: () => void;
 }) {
-  const dialog = useModalFocus(close);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const dialog = useModalFocus(() => { if (!busy) close(); });
   const [references, setReferences] = useState(false);
   const [source] = useState(() => session.body.toString());
   const assets = session.state.attachments ?? [];
   const canWrite = session.state.role !== 'read' && session.state.status === 'online';
   async function upload(path: string | undefined, file?: File) {
     if (!file || busy || !canWrite) return;
-    setError(''); setBusy(true);
+    setError(''); setBusy(true); onActivity(true);
     try {
       const invalid = fileError(file);
       if (invalid) throw new Error(invalid);
-      const bytes = crypto.getRandomValues(new Uint8Array(8));
-      const id = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-      const destination = path ?? 'attachments/' + id + '/' + file.name;
+      const destination = path ?? newAttachmentPath(file.name);
       await session.uploadAttachment(destination, file);
-      if (!path) {
-        const asset = session.state.attachments?.find(a => a.path === destination);
-        if (!asset) throw new Error(t('附件传输中断，连接后可重试。'));
-        const suffix = '\n\n' + attachmentMarkdown(asset);
-        if (new TextEncoder().encode(session.body.toString() + suffix).length > maxSharedTextBytes) throw new Error(t('附件已共享，正文已满。可从附件列表下载。'));
-        session.body.insert(session.body.length, suffix);
-      }
+      if (!path) session.insertAttachmentLink(destination);
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(false); }
+    finally { setBusy(false); onActivity(false); }
   }
   async function download(asset: SharedAttachment) {
     try { await session.downloadAttachment(asset); setError(''); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   }
   return <div className="modal-backdrop"><section ref={dialog} className="collab-dialog" role="dialog" aria-modal="true" aria-labelledby="attachment-title" tabIndex={-1}>
-    <header><h2 id="attachment-title">{t('共享附件')}</h2><button className="icon-button" onClick={close} aria-label={t('关闭')}><X size={17}/></button></header>
+    <header><h2 id="attachment-title">{t('共享附件')}</h2><button className="icon-button" disabled={busy} onClick={close} aria-label={t('关闭')}><X size={17}/></button></header>
     <div className="collab-fields">
       {assets.length ? <ul className="shared-asset-list">{assets.map(asset => <li key={asset.path}><span title={asset.path}>{attachmentFilename(asset.path)}<small>{asset.path}</small></span>
         <button type="button" className="icon-button" disabled={session.state.status !== 'online'} aria-label={t('下载附件 {0}', asset.path)} onClick={() => void download(asset)}><Download size={16}/></button></li>)}</ul> : <p className="collab-summary">{t('尚无共享附件。')}</p>}

@@ -16,6 +16,13 @@ import { standaloneEndpoint } from '../collaboration/standalone-endpoint.mjs';
 import { normalizeDisplayName } from '../lib/collaboration-display-name.ts';
 import { isLocalAddress, parseSessionLink, serviceOrigin, sessionUrl, socketUrl } from '../lib/collaboration-address.ts';
 
+test('shared references identify explicit Markdown and passive HTML assets', async () => {
+  const { attachmentReferences } = await import('../lib/shared-attachment-references.ts');
+  const { validAttachmentPath } = await import('../lib/collaboration-attachments.ts');
+  assert.deepEqual(attachmentReferences('<details><summary>Synthetic</summary><img src="figures/example.png"></details>\n\n[report][doc]\n\n[doc]: files/report.pdf'), ['figures/example.png', 'files/report.pdf']);
+  assert.equal(validAttachmentPath('create.key'), false);
+});
+
 test('optional cursor names normalize Unicode and bound the displayed text', () => {
   assert.equal(normalizeDisplayName('  合成  Cafe\u0301  '), '合成 Café');
   assert.equal(normalizeDisplayName('📖'.repeat(32)), '📖'.repeat(32));
@@ -238,6 +245,13 @@ async function verifyRoomPermissions(t, mode, externalOrigin) {
   assert.equal((await writer.next('presence')).user.name, '合成房主');
   assert.equal(unchanged.state, initial.state);
   const [observer] = await joinRoom({ room: a.room, token: read.token });
+  writer.send({ type:'rename', request:91, previous:'Synthetic fixture', title:'Synthetic visitor rename' });
+  assert.equal((await writer.next('replace-result')).error, 'readonly');
+  owner.send({ type:'rename', request:92, previous:'Synthetic fixture', title:'Synthetic renamed fixture' });
+  assert.equal((await observer.next('title')).title, 'Synthetic renamed fixture');
+  assert.equal((await owner.next('replace-result')).error, undefined);
+  owner.send({ type:'rename', request:93, previous:'Synthetic fixture', title:'Synthetic stale title' });
+  assert.equal((await owner.next('replace-result')).error, 'title-changed');
   writer.send(update);
   await writer.next('ack'); await observer.next('update');
   writer.send({ type: 'invite', action: 'issue', role: 'edit' });
@@ -264,6 +278,7 @@ async function verifyRoomPermissions(t, mode, externalOrigin) {
   service = startService(config);
   await once(service.server, 'listening');
   const [, restored] = await joinRoom(a);
+  assert.equal(restored.title, 'Synthetic renamed fixture');
   const saved = new Y.Doc();
   Y.applyUpdate(saved, Buffer.from(restored.state, 'base64'));
   assert.equal(saved.getText('markdown').toString(), 'Synthetic paragraph. Saved.');

@@ -12,7 +12,7 @@
 
 Choose **Share this document** to create a copy on a LAN host or remote server. Send an edit or read-only invitation. Your coauthor opens **Join** in ProseMap and pastes the link.
 
-Edit the same paragraph, follow each other’s cursors and see the preview update as you write. Reconnecting merges pending edits from the open window. Your original file and attachments stay on your device. [Set up a shared writing session](docs/guide.md#shared-editing-sessions).
+Edit the same paragraph, follow each other’s cursors and see the preview update as you write. Reconnecting merges pending edits from the open window. Your original file stays on your device. The source build also lets you share selected attachments, use the Mermaid workbench and review AI edits to a shared passage. [Set up a shared writing session](docs/guide.md#shared-editing-sessions).
 
 ![Two editors online with a live selection and preview in a fictional release plan](website/assets/screenshots/shared-writing-en.webp)
 

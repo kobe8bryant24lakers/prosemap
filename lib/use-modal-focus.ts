@@ -19,7 +19,7 @@ function available(element: HTMLElement) {
 export function useModalFocus(
   onEscape: () => void,
   fallbackFocus?: () => HTMLElement | null,
-  { captureEscape = true, preserveInitialFocus = false }: { captureEscape?: boolean; preserveInitialFocus?: boolean } = {},
+  { captureEscape = true, preserveInitialFocus = false, active = true }: { captureEscape?: boolean; preserveInitialFocus?: boolean; active?: boolean } = {},
 ) {
   const dialogRef = useRef<HTMLElement>(null);
   // Capture before the opening render can make an underlying workbench inert.
@@ -32,7 +32,7 @@ export function useModalFocus(
 
   useEffect(() => {
     const mountedDialog = dialogRef.current;
-    if (!mountedDialog) return;
+    if (!mountedDialog || !active) return;
     const dialog: HTMLElement = mountedDialog;
     const opener = openerRef.current;
     const siblings: HTMLElement[] = [];
@@ -121,7 +121,7 @@ export function useModalFocus(
         : preferred;
       if (target && available(target)) target.focus({ preventScroll: true });
     };
-  }, []);
+  }, [active]);
 
   return dialogRef;
 }

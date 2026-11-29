@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadModelProfiles, modelConfigStorage, saveModelProfiles, selectModelProfile, type ModelConfigStorage } from '@/lib/model-config';
+import { onModelProfileChange, loadModelProfiles, modelConfigStorage, saveModelProfiles, selectModelProfile, type ModelConfigStorage } from '@/lib/model-config';
 import { activeModelProfile, emptyModelConfig, emptyModelProfiles } from '@/lib/model-profiles';
 import { uiMessage } from '@/lib/i18n';
 import ModelSwitcher from './ModelSwitcher';
@@ -17,6 +17,10 @@ export function useSharedModels() {
     }).catch(e => { if (current) setError(String(e)); });
     return () => { current = false; };
   }, []);
+  useEffect(() => onModelProfileChange(change => {
+    if ('settings' in change) { setProfiles(change.settings); setStorage(change.storage); }
+    else setProfiles(previous => ({ ...previous, activeId: change.id }));
+  }), []);
   const config = activeModelProfile(profiles) ?? emptyModelConfig;
   const switcher = <ModelSwitcher settings={profiles} disabled={open} onSelect={id => {
     void selectModelProfile(id).then(() => setProfiles(prev => ({ ...prev, activeId: id }))).catch(e => setError(String(e)));

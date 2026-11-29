@@ -322,6 +322,103 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await expect(writer.locator('.cm-content')).toHaveText('# Synthetic private guest draft');
 });
 
+test('ordinary writing tools act on the shared copy and local files remain independent', { timeout: 100000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-writer-tools-'));
+  const service = await serverProcess('remote', root);
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const owner = await browser.newPage(), writer = await browser.newPage(), reader = await browser.newPage();
+  const links = await openCopy(owner, service, 'remote');
+  await joinInApp(writer, service.origin, links.edit);
+  await enter(reader, links.read);
+  const room = page => page.locator('.shared-workspace');
+  const button = (page, name) => room(page).getByRole('button', { name, exact: true });
+  async function select(page, phrase) {
+    await content(page).evaluate((el, phrase) => {
+      const view = el.cmTile.root.view, start = view.state.doc.toString().indexOf(phrase);
+      if (start < 0) throw new Error('Synthetic selection is missing');
+      view.focus(); view.dispatch({ selection: { anchor: start, head: start + phrase.length }, scrollIntoView: true });
+    }, phrase);
+  }
+  async function check(expected) {
+    for (const page of [writer, owner, reader]) await expect.poll(() => source(page)).toBe(expected);
+  }
+  await expect(content(reader)).toHaveAttribute('contenteditable', 'false');
+  const readonlyButtons = ['Undo', 'Redo', 'Bold', 'Italic', 'Link', 'Inline code', 'Heading 2', 'List', 'Task list', 'Quote',
+    'Increase indent', 'Decrease indent', 'Insert table', 'Insert code block', 'Format code block', 'Mermaid visual canvas', 'AI rewrite'];
+  for (const page of [reader, writer]) {
+    const disclosure = button(page, 'Format');
+    if (await disclosure.isVisible()) await disclosure.click();
+  }
+  for (const name of readonlyButtons) await expect(button(reader, name)).toBeDisabled();
+  await button(reader, 'Find and replace').click();
+  await expect(room(reader).locator('input[name=search]')).toBeVisible();
+  await expect(room(reader).locator('input[name=replace]')).toHaveCount(0);
+  await reader.keyboard.press('Escape');
+
+  await button(owner, 'Manage invitations').click();
+  await room(owner).getByLabel('Shared document name').fill('Synthetic renamed room');
+  await room(owner).getByRole('button', { name:'Save name' }).click();
+  await expect(room(reader).locator('.shared-identity h1')).toHaveText('Synthetic renamed room');
+  await room(owner).getByRole('button', { name:'Close', exact:true }).click();
+  await select(owner, 'Shared paragraph.');
+  await owner.keyboard.press('ArrowRight'); await owner.keyboard.press('Enter'); await owner.keyboard.press('Enter');
+  await owner.keyboard.insertText('<details><summary>Synthetic notes</summary><kbd>Ctrl</kbd></details>');
+  await room(reader).getByText('Synthetic notes', { exact:true }).click();
+  await expect(room(reader).locator('details[open] kbd')).toHaveText('Ctrl');
+  const baseline = await source(writer);
+  const phrase = 'Shared paragraph.';
+  for (const [name, marked] of [
+    ['Bold', '**' + phrase + '**'], ['Italic', '*' + phrase + '*'], ['Link', '[' + phrase + '](https://)'],
+    ['Inline code', '`' + phrase + '`'], ['Heading 2', '## ' + phrase], ['List', '- ' + phrase],
+    ['Task list', '- [ ] ' + phrase], ['Quote', '> ' + phrase], ['Increase indent', '  ' + phrase],
+  ]) {
+    await select(writer, phrase); await button(writer, name).click(); await check(baseline.replace(phrase, marked));
+    if (name === 'Increase indent') { await button(writer, 'Decrease indent').click(); await check(baseline); }
+    else { await button(writer, 'Undo').click(); await check(baseline); }
+  }
+  await select(writer, phrase); await writer.keyboard.press(process.platform === 'darwin' ? 'Meta+b' : 'Control+b');
+  await button(writer, 'Undo').click(); await check(baseline);
+  await button(writer, 'Redo').click(); await check(baseline.replace(phrase, '**' + phrase + '**'));
+  await select(owner, 'Synthetic collaboration fixture'); await owner.keyboard.insertText('Synthetic concurrent heading');
+  await button(writer, 'Undo').click();
+  const changedHeading = baseline.replace('Synthetic collaboration fixture', 'Synthetic concurrent heading');
+  await check(changedHeading);
+  await select(writer, phrase); await button(writer, 'Insert table').click(); await expect.poll(() => source(reader)).toContain('| --- | --- |');
+  await button(writer, 'Undo').click(); await check(changedHeading);
+  await select(writer, phrase); await button(writer, 'Insert code block').click();
+  await expect.poll(() => source(reader)).toContain('"name": "ProseMap"');
+  await select(writer, '"name": "ProseMap"'); await writer.keyboard.insertText('"synthetic":[1,2]');
+  await expect.poll(() => source(reader)).toContain('"synthetic":[1,2]');
+  await button(writer, 'Format code block').click(); await expect.poll(() => source(reader)).toMatch(/"synthetic": \[\s+1,\s+2\s+\]/);
+
+  await button(writer, 'Find and replace').click();
+  await room(writer).locator('input[name=search]').fill('Synthetic concurrent heading');
+  await room(writer).locator('input[name=replace]').fill('Synthetic searchable title');
+  await room(writer).locator('button[name=replaceAll]').click(); await writer.keyboard.press('Escape');
+  await expect.poll(() => source(reader)).toContain('# Synthetic searchable title');
+  await button(writer, 'Document outline').click();
+  await room(writer).locator('.outline-link').filter({ hasText:'Synthetic searchable title' }).click();
+  await button(writer, 'Preview').click(); await expect(room(writer).locator('.editor-pane')).toBeHidden();
+  await button(writer, 'Editor only').click(); await expect(room(writer).locator('.preview-pane')).toBeHidden();
+  await button(writer, 'Edit & preview').click(); await button(writer, 'Sync scrolling').click();
+  await expect(button(writer, 'Sync scrolling')).toHaveAttribute('aria-pressed', 'true');
+  await button(writer, 'Focus mode').click(); await expect(room(writer).locator('.shared-header')).toBeHidden();
+  await writer.keyboard.press('Escape'); await expect(button(writer, 'Focus mode')).toBeVisible();
+  await capture(writer, 'shared-writing-tools');
+  await button(writer, 'Local workspace').click();
+  const original = writer.locator('.app-shell .cm-content');
+  await expect(original).toHaveText('# Synthetic private guest draft');
+  await original.fill('# Synthetic local-only revision');
+  await select(owner, 'Synthetic searchable title'); await owner.keyboard.insertText('Synthetic background edit');
+  const expected = await source(owner);
+  await writer.getByRole('button', { name: 'Return to shared document' }).click(); await check(expected);
+  assert.ok(!expected.includes('local-only revision'));
+  await button(writer, 'Leave session').click(); await expect(original).toHaveText('# Synthetic local-only revision');
+});
+
 test('the shared Mermaid workbench inserts and edits a diagram while another paragraph changes', { timeout: 90000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-diagram-'));
   const service = await serverProcess('remote', root);
@@ -343,6 +440,8 @@ test('the shared Mermaid workbench inserts and edits a diagram while another par
   await bench(writer).getByRole('button', { name: 'Source', exact: true }).click();
   const initial = 'flowchart LR\n  A[Synthetic seed] --> B[Review]';
   await bench(writer).getByLabel('Mermaid source editor').fill(initial);
+  await expect(bench(writer).locator('.workbench-preview svg').filter({ hasText: 'Synthetic seed' }).first()).toBeVisible();
+  await capture(writer, 'shared-mermaid');
   await content(owner).locator('.cm-line').nth(2).click(); await owner.keyboard.insertText(' Outside diagram.');
   await bench(writer).getByRole('button', { name: 'Apply to document' }).click();
   await expect.poll(() => source(reader)).toContain(initial);
@@ -430,6 +529,8 @@ test('shared AI confirms the excerpt and guards proposals against concurrent cha
   await run('Shared paragraph.', 'Synthetic revised paragraph.');
   await content(owner).locator('.cm-line').first().click(); await owner.keyboard.insertText('Outside ');
   await writer.evaluate(() => window.modelFixture.release());
+  await expect(dialog.getByRole('button', { name: 'Apply to document' })).toBeVisible();
+  await capture(writer, 'shared-ai-review');
   await dialog.getByRole('button', { name: 'Apply to document' }).click();
   await expect.poll(() => source(reader)).toContain('Synthetic revised paragraph.');
   assert.ok((await source(reader)).includes('Outside '));
@@ -466,12 +567,25 @@ test('selected referenced images and subsequently attached files reach authorize
   await writer.getByRole('button', { name: 'Shared attachments', exact: true }).click();
   await writer.getByLabel('Add a file and append its Markdown link').setInputFiles({ name: 'Synthetic report.pdf', mimeType: 'application/pdf', buffer: pdf });
   await expect.poll(() => source(reader)).toContain('Synthetic%20report.pdf');
+  await writer.getByRole('dialog', { name:'Shared attachments' }).getByRole('button', { name:'Close', exact:true }).click();
+  const pasteFixture = () => content(writer).evaluate((editor, data) => {
+    editor.focus();
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(data)], 'Synthetic clipboard.png', { type: 'image/png' }));
+    editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
+  }, Array.from(png));
+  await pasteFixture();
+  const confirm = writer.getByRole('alertdialog', { name:'Share clipboard images?' });
+  await expect(confirm).toBeVisible(); await confirm.getByRole('button', { name:'Cancel' }).click();
+  assert.ok(!(await source(reader)).includes('Synthetic%20clipboard'));
+  await pasteFixture(); await confirm.getByRole('button', { name:'Share images' }).click();
+  await expect.poll(() => source(reader)).toContain('Synthetic%20clipboard.png');
   await service.stop(); await service.start();
   await expect(reader.getByText('Saved to server', { exact: true })).toBeVisible();
   await reader.getByRole('button', { name: 'Shared attachments', exact: true }).click();
   const files = reader.getByRole('dialog', { name: 'Shared attachments', exact: true });
   await expect(files.locator('input[type=file]')).toHaveCount(0);
-  for (const [name, expected] of [['only-local.png', png], ['Synthetic report.pdf', pdf]]) {
+  for (const [name, expected] of [['only-local.png', png], ['Synthetic report.pdf', pdf], ['Synthetic clipboard.png', png]]) {
     const download = reader.waitForEvent('download');
     await files.getByRole('button', { name: new RegExp(name) }).click();
     assert.ok(readFileSync(await (await download).path()).equals(expected));
@@ -489,8 +603,9 @@ test('a 10 MiB UTF-8 file shares, converges, reconnects and restores from disk',
   const max = 10 * 1024 * 1024;
   const start = '# Synthetic large shared draft\n\nAlpha paragraph.\n\nBravo paragraph.\n\n![Synthetic figure](images/figure.png)\n\n';
   const block = ('合成资料 Synthetic text. '.repeat(80) + '\n\n');
-  const available = max - Buffer.byteLength(start);
-  const fixture = start + block.repeat(Math.floor(available / Buffer.byteLength(block))) + 'x'.repeat(available % Buffer.byteLength(block));
+  const ending = '\n\n## Synthetic last section\n';
+  const available = max - Buffer.byteLength(start + ending);
+  const fixture = start + block.repeat(Math.floor(available / Buffer.byteLength(block))) + 'x'.repeat(available % Buffer.byteLength(block)) + ending;
   assert.equal(Buffer.byteLength(fixture), max);
   const links = await openCopy(author, service, 'remote', service.origin, { documentFile: fixture });
   await enter(guest, links.edit);
@@ -522,6 +637,11 @@ test('a 10 MiB UTF-8 file shares, converges, reconnects and restores from disk',
   const reader = await browser.newPage();
   await enter(reader, links.read);
   await expect.poll(() => digest(reader), { timeout: 45000 }).toBe(hash(restored));
+  const viewer = reader.locator('.shared-workspace');
+  await viewer.getByRole('button', { name:'Preview', exact:true }).click();
+  await viewer.getByRole('button', { name:'Document outline', exact:true }).click();
+  await viewer.locator('.outline-link').filter({ hasText:'Synthetic last section' }).click();
+  await expect(viewer.locator('.markdown-body h2')).toHaveText('Synthetic last section');
   await content(guest).focus();
   await guest.keyboard.insertText('!');
   await expect(guest.getByText(/exceeds the service’s 10 MiB text limit/)).toBeVisible({ timeout: 30000 });

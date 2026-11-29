@@ -16,7 +16,7 @@ import { ShareReferencedFiles } from './SharedAttachments';
 import type { SelectedAttachment } from '@/lib/collaboration-attachments';
 import './Collaboration.css';
 
-type Props = { current?: { title: string; markdown: string }; invitation?: string; onClose: () => void; onPending?: (value: boolean) => void };
+type Props = { current?: { title: string; markdown: string }; invitation?: string; onClose: () => void; onPending?: (value: boolean) => void; background?: boolean; onLocalWorkspace?: (openFile?: boolean) => void };
 type SessionEntry = { link: SessionLink; displayName: string; selectedFiles?: SelectedAttachment[] };
 
 function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { enter: (entry: SessionEntry) => void }) {
@@ -189,5 +189,6 @@ export default function CollaborationFlow(props: Props) {
     if (entry?.link.origin === location.origin && !props.invitation) history.replaceState(null, '', original.current);
     props.onClose();
   }
-  return createPortal(entry ? <SharedWorkspace {...entry} onClose={leave} onPending={props.onPending}/> : <ConnectionForm {...props} enter={enter}/>, document.body);
+  return createPortal(entry ? <SharedWorkspace {...entry} onClose={leave} onPending={props.onPending}
+    background={Boolean(props.background)} onLocalWorkspace={props.onLocalWorkspace}/> : <ConnectionForm {...props} enter={enter}/>, document.body);
 }

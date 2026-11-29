@@ -150,7 +150,7 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
           members.set(ws, peer);
           rooms.set(m.room, members);
           const { title, state } = store.snapshot(m.room);
-          send(ws, { type: 'ready', role, title, guardedEdits: true, maxTextBytes: maxSharedTextBytes, attachments: store.attachments(m.room), state: Buffer.from(state).toString('base64'),
+          send(ws, { type: 'ready', role, title, rename: true, guardedEdits: true, maxTextBytes: maxSharedTextBytes, attachments: store.attachments(m.room), state: Buffer.from(state).toString('base64'),
             vector: Buffer.from(Y.encodeStateVectorFromUpdate(state)).toString('base64'), user,
             invites: role === 'owner' ? store.invitations(m.room) : undefined });
           for (const other of members.values()) {
@@ -174,6 +174,16 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
           peer.cursor = m.cursor == null ? null : { anchor: cursorPoint(m.cursor.anchor), head: cursorPoint(m.cursor.head) };
           peer.clock = m.clock;
           broadcast(room, presence(peer), ws);
+        } else if (m.type === 'rename' && validId(m.request)) {
+          const reply = { type: 'replace-result', request: m.request };
+          if (peer.role !== 'owner') { send(ws, { ...reply, error: 'readonly' }); return; }
+          if (typeof m.previous !== 'string' || m.previous.length > 100 || typeof m.title !== 'string' || !m.title.trim() || m.title.length > 100 || /[\p{Cc}\p{Bidi_Control}]/u.test(m.title)) {
+            send(ws, { ...reply, error: 'invalid-title' }); return;
+          }
+          const title = m.title.trim();
+          if (!store.rename(room, m.previous, title)) { send(ws, { ...reply, error: 'title-changed' }); return; }
+          broadcast(room, { type: 'title', title });
+          send(ws, reply);
         } else if (m.type === 'replace-range' && validId(m.request)) {
           const reply = { type: 'replace-result', request: m.request };
           if (peer.role === 'read') { send(ws, { ...reply, error: 'readonly' }); return; }

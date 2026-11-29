@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { streamAi } from '@/lib/ai-client';
-import { applyTextEdits, createTextEditPrompts } from '@/lib/ai-text-edits';
+import { createAiPrompts } from '@/lib/ai-writing-prompts';
+import { applyTextEdits } from '@/lib/ai-text-edits';
 import { buildProposalReview } from '@/lib/proposal-review';
 import { useModalFocus } from '@/lib/use-modal-focus';
 import { t, uiMessage } from '@/lib/i18n';
@@ -26,11 +27,11 @@ export default function SharedAiEditor({ session, target, config, close, setting
     setConfirm(false); setBusy(true); setResult(undefined); setError('');
     const request = new AbortController(); controller.current = request;
     try {
-      const prompt = action === 'custom' ? createTextEditPrompts(target.original, instruction, true) :
-        { system: action === 'ask' ? 'Answer the question using only the supplied Markdown excerpt.' : 'Return only the revised Markdown excerpt in its original language. Preserve facts and links.',
-          prompt: [t(actions[action]), instruction, target.original].join('\n\n') };
+      const prompt = action === 'ask'
+        ? { system: 'Answer the question in the language of the user using only the supplied Markdown excerpt.', prompt: instruction + '\n\n' + target.original }
+        : createAiPrompts(action, target.original, instruction, true, []);
       let content = '';
-      await streamAi({ ...config, ...prompt, temperature: 0.3, maxTokens: 4096 }, part => { content += part; }, request.signal);
+      await streamAi({ ...config, ...prompt, temperature: action === 'continue' ? 0.65 : 0.3, maxTokens: 4096 }, part => { content += part; }, request.signal);
       if (request.signal.aborted) return;
       if (!content.trim()) throw new Error(t('模型返回了空内容'));
       setResult(action === 'custom' ? applyTextEdits(target.original, content) : content);

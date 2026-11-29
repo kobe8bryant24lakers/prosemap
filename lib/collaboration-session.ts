@@ -5,8 +5,8 @@ import { Awareness, applyAwarenessUpdate, removeAwarenessStates } from 'y-protoc
 import { collaborationProtocol, collaborationService, socketUrl, type SessionLink, type ServiceMode } from './collaboration-address.ts';
 import { legacyTextBytes, maxReplyBytes, maxSharedTextBytes, serviceTextLimit, transferTimeout } from './collaboration-limits.ts';
 import { t } from './i18n.ts';
-import { attachmentFilename, maxAttachmentBytes, type SharedAttachment } from './collaboration-attachments.ts';
-import type { SharedRange } from './shared-range.ts';
+import { attachmentFilename, attachmentMarkdown, maxAttachmentBytes, type SharedAttachment } from './collaboration-attachments.ts';
+import { resolveSharedRange, type SharedRange } from './shared-range.ts';
 
 export type Role = 'owner' | 'edit' | 'read';
 type Invite = { token: string; expires: number };
@@ -14,7 +14,8 @@ export type Invites = Record<'edit' | 'read', Invite | null>;
 type User = { name: string; color: string };
 type ServerMessage =
   | { type: 'service'; service: string; protocol: number; mode: ServiceMode; maxTextBytes?: number; attachments?: boolean }
-  | { type: 'ready'; role: Role; title: string; state: string; vector: string; user: User; invites?: Invites; maxTextBytes?: number; attachments?: SharedAttachment[]; guardedEdits?: boolean }
+  | { type: 'ready'; role: Role; title: string; state: string; vector: string; user: User; invites?: Invites; maxTextBytes?: number; attachments?: SharedAttachment[]; rename?: boolean; guardedEdits?: boolean }
+  | { type: 'title'; title: string }
   | { type: 'replace-result'; request: number; error?: string }
   | { type: 'attachments'; attachments: SharedAttachment[] }
   | { type: 'attachment-result'; request: number; error?: string; data?: string }
@@ -125,7 +126,7 @@ export async function createSharedCopy(link: SessionLink, key: string, title: st
 
 export type SessionStatus = 'connecting' | 'online' | 'offline' | 'denied' | 'rejected';
 export type SessionState = { status: SessionStatus; role?: Role; title: string; dirty: boolean; people: number; invites: Invites;
-  maxTextBytes?: number; rejection?: 'text-limit' | 'history-limit'; attachments?: SharedAttachment[]; guardedEdits?: boolean };
+  maxTextBytes?: number; rejection?: 'text-limit' | 'history-limit'; attachments?: SharedAttachment[]; rename?: boolean; guardedEdits?: boolean };
 const network = Symbol('network');
 
 export class SharedSession {
@@ -147,6 +148,7 @@ export class SharedSession {
   private attachmentRequest = 0;
   private attachmentReplies = new Map<number, (data?: string, error?: string) => void>();
   private attachmentCache = new Map<string, Promise<Blob>>();
+  readonly localFileEdit = Symbol('local attachment link');
   readonly confirmedEdit = Symbol('confirmed local edit');
   private editRequest = 0;
   private editReplies = new Map<number, (error?: string) => void>();
@@ -197,7 +199,7 @@ export class SharedSession {
       case 'ready': {
         Y.applyUpdate(this.doc, fromBase64(m.state), network);
         this.retry = 0;
-        this.set({ status: 'online', role: m.role, title: m.title, maxTextBytes: serviceTextLimit(m.maxTextBytes), guardedEdits: m.guardedEdits === true, attachments: m.attachments, invites: m.invites ?? { edit: null, read: null } });
+        this.set({ status: 'online', role: m.role, title: m.title, rename: m.rename === true, maxTextBytes: serviceTextLimit(m.maxTextBytes), guardedEdits: m.guardedEdits === true, attachments: m.attachments, invites: m.invites ?? { edit: null, read: null } });
         this.awareness.setLocalStateField('user', m.user);
         if (this.state.dirty && m.role !== 'read') {
           this.queue.push(Y.encodeStateAsUpdate(this.doc, fromBase64(m.vector)));
@@ -225,6 +227,7 @@ export class SharedSession {
         break;
       }
       case 'gone': removeAwarenessStates(this.awareness, [m.client], network); break;
+      case 'title': this.set({ title: m.title }); break;
       case 'attachments': this.set({ attachments: m.attachments }); break;
       case 'attachment-result': this.attachmentReplies.get(m.request)?.(m.data, m.error); break;
       case 'invites': this.set({ invites: m.invites }); break;
@@ -282,6 +285,17 @@ export class SharedSession {
     await this.requestAttachment({ type: 'attachment-put', path, data });
   }
 
+  insertAttachmentLink(path: string, target?: SharedRange) {
+    const asset = this.state.attachments?.find(a => a.path === path);
+    if (!asset || this.state.status !== 'online' || this.state.role === 'read') throw new Error(t('附件传输中断，连接后可重试。'));
+    const at = target ? resolveSharedRange(this.body, target)?.from : this.body.length;
+    if (at === undefined) throw new Error(t('目标内容已变化。请重新选择并生成建议。'));
+    const reference = '\n\n' + attachmentMarkdown(asset) + (target ? '\n\n' : '');
+    const encoder = new TextEncoder();
+    if (encoder.encode(this.body.toString()).length + encoder.encode(reference).length > (this.state.maxTextBytes ?? legacyTextBytes)) throw new Error(t('附件已共享，正文已满。可从附件列表下载。'));
+    this.doc.transact(() => this.body.insert(at, reference), this.localFileEdit);
+  }
+
   getAttachment(asset: SharedAttachment) {
     const cached = this.attachmentCache.get(asset.path);
     if (cached) return cached;
@@ -314,17 +328,26 @@ export class SharedSession {
   async replaceRange(target: SharedRange, replacement: string) {
     if (this.state.role === 'read') throw new Error(t('只读'));
     if (!this.state.guardedEdits || this.state.status !== 'online' || this.state.dirty) throw new Error(t('请先连接新版服务并等待正文同步。'));
+    return this.requestEdit({ type: 'replace-range', ...target, replacement });
+  }
+
+  async rename(previous: string, title: string) {
+    if (this.state.role !== 'owner' || !this.state.rename || this.state.status !== 'online') throw new Error(t('请先连接新版服务并等待正文同步。'));
+    return this.requestEdit({ type: 'rename', previous, title });
+  }
+
+  private requestEdit(message: object) {
     return new Promise<void>((resolve, reject) => {
       const request = ++this.editRequest;
       const timer = setTimeout(() => finish('offline'), transferTimeout);
       const finish = (reason?: string) => {
         clearTimeout(timer); this.editReplies.delete(request);
-        const errors: Record<string, string> = { conflict: '目标内容已变化。请重新选择并生成建议。', readonly: '只读', 'range-limit': '该编辑范围过大，请缩小选区。',
+        const errors: Record<string, string> = { conflict: '目标内容已变化。请重新选择并生成建议。', 'title-changed': '文档名称已变化。请重新打开并核对。', 'invalid-title': '请输入 1 至 100 个字符的文档名称。', readonly: '只读', 'range-limit': '该编辑范围过大，请缩小选区。',
           'text-limit': '共享正文不能超过 10 MiB（UTF-8）。', 'history-limit': '协作历史已达上限。请导出正文并创建新的共享副本。' };
         if (reason) reject(new Error(t(errors[reason] ?? '连接中断，请重连后核对正文。'))); else resolve();
       };
       this.editReplies.set(request, finish);
-      this.send({ type: 'replace-range', request, ...target, replacement });
+      this.send({ ...message, request });
     });
   }
 

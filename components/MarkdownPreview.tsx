@@ -38,6 +38,12 @@ const PreviewImg = ({ src, alt, title }: ImgHTMLAttributes<HTMLImageElement>) =>
 
 const PreviewContext = createContext<MarkdownPreviewProps & { offset: number }>({ markdown: '', offset: 0 });
 
+const PreviewTable: Components['table'] = ({ node, ...props }) => (
+  <div className="preview-table-scroll" role="group" aria-label={t('表格')} tabIndex={0} data-source-line={node?.properties.dataSourceLine}>
+    <table {...props} data-source-line={undefined} />
+  </div>
+);
+
 const PreviewPre: Components['pre'] = ({ children, node }) => {
   const sourceLine = node?.properties.dataSourceLine;
   const code = node?.children.find((child) => child.type === 'element' && child.tagName === 'code');
@@ -163,6 +169,7 @@ function MarkdownPreview({ markdown, documentPath, onEditMermaid, shared, reveal
     },
     pre: PreviewPre,
     code: PreviewCode,
+    table: PreviewTable,
   };
 
   return (

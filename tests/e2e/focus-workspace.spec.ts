@@ -70,6 +70,43 @@ test('focus reading keeps a narrow preview usable and restores its original layo
   expect(await editorSource(page)).toBe(draft.repeat(40));
 });
 
+test('focus writing keeps a multiline selection inside the editor as the column narrows', async ({ page }) => {
+  const source = ('Synthetic wrapping paragraph. '.repeat(25) + '\n\n').repeat(30);
+  await launchDocument(page, source);
+  await page.getByRole('button', { name: '纯编辑', exact: true }).click();
+  await page.locator('.cm-content').press(`${mod}+a`);
+  await page.getByRole('button', { name: '专注写作', exact: true }).click();
+  const scroller = page.locator('.editor-surface .cm-scroller');
+  for (const width of [1440, 900, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+    await expect(scroller).toHaveCSS('overflow-x', 'hidden');
+    await expect.poll(() => scroller.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    expect(await scroller.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    await page.getByRole('button', { name: '关闭 AI 助手', exact: true }).click();
+  }
+  await page.locator('.cm-content').press('Backspace');
+  await expect.poll(() => editorSource(page)).toBe('');
+});
+
+test('focus reading scrolls a wide table without moving the reading column', async ({ page }) => {
+  const headers = Array.from({ length: 40 }, (_, i) => `Column ${i + 1}`);
+  const table = [headers, headers.map(() => '---'), headers].map(row => '| ' + row.join(' | ') + ' |').join('\n');
+  await launchDocument(page, '# Synthetic wide table\n\n' + table + '\n\n' + draft.repeat(30));
+  await page.getByRole('button', { name: '纯预览', exact: true }).click();
+  await page.getByRole('button', { name: '专注阅读', exact: true }).click();
+  const preview = page.locator('.preview-scroll');
+  const tableScroll = preview.getByRole('group', { name: '表格' });
+  for (const width of [1440, 900, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    expect(await preview.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    await tableScroll.hover();
+    await page.mouse.wheel(await tableScroll.evaluate(el => el.scrollWidth), 0);
+    await expect(tableScroll.getByRole('columnheader', { name: 'Column 40', exact: true })).toBeInViewport({ ratio: 0.99 });
+    expect(await preview.evaluate(el => el.scrollLeft)).toBe(0);
+  }
+});
+
 test('a search or IME Escape is handled before leaving focus writing', async ({ page }) => {
   await launchDocument(page, draft);
   await page.getByRole('button', { name: '专注写作' }).click();

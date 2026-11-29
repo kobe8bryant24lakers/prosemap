@@ -63,6 +63,9 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
     history.current = undo || null;
     return () => { history.current = null; editor.current = null; view.destroy(); if (undo) undo.destroy(); };
   }, [session, locked, language]);
+  useLayoutEffect(() => {
+    if (layout !== 'preview') editor.current?.requestMeasure();
+  }, [focused, layout, outline]);
   useLayoutEffect(() => { editor.current?.dispatch({ effects: language.reconfigure(searchLocale(locale)) }); }, [locale, language, locked, session]);
   useEffect(() => {
     const view = editor.current;

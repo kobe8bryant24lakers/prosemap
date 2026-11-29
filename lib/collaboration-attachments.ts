@@ -14,7 +14,8 @@ export function validAttachmentPath(path: unknown): path is string {
 
 export function referencedAttachment(url: string) {
   try {
-    const path = decodeURIComponent(url.split(/[?#]/, 1)[0]).replace(/^\.\//, '');
+    const decoded = decodeURIComponent(url.split(/[?#]/, 1)[0].replace(/%(?![\da-f]{2})/gi, '%25')).replaceAll('\\', '/');
+    const path = decoded.split('/').filter(part => part !== '.').join('/');
     return validAttachmentPath(path) ? path : undefined;
   } catch { return undefined; }
 }
@@ -26,6 +27,22 @@ export function newAttachmentPath(name: string) {
 }
 
 export function attachmentFilename(path: string) { return path.slice(path.lastIndexOf('/') + 1); }
+
+export function verifiedRasterMime(path: string, header: Uint8Array) {
+  const starts = (...signature: number[]) => signature.every((byte, i) => header[i] === byte);
+  if (/\.png$/i.test(path) && starts(137, 80, 78, 71, 13, 10, 26, 10)) return 'image/png';
+  if (/\.jpe?g$/i.test(path) && starts(255, 216, 255)) return 'image/jpeg';
+  const magic = String.fromCharCode(...header.subarray(0, 12));
+  if (/\.gif$/i.test(path) && /^GIF8[79]a/.test(magic)) return 'image/gif';
+  if (/\.webp$/i.test(path) && magic.startsWith('RIFF') && magic.slice(8) === 'WEBP') return 'image/webp';
+}
+
+export function attachmentPreviewKind(asset: SharedAttachment) {
+  if (['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(asset.mime)) return 'image';
+  if (/\.pdf$/i.test(asset.path)) return 'pdf';
+  if (/\.(?:txt|md|markdown|mdown|mkdn|csv|tsv|log|json)$/i.test(asset.path)) return 'text';
+  return 'download';
+}
 
 export function attachmentMarkdown(asset: SharedAttachment) {
   const label = attachmentFilename(asset.path).replace(/[\\[\]]/g, '\\$&');

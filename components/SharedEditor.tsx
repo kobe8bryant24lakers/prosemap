@@ -45,7 +45,7 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
   const preview = useDeferredValue(text);
   const readableCharacters = useMemo(() => countReadableCharacters(preview), [preview]);
   useLayoutEffect(() => {
-    const undo = locked ? false : new UndoManager(session.body, { trackedOrigins: new Set([session.confirmedEdit, session.localFileEdit]) });
+    const undo = locked ? false : new UndoManager(session.body, { trackedOrigins: new Set([session.confirmedEdit]) });
     const view = new EditorView({ parent: host.current!, state: EditorState.create({
       doc: session.body.toString(),
       extensions: [lineNumbers(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), language.of([]), foldGutter(), bracketMatching(), ...baseEditorExtensions,

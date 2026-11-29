@@ -18,9 +18,16 @@ import { isLocalAddress, parseSessionLink, serviceOrigin, sessionUrl, socketUrl 
 
 test('shared references identify explicit Markdown and passive HTML assets', async () => {
   const { attachmentReferences } = await import('../lib/shared-attachment-references.ts');
-  const { validAttachmentPath } = await import('../lib/collaboration-attachments.ts');
+  const { referencedAttachment, validAttachmentPath } = await import('../lib/collaboration-attachments.ts');
   assert.deepEqual(attachmentReferences('<details><summary>Synthetic</summary><img src="figures/example.png"></details>\n\n[report][doc]\n\n[doc]: files/report.pdf'), ['figures/example.png', 'files/report.pdf']);
   assert.equal(validAttachmentPath('create.key'), false);
+  assert.deepEqual(attachmentReferences('![Synthetic image](资料/图 示.png)\n\n`![Example](资料/代码 示例.png)`'), ['资料/图 示.png']);
+  for (const src of ['./资料/图%20示.png', '资料%5C图%20示.png', '资料/./图 示.png']) {
+    assert.equal(referencedAttachment(src), '资料/图 示.png');
+  }
+  for (const src of ['../private.txt', 'a/%2E%2E/private.txt', '/private.txt', 'C:%5Cprivate.txt', 'file:///private.txt', 'https://example.invalid/a.pdf']) {
+    assert.equal(referencedAttachment(src), undefined);
+  }
 });
 
 test('optional cursor names normalize Unicode and bound the displayed text', () => {

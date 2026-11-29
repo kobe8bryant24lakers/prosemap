@@ -9,7 +9,7 @@ import { relativeFileLinks } from './relative-file-links.ts';
 import { referencedAttachment } from './collaboration-attachments.ts';
 import { previewSections } from './large-markdown-preview.ts';
 
-const parser = unified().use(remarkParse).use(relativeFileLinks);
+const parser = unified().use(remarkParse).use(relativeFileLinks, { roomImages: true });
 
 const htmlParser = unified().use(remarkParse).use(remarkRehype, { allowDangerousHtml: true }).use(rehypeRaw).use(previewHtmlSanitize, true);
 

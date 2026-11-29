@@ -1,4 +1,4 @@
-import type { Link, Parent, PhrasingContent, Root, Text } from 'mdast';
+import type { Image, Link, Parent, PhrasingContent, Root, Text } from 'mdast';
 import type { Point } from 'unist';
 import type { Processor } from 'unified';
 import { decodeString } from 'micromark-util-decode-string';
@@ -6,7 +6,7 @@ import { decodeString } from 'micromark-util-decode-string';
 import { attachmentExtension } from './collaboration-attachments.ts';
 const inlineContainers = new Set(['paragraph', 'heading', 'tableCell', 'strong', 'emphasis', 'delete']);
 const protectedNodes = new Set(['link', 'linkReference', 'image', 'imageReference', 'code', 'inlineCode', 'html']);
-type Candidate = { start: number; labelEnd: number; end: number };
+type Candidate = { start: number; labelEnd: number; end: number; image: boolean };
 
 function escaped(source: string, offset: number): boolean {
   let count = 0;
@@ -16,7 +16,7 @@ function escaped(source: string, offset: number): boolean {
 
 // Each destination is scanned once; an unclosed destination consumes the rest
 // of its line instead of repeatedly searching a long run of opening brackets.
-function candidates(source: string, start: number, end: number, protectedRanges: [number, number][]): Candidate[] {
+function candidates(source: string, start: number, end: number, protectedRanges: [number, number][], includeImages: boolean): Candidate[] {
   const result: Candidate[] = [];
   const brackets: number[] = [];
   let protectedIndex = 0;
@@ -30,7 +30,8 @@ function candidates(source: string, start: number, end: number, protectedRanges:
     if (char === '[') { brackets.push(index); continue; }
     if (char !== ']' || !brackets.length) continue;
     const opening = brackets.pop()!;
-    if (source[index + 1] !== '(' || (source[opening - 1] === '!' && !escaped(source, opening - 1))) continue;
+    const image = source[opening - 1] === '!' && !escaped(source, opening - 1);
+    if (source[index + 1] !== '(' || (image && !includeImages)) continue;
     let depth = 1;
     let cursor = index + 2;
     for (; cursor < end; cursor += 1) {
@@ -47,7 +48,7 @@ function candidates(source: string, start: number, end: number, protectedRanges:
       } else if (current === '(') depth += 1;
       else if (current === ')' && --depth === 0) break;
     }
-    if (!depth) result.push({ start: opening, labelEnd: index, end: cursor + 1 });
+    if (!depth) result.push({ start: image ? opening - 1 : opening, labelEnd: index, end: cursor + 1, image });
     index = cursor;
   }
   return result;
@@ -126,7 +127,7 @@ function textMapper(node: Text, source: string): ((offset: number) => number | n
   };
 }
 
-export function relativeFileLinks(this: Processor) {
+export function relativeFileLinks(this: Processor, options?: { roomImages?: boolean }) {
   const parse = (value: string) => this.parse(value) as Root;
   return (tree: Root, file: { value: unknown }) => {
     const source = String(file.value);
@@ -165,10 +166,10 @@ export function relativeFileLinks(this: Processor) {
       const start = parent.position?.start.offset;
       const end = parent.position?.end.offset;
       if (inlineContainers.has(parent.type) && start !== undefined && end !== undefined) {
-        const recoveries: { first: number; last: number; candidate: Candidate; link: Link }[] = [];
+        const recoveries: { first: number; last: number; candidate: Candidate; link: Link | Image }[] = [];
         const protectedRanges: [number, number][] = parent.children.flatMap((child) => protectedChild(child as PhrasingContent)
           && child.position?.start.offset !== undefined && child.position.end.offset !== undefined ? [[child.position.start.offset, child.position.end.offset]] : []);
-        for (const candidate of candidates(source, start, end, protectedRanges)) {
+        for (const candidate of candidates(source, start, end, protectedRanges, options?.roomImages === true)) {
           const first = parent.children.findIndex((child) => child.type === 'text'
             && child.position?.start.offset !== undefined && child.position.end.offset !== undefined
             && child.position.start.offset <= candidate.start && child.position.end.offset > candidate.start);
@@ -178,7 +179,13 @@ export function relativeFileLinks(this: Processor) {
           if (first < 0 || last < first || parent.children.slice(first, last + 1).some((child) => protectedChild(child as PhrasingContent))) continue;
           const target = destination(source.slice(candidate.labelEnd + 2, candidate.end - 1));
           if (!target) continue;
-          const label = source.slice(candidate.start + 1, candidate.labelEnd);
+          const label = source.slice(candidate.start + (candidate.image ? 2 : 1), candidate.labelEnd);
+          if (mapText(parent.children[first] as Text, candidate.start) === null || mapText(parent.children[last] as Text, candidate.end) === null) continue;
+          if (candidate.image) {
+            recoveries.push({ first, last, candidate, link: { type: 'image', url: target.path.replace(/\\/g, '/'), alt: decodeString(label),
+              title: target.title ? decodeString(target.title.slice(1, -1)) : null, position: position(candidate.start, candidate.end) } });
+            continue;
+          }
           const paragraph = /[\\`*_~[\]<>]/.test(label) ? parse(`[${label}](./attachment.xlsx)`).children[0] : null;
           if (paragraph && (paragraph.type !== 'paragraph' || paragraph.children.length !== 1 || paragraph.children[0].type !== 'link')) continue;
           const link: Link = { type: 'link', url: target.path.replace(/\\/g, '/'), title: target.title ? decodeString(target.title.slice(1, -1)) : null,
@@ -191,9 +198,6 @@ export function relativeFileLinks(this: Processor) {
           };
           link.children.forEach(remap);
           link.position = position(candidate.start, candidate.end);
-          const firstText = parent.children[first] as Text;
-          const lastText = parent.children[last] as Text;
-          if (mapText(firstText, candidate.start) === null || mapText(lastText, candidate.end) === null) continue;
           recoveries.push({ first, last, candidate, link });
         }
         if (recoveries.length) {

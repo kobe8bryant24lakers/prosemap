@@ -9,10 +9,11 @@ import { sessionUrl, type SessionLink } from '@/lib/collaboration-address';
 import { SharedSession, type SessionState } from '@/lib/collaboration-session';
 import ConfirmDialog from './ConfirmDialog';
 import { AttachmentDialog } from './SharedAttachments';
+import SharedAttachmentViewer from './SharedAttachmentViewer';
 import { SharedFiles } from '@/lib/shared-files-context';
-import { newAttachmentPath, maxAttachmentBytes, validAttachmentPath, type SelectedAttachment } from '@/lib/collaboration-attachments';
+import { newAttachmentPath, maxAttachmentBytes, maxRoomAttachments, maxRoomAttachmentBytes, type SelectedAttachment } from '@/lib/collaboration-attachments';
 import { captureSharedRange, type SharedRange } from '@/lib/shared-range';
-import { clipboardImageFiles } from '@/lib/image-paste';
+import { clipboardImageFiles, prepareSharedClipboardImage } from '@/lib/image-paste';
 import { EditorView } from '@codemirror/view';
 
 const statusText = (s: SessionState) => {
@@ -93,12 +94,14 @@ export default function SharedWorkspace({ link, displayName, selectedFiles, onCl
   const [inviting, setInviting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [notice, setNotice] = useState('');
-  const [filesOpen, setFilesOpen] = useState(Boolean(selectedFiles?.length));
+  const [fileDialog, setFileDialog] = useState<{ reference?: string } | undefined>(selectedFiles?.length ? {} : undefined);
+  const [viewPath, setViewPath] = useState<string>();
   const [pasted, setPasted] = useState<{ files: File[]; at: SharedRange }>();
-  const [pendingFiles, setPendingFiles] = useState<(SelectedAttachment & { at?: SharedRange })[]>(selectedFiles ?? []);
+  const [pendingFiles, setPendingFiles] = useState<SelectedAttachment[]>(selectedFiles ?? []);
   const [uploadError, setUploadError] = useState('');
   const [addingFile, setAddingFile] = useState(false);
-  const hasPending = Boolean(state?.dirty || pendingFiles.length || addingFile);
+  const [sharingPaste, setSharingPaste] = useState(false);
+  const hasPending = Boolean(state?.dirty || pendingFiles.length || addingFile || sharingPaste);
   const pendingFile = pendingFiles[0];
   const uploading = Boolean(pendingFile && state?.status === 'online' && !uploadError);
   useEffect(() => {
@@ -106,10 +109,6 @@ export default function SharedWorkspace({ link, displayName, selectedFiles, onCl
     let current = true;
     void session.uploadAttachment(pendingFile.path, pendingFile.file).then(() => {
       if (!current) return;
-      if (pendingFile.at) {
-        try { session.insertAttachmentLink(pendingFile.path, pendingFile.at); }
-        catch (error) { setNotice(error instanceof Error ? error.message : String(error)); }
-      }
       setPendingFiles(files => files.filter(f => f !== pendingFile));
     }).catch(e => { if (current) setUploadError(e instanceof Error ? e.message : String(e)); });
     return () => { current = false; };
@@ -126,7 +125,9 @@ export default function SharedWorkspace({ link, displayName, selectedFiles, onCl
     window.addEventListener('beforeunload', warn);
     return () => { window.removeEventListener('beforeunload', warn); onPending?.(false); };
   }, [hasPending, onPending]);
-  const fileContext = useMemo(() => session ? { session, assets: state?.attachments ?? [], online: state?.status === 'online' } : null, [session, state?.attachments, state?.status]);
+  const fileContext = useMemo(() => session ? { session, assets: state?.attachments, online: state?.status === 'online',
+    open: setViewPath, attach: (reference: string) => setFileDialog({ reference }) } : null, [session, state?.attachments, state?.status]);
+  const viewedFile = state?.status === 'online' && state.attachments?.find(file => file.path === viewPath);
   function leave() { if (hasPending) setLeaving(true); else onClose(); }
   const showDocument = Boolean(state?.role && (state.status !== 'denied' || state.dirty));
   function blockAttachments(event: DragEvent<HTMLElement> | ClipboardEvent<HTMLElement>) {
@@ -143,14 +144,43 @@ export default function SharedWorkspace({ link, displayName, selectedFiles, onCl
       const files = clipboardImageFiles(transfer);
       const view = EditorView.findFromDOM(event.target);
       if (files.length && view) {
-        if (files.length > 10 || files.some(f => !f.size || f.size > maxAttachmentBytes || !validAttachmentPath(f.name))) {
+        if (sharingPaste) { setNotice(t('正在上传所选附件…')); return; }
+        if (files.length > 10 || files.some(f => !f.size || f.size > maxAttachmentBytes)) {
           setNotice(t('每次最多共享 10 张图片，每张最多 10 MiB，请检查文件名和格式。')); return;
         }
         const at = view.state.selection.main.head;
         setPasted({ files, at: captureSharedRange(session.body, at, at) }); return;
       }
     }
-    if (event.type !== 'dragover') setNotice(t('请从共享附件中选择要上传的文件。'));
+    if (event.type !== 'dragover') setNotice(t(state?.role === 'read' ? '只读成员不能上传附件。' : '请从共享附件中选择要上传的文件。'));
+  }
+  async function sharePastedImages() {
+    if (!pasted || !session || sharingPaste) return;
+    const { files, at } = pasted;
+    setPasted(undefined); setSharingPaste(true); setNotice(t('正在上传所选附件…'));
+    try {
+      const assets = session.state.attachments;
+      if (!assets || session.state.status !== 'online') throw new Error(t('附件传输中断，连接后可重试。'));
+      if (session.state.role === 'read') throw new Error(t('只读成员不能上传附件。'));
+      if (assets.length + files.length > maxRoomAttachments) throw new Error(t('附件超过单文件或文档附件总额。'));
+      let size = assets.reduce((sum, asset) => sum + asset.size, 0);
+      const images: File[] = [];
+      for (const original of files) {
+        const file = await prepareSharedClipboardImage(original);
+        size += file.size;
+        if (file.size > maxAttachmentBytes || size > maxRoomAttachmentBytes) throw new Error(t('附件超过单文件或文档附件总额。'));
+        images.push(file);
+      }
+      const paths: string[] = [];
+      for (const file of images) {
+        const path = newAttachmentPath(file.name);
+        await session.uploadAttachment(path, file);
+        paths.push(path);
+      }
+      await session.insertAttachmentLinks(paths, at);
+      setNotice('');
+    } catch (error) { setNotice(uiMessage(error instanceof Error ? error.message : String(error))); }
+    finally { setSharingPaste(false); }
   }
   async function download() {
     if (!session?.state.role || !showDocument) return;
@@ -189,7 +219,7 @@ export default function SharedWorkspace({ link, displayName, selectedFiles, onCl
         <span>{link.mode === 'lan' ? t('局域网服务') : t('远程服务器')} · {new URL(link.origin).host}</span></div>
       <select className="language-switcher" aria-label={t('界面语言')} value={locale} onChange={e => setLocale(e.target.value === 'zh-CN' ? 'zh-CN' : 'en')}><option value="en">EN</option><option value="zh-CN">中文</option></select>
       {showDocument && <button className="header-button" onClick={() => void download()}><FileDown size={15}/>{t('导出 .md')}</button>}
-      {showDocument && state?.attachments && <button className="header-button" onClick={() => setFilesOpen(true)}><Paperclip size={15}/>{t('共享附件')}</button>}
+      {showDocument && state?.attachments && <button className="header-button" onClick={() => setFileDialog({})}><Paperclip size={15}/>{t('共享附件')}</button>}
       {showDocument && state?.role === 'owner' && <button className="header-primary" onClick={() => setInviting(true)}><UserRoundPlus size={15}/>{t('管理邀请')}</button>}
     </header>
     {showDocument && state && session ? <>
@@ -205,15 +235,13 @@ export default function SharedWorkspace({ link, displayName, selectedFiles, onCl
     </> : <div className="shared-empty"><Users size={27}/><p role="status">{state ? statusText(state) : t('正在连接协作服务…')}</p>
       {state?.status === 'offline' && <button className="header-button" onClick={() => session?.connect()}>{t('立即重连')}</button>}</div>}
     {inviting && showDocument && state && session && <Invitations session={session} state={state} close={() => setInviting(false)}/>}
-    {filesOpen && showDocument && state?.attachments && session && <AttachmentDialog session={session} pending={pendingFiles} uploading={uploading && state.status === 'online'} uploadError={uploadError}
-      onActivity={setAddingFile} retry={() => setUploadError('')} close={() => setFilesOpen(false)}/>}
+    {fileDialog && showDocument && state?.attachments && session && <AttachmentDialog session={session} reference={fileDialog.reference} openFile={setViewPath}
+      pending={pendingFiles} uploading={uploading && state.status === 'online'} uploadError={uploadError}
+      onActivity={setAddingFile} retry={() => setUploadError('')} close={() => setFileDialog(undefined)}/>}
+    {viewedFile && session && showDocument && <SharedAttachmentViewer key={viewedFile.path} session={session} asset={viewedFile} close={() => setViewPath(undefined)}/>}
     {pasted && <ConfirmDialog title={t('共享剪贴板中的图片？')}
-      message={t('会话成员将可以查看和下载这 {0} 张图片。上传后会在光标处插入引用。', pasted.files.length)}
-      confirmLabel={t('共享图片')} cancelLabel={t('取消')} onCancel={() => setPasted(undefined)} onConfirm={() => {
-        setUploadError('');
-        setPendingFiles(existing => [...existing, ...pasted.files.map(file => ({ path: newAttachmentPath(file.name), file, at: pasted.at }))]);
-        setPasted(undefined); setFilesOpen(true);
-      }}/>}
-    {leaving && <ConfirmDialog title={t('离开共享会话？')} message={pendingFiles.length || addingFile ? t('还有附件待上传。你可以继续等待，或放弃待同步内容并离开。') : t('有修改尚未保存到服务器。可先导出当前正文，或等待连接恢复。')} confirmLabel={t('放弃待同步修改并离开')} cancelLabel={t('继续编辑')} destructive onConfirm={onClose} onCancel={() => setLeaving(false)}/>}
+      message={pasted.files.length === 1 ? t('会话成员将可以查看和下载这张图片。上传后会在光标处插入引用。') : t('会话成员将可以查看和下载这 {0} 张图片。上传后会在光标处插入引用。', pasted.files.length)}
+      confirmLabel={t('共享图片')} cancelLabel={t('取消')} onCancel={() => setPasted(undefined)} onConfirm={() => void sharePastedImages()}/>}
+    {leaving && <ConfirmDialog title={t('离开共享会话？')} message={pendingFiles.length || addingFile || sharingPaste ? t('还有附件待上传。你可以继续等待，或放弃待同步内容并离开。') : t('有修改尚未保存到服务器。可先导出当前正文，或等待连接恢复。')} confirmLabel={t('放弃待同步修改并离开')} cancelLabel={t('继续编辑')} destructive onConfirm={onClose} onCancel={() => setLeaving(false)}/>}
   </section>;
 }

@@ -94,3 +94,16 @@
 
 .room-title { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 8px; align-items: end; }
 .room-title small { grid-column: 1 / -1; }
+.shared-file-preview button { max-width: 100%; padding: 0; text-align: start; overflow-wrap: anywhere; }
+.shared-file-missing { color: var(--muted); }
+.shared-file-missing button { margin-inline-start: .4em; }
+.shared-asset-list li > div { min-width: 0; }
+.shared-asset-list li .collab-text-button { padding: 0; text-align: start; overflow-wrap: anywhere; }
+.shared-viewer-backdrop { z-index: 120; }
+.shared-attachment-viewer { width: min(780px, 100%); display: flex; flex-direction: column; }
+.shared-attachment-viewer > header h2 { overflow-wrap: anywhere; min-width: 0; }
+.shared-attachment-viewer > header button { flex: none; }
+.shared-file-content { min-height: 0; overflow: auto; padding: 16px 22px; }
+.shared-file-content > img, .shared-file-content > canvas:not([hidden]) { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.shared-file-content pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.shared-pdf-pages { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; }

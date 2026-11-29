@@ -6,7 +6,7 @@ import { collaborationProtocol, collaborationService, socketUrl, type SessionLin
 import { legacyTextBytes, maxReplyBytes, maxSharedTextBytes, serviceTextLimit, transferTimeout } from './collaboration-limits.ts';
 import { t } from './i18n.ts';
 import { attachmentFilename, attachmentMarkdown, maxAttachmentBytes, type SharedAttachment } from './collaboration-attachments.ts';
-import { resolveSharedRange, type SharedRange } from './shared-range.ts';
+import { captureSharedRange, type SharedRange } from './shared-range.ts';
 
 export type Role = 'owner' | 'edit' | 'read';
 type Invite = { token: string; expires: number };
@@ -148,7 +148,6 @@ export class SharedSession {
   private attachmentRequest = 0;
   private attachmentReplies = new Map<number, (data?: string, error?: string) => void>();
   private attachmentCache = new Map<string, Promise<Blob>>();
-  readonly localFileEdit = Symbol('local attachment link');
   readonly confirmedEdit = Symbol('confirmed local edit');
   private editRequest = 0;
   private editReplies = new Map<number, (error?: string) => void>();
@@ -285,15 +284,21 @@ export class SharedSession {
     await this.requestAttachment({ type: 'attachment-put', path, data });
   }
 
-  insertAttachmentLink(path: string, target?: SharedRange) {
-    const asset = this.state.attachments?.find(a => a.path === path);
-    if (!asset || this.state.status !== 'online' || this.state.role === 'read') throw new Error(t('附件传输中断，连接后可重试。'));
-    const at = target ? resolveSharedRange(this.body, target)?.from : this.body.length;
-    if (at === undefined) throw new Error(t('目标内容已变化。请重新选择并生成建议。'));
-    const reference = '\n\n' + attachmentMarkdown(asset) + (target ? '\n\n' : '');
+  async insertAttachmentLinks(paths: string[], target?: SharedRange) {
+    if (this.state.status !== 'online' || this.state.role === 'read') throw new Error(t('附件传输中断，连接后可重试。'));
+    const links = paths.map(path => {
+      const asset = this.state.attachments?.find(a => a.path === path);
+      if (!asset) throw new Error(t('附件传输中断，连接后可重试。'));
+      return attachmentMarkdown(asset);
+    });
+    const reference = '\n\n' + links.join('\n\n') + (target ? '\n\n' : '');
     const encoder = new TextEncoder();
     if (encoder.encode(this.body.toString()).length + encoder.encode(reference).length > (this.state.maxTextBytes ?? legacyTextBytes)) throw new Error(t('附件已共享，正文已满。可从附件列表下载。'));
-    this.doc.transact(() => this.body.insert(at, reference), this.localFileEdit);
+    const at = target ?? captureSharedRange(this.body, this.body.length, this.body.length);
+    // The server commits this insertion before distributing it, including to the uploader.
+    // A permission, quota or history rejection leaves every participant's text intact.
+    if (!this.state.guardedEdits) throw new Error(t('请先连接新版服务并等待正文同步。'));
+    await this.requestEdit({ type: 'replace-range', ...at, replacement: reference }, '附件已共享，插入位置已变化。可从共享附件打开文件。');
   }
 
   getAttachment(asset: SharedAttachment) {
@@ -336,13 +341,13 @@ export class SharedSession {
     return this.requestEdit({ type: 'rename', previous, title });
   }
 
-  private requestEdit(message: object) {
+  private requestEdit(message: object, conflict = '目标内容已变化。请重新选择并生成建议。') {
     return new Promise<void>((resolve, reject) => {
       const request = ++this.editRequest;
       const timer = setTimeout(() => finish('offline'), transferTimeout);
       const finish = (reason?: string) => {
         clearTimeout(timer); this.editReplies.delete(request);
-        const errors: Record<string, string> = { conflict: '目标内容已变化。请重新选择并生成建议。', 'title-changed': '文档名称已变化。请重新打开并核对。', 'invalid-title': '请输入 1 至 100 个字符的文档名称。', readonly: '只读', 'range-limit': '该编辑范围过大，请缩小选区。',
+        const errors: Record<string, string> = { conflict, 'title-changed': '文档名称已变化。请重新打开并核对。', 'invalid-title': '请输入 1 至 100 个字符的文档名称。', readonly: '只读', 'range-limit': '该编辑范围过大，请缩小选区。',
           'text-limit': '共享正文不能超过 10 MiB（UTF-8）。', 'history-limit': '协作历史已达上限。请导出正文并创建新的共享副本。' };
         if (reason) reject(new Error(t(errors[reason] ?? '连接中断，请重连后核对正文。'))); else resolve();
       };

@@ -92,6 +92,7 @@ async function status(url, options) {
 }
 
 const editor = page => page.locator('.shared-workspace .cm-content');
+const markdown = page => editor(page).evaluate(el => el.cmTile.root.view.state.doc.toString());
 async function joinEditor(page, invitation) {
   await page.goto(invitation);
   await page.getByRole('checkbox', { name: /HTTP sends the document/ }).check();
@@ -156,8 +157,9 @@ try {
     await expect(preview).toContainText('合成来宾编辑。');
     await expect(page.getByText('Saved to server', { exact: true })).toBeVisible();
   }
-  const saved = await editor(owner).innerText();
-  assert.equal(await editor(guest).innerText(), saved);
+  const saved = await markdown(owner);
+  assert.ok(saved.includes('Shared synthetic paragraph.'));
+  await expect.poll(() => markdown(guest)).toBe(saved);
   await browser.close();
   browser = undefined;
   await stop();
@@ -167,7 +169,7 @@ try {
   browser = await chromium.launch();
   const restored = await browser.newPage();
   await joinEditor(restored, invitation);
-  await expect.poll(() => editor(restored).innerText()).toBe(saved);
+  await expect.poll(() => markdown(restored)).toBe(saved);
   await browser.close();
   browser = undefined;
   await stop();

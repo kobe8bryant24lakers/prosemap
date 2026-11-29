@@ -1,33 +1,44 @@
-import { useContext, useEffect, useState, type ReactNode } from 'react';
-import { referencedAttachment } from '@/lib/collaboration-attachments';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { attachmentFilename, attachmentPreviewKind, referencedAttachment, type SharedAttachment } from '@/lib/collaboration-attachments';
+import type { SharedSession } from '@/lib/collaboration-session';
 import { SharedFiles } from '@/lib/shared-files-context';
 import { t } from '@/lib/i18n';
 
-export function SharedAttachmentPreview({ src, image, alt, children }: { src: string; image?: boolean; alt?: string; children?: ReactNode }) {
-  const files = useContext(SharedFiles);
-  const path = referencedAttachment(src);
-  const asset = files?.assets.find(entry => entry.path === path);
-  const [loaded, setLoaded] = useState<{ path: string; url: string }>(), [error, setError] = useState('');
-  const inline = image && asset?.mime.startsWith('image/');
-  const session = files?.session, online = files?.online;
+const InAttachmentLink = createContext(false);
+
+export function RoomImage({ session, asset, alt }: { session: SharedSession; asset: SharedAttachment; alt: string }) {
+  const img = useRef<HTMLImageElement>(null);
+  const [failed, setFailed] = useState(false);
+  const { path, mime, size } = asset;
   useEffect(() => {
-    let visible = true, objectUrl = '';
-    if (inline && session && asset && online) void session.getAttachment(asset).then(blob => {
-      if (visible) { objectUrl = URL.createObjectURL(blob); setLoaded({ path: asset.path, url: objectUrl }); setError(''); }
-    }).catch(() => { if (visible) setError(t('图片未能加载，可下载附件。')); });
-    return () => { visible = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [inline, session, asset, online]);
-  if (!asset || !session) return image
-    ? <span className="preview-image-error">{alt && alt + ' — '}{t('共享会话不加载附件')}</span>
-    : <span title={t('此附件未共享。')}>{children}</span>;
-  async function download() {
-    if (!session || !asset) return;
-    try { await session.downloadAttachment(asset); setError(''); }
-    catch (e) { setError(e instanceof Error ? e.message : t('附件传输中断，连接后可重试。')); }
+    let live = true, url = '';
+    void session.getAttachment({ path, mime, size }).then(blob => {
+      if (live && img.current) { url = URL.createObjectURL(blob); img.current.src = url; }
+    }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [session, path, mime, size]);
+  return failed ? <span role="status">{t('图片未能加载，可下载附件。')}</span>
+    : <img ref={img} alt={alt} onError={() => setFailed(true)}/>;
+}
+
+export function SharedAttachmentPreview({ src, image, alt, children }: { src: string; image?: boolean; alt?: string; children?: ReactNode }) {
+  const files = useContext(SharedFiles), nested = useContext(InAttachmentLink);
+  const path = referencedAttachment(src);
+  const asset = files?.assets?.find(entry => entry.path === path);
+  const label = children ?? (alt || (path && attachmentFilename(path)));
+  if (!asset || !files) {
+    const message = !path ? t('此引用无法作为房间附件打开。') : !files?.online ? t('连接后可加载附件。')
+      : !files.assets ? t('此服务版本不支持附件。') : t('此附件尚未上传。');
+    return <span className="shared-file-preview shared-file-missing">{label && <>{label} · </>}{message}
+      {!nested && path && files?.online && files.assets && files.session.state.role !== 'read' &&
+        <button type="button" onClick={() => files.attach(path)}>{t('选择文件共享')}</button>}
+    </span>;
   }
-  return <span className="shared-file-preview">
-    {online && loaded?.path === asset.path && <img src={loaded.url} alt={alt ?? asset.path} onError={() => { setLoaded(undefined); setError(t('图片未能加载，可下载附件。')); }}/>}
-    <button type="button" disabled={!online} onClick={() => void download()} aria-label={t('下载附件 {0}', asset.path)}>{children ?? t('下载附件 {0}', alt || asset.path)}</button>
-    {error && <small role="status">{error}</small>}
-  </span>;
+  const raster = image && attachmentPreviewKind(asset) === 'image' && files.online;
+  const content = raster ? <RoomImage key={asset.path} session={files.session} asset={asset} alt={alt || attachmentFilename(asset.path)}/> : label;
+  if (nested) return <>{content}</>;
+  return <span className="shared-file-preview"><button type="button" disabled={!files.online}
+    aria-label={t('打开附件 {0}', asset.path)} onClick={e => { e.currentTarget.focus(); files.open(asset.path); }}>
+    <InAttachmentLink.Provider value>{content}</InAttachmentLink.Provider>
+  </button></span>;
 }

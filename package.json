@@ -1,6 +1,6 @@
 {
   "name": "prosemap",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "description": "A local-first AI Markdown and Mermaid editor for macOS, Windows and Linux.",
   "license": "MIT",
   "repository": "https://github.com/kobe8bryant24lakers/prosemap",
@@ -49,6 +49,7 @@
     "lucide-react": "^1.33.0",
     "mermaid": "^11.17.0",
     "micromark-util-decode-string": "^2.0.1",
+    "pdfjs-dist": "6.5.438",
     "prettier": "^3.9.6",
     "react": "19.2.6",
     "react-dom": "19.2.6",

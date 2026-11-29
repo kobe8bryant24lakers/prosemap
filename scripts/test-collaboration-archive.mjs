@@ -10,6 +10,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+import { pasteClipboardPng } from '../tests/clipboard-image.mjs';
 import WebSocket from 'ws';
 
 const windows = process.platform === 'win32';
@@ -245,8 +246,16 @@ try {
   const attachments = reader.getByRole('dialog', { name: 'Shared attachments' });
   await expect(attachments.locator('input[type=file]')).toHaveCount(0);
   const download = reader.waitForEvent('download');
-  await attachments.getByRole('button', { name: /Synthetic upgrade\.pdf/ }).click();
+  await attachments.getByRole('button', { name: /^Download attachment .*Synthetic upgrade\.pdf/ }).click();
   assert.deepEqual(await readFile(await (await download).path()), pdf);
+  for (const page of [writer, reader]) {
+    await page.getByRole('dialog', { name: 'Shared attachments' }).getByRole('button', { name: 'Close', exact: true }).click();
+  }
+  const png = await readFile(new URL('../tests/fixtures/assets/中文 图标.png', import.meta.url));
+  await pasteClipboardPng(writer, editor(writer).locator('.cm-line').first(), png);
+  await writer.getByRole('alertdialog', { name: 'Share clipboard images?' }).getByRole('button', { name: 'Share images' }).click();
+  const picture = reader.locator('.shared-workspace .markdown-body .shared-file-preview img');
+  await expect.poll(() => picture.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
   await browser.close();
   browser = undefined;
   await stop();

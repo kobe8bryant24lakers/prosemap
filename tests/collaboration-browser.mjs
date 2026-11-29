@@ -13,6 +13,7 @@ import { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { isLocalAddress, isLoopbackOrigin, parseSessionLink, sessionUrl, socketUrl } from '../lib/collaboration-address.ts';
 import { chromium, webkit, expect } from '@playwright/test';
+import { pasteClipboardPng } from './clipboard-image.mjs';
 
 const lanHost = process.env.PROSEMAP_TEST_LAN_HOST || '127.0.0.1';
 const synthetic = '# Synthetic collaboration fixture\n\nShared paragraph.\n\n' +
@@ -33,9 +34,16 @@ async function serverProcess(mode, root, { tls = [], proxyScheme, host = mode ==
   const origin = (proxyScheme ?? (tls.length ? 'https' : 'http')) + '://' + host + ':' + publicPort;
   let child;
   return { origin, port, get key() { return readFileSync(join(data, 'create.key'), 'utf8').trim(); },
-    async start() {
-      child = spawn(process.execPath, ['--experimental-strip-types', 'collaboration/serve.mjs', '--mode', mode, '--host', host, '--port', String(port),
-        '--data', data, '--public-url', origin, ...(mode === 'lan' ? ['--synthetic-demo'] : tls)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    async start(standalone) {
+      let args = ['--experimental-strip-types', 'collaboration/serve.mjs', '--mode', mode, '--host', host, '--port', String(port),
+        '--data', data, '--public-url', origin, ...(mode === 'lan' ? ['--synthetic-demo'] : tls)];
+      if (standalone) {
+        assert.equal(host, '127.0.0.1');
+        const config = join(root, 'synthetic-standalone.json');
+        writeFileSync(config, JSON.stringify({ publicUrl:origin, listenHost:host, listenPort:port, trustedHttp:true, dataDir:data }));
+        args = [standalone, '--config', config];
+      }
+      child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
       await new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('Service startup timed out')), 10000);
         child.stdout.on('data', data => { if (String(data).includes('service ready')) { clearTimeout(timeout); resolve(); } });
@@ -587,7 +595,7 @@ test('selected referenced images and subsequently attached files reach authorize
   await expect(files.locator('input[type=file]')).toHaveCount(0);
   for (const [name, expected] of [['only-local.png', png], ['Synthetic report.pdf', pdf], ['Synthetic clipboard.png', png]]) {
     const download = reader.waitForEvent('download');
-    await files.getByRole('button', { name: new RegExp(name) }).click();
+    await files.getByRole('button', { name: new RegExp('^Download attachment .*' + name) }).click();
     assert.ok(readFileSync(await (await download).path()).equals(expected));
   }
 });
@@ -890,4 +898,230 @@ test('production clients converge, reconnect, export and isolate LAN and indepen
   assert.deepEqual(errors, []);
   assert.deepEqual(attachmentRequests, []);
   assert.ok(existsSync(join(root, 'remote', 'rooms.sqlite')));
+});
+function syntheticPdf() {
+  const streams = ['1 0 0', '0 0 1'].map((color, index) => [
+    color + ' rg 0 140 20 20 re f',
+    '0 0 0 rg BT /F1 16 Tf 16 110 Td (Synthetic report) Tj',
+    '0 -27 Td /F1 10 Tf (Attachment preview, page ' + (index + 1) + '.) Tj ET',
+  ].join('\n'));
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>'];
+  for (const command of streams) {
+    objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 160] /Resources << /Font << /F1 7 0 R >> >> /Contents ' + (objects.length + 2) + ' 0 R >>',
+      '<< /Length ' + command.length + ' >>\nstream\n' + command + '\nendstream');
+  }
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  let text = '%PDF-1.4\n% Synthetic two-page report\n';
+  const offsets = [0];
+  for (const [i, object] of objects.entries()) { offsets.push(text.length); text += (i + 1) + ' 0 obj\n' + object + '\nendobj\n'; }
+  const xref = text.length;
+  text += 'xref\n0 ' + offsets.length + '\n0000000000 65535 f \n' + offsets.slice(1).map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('');
+  return Buffer.from(text + 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+}
+
+test('invited writers attach files from the picker and readers open them from the Markdown', { timeout: 120000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-open-attachments-'));
+  const service = await serverProcess('remote', root); await service.start();
+  const browser = await chromium.launch(), second = await webkit.launch();
+  t.after(async () => { await browser.close(); await second.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  const owner = await browser.newPage(), writer = await browser.newPage(), reader = await second.newPage({ viewport: { width: 390, height: 780 } });
+  const fixture = '![Synthetic raster](资料/图 示.png)\n\n[PDF report](<资料/年 报.pdf>)\n\n[Unshared](<资料/未选.txt>)';
+  const links = await openCopy(owner, service, 'remote', service.origin, { documentFile: fixture });
+  await enter(writer, links.edit); await enter(reader, links.read);
+  const body = p => p.locator('.shared-workspace .markdown-body');
+  const imageBytes = readFileSync('tests/fixtures/assets/中文 图标.png');
+  const pdfBytes = syntheticPdf(), plain = 'Synthetic plain attachment\n<b>literal text</b>';
+  const emptyZip = Buffer.concat([Buffer.from([0x50, 0x4b, 0x05, 0x06]), Buffer.alloc(18)]);
+  const files = [['图 示.png', imageBytes], ['年 报.pdf', pdfBytes], ['新 笔记.txt', plain],
+    ['合成 存档.zip', emptyZip], ['合成 无效.pdf', Buffer.from('Synthetic unsupported PDF')]];
+  for (const [name, bytes] of files) writeFileSync(join(root, name), bytes);
+  async function pick(locator, name) {
+    const [chooser] = await Promise.all([writer.waitForEvent('filechooser'), locator.click()]);
+    await chooser.setFiles(join(root, name));
+  }
+  async function closeViewer(p, name) {
+    const dialog = p.getByRole('dialog', { name, exact: true });
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click(); await expect(dialog).toHaveCount(0);
+  }
+  for (const [name] of files.slice(0, 2)) {
+    const missing = body(writer).locator('.shared-file-missing').filter({ hasText: name.endsWith('.png') ? 'Synthetic raster' : 'PDF report' });
+    await missing.getByRole('button', { name:'Choose file to share' }).click();
+    await pick(writer.getByLabel('Choose file for 资料/' + name), name);
+    await expect(writer.getByRole('dialog', { name: 'Shared attachments', exact: true })).toHaveCount(0);
+  }
+  await writer.getByRole('button', { name:'Shared attachments', exact:true }).click();
+  for (const [name] of files.slice(2)) {
+    await pick(writer.getByLabel('Add a file and append its Markdown link'), name);
+    await expect.poll(() => source(reader)).toContain(encodeURIComponent(name));
+  }
+  await closeViewer(writer, 'Shared attachments');
+  const color = page => page.locator('.shared-file-content canvas:visible').evaluate(el => Array.from(el.getContext('2d').getImageData(10,10,1,1).data).slice(0,3).join(','));
+  for (const page of [owner, reader]) {
+    await expect.poll(() => body(page).getByRole('img', { name:'Synthetic raster' }).evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await body(page).getByRole('button', { name:'Open attachment 资料/年 报.pdf' }).click();
+    await expect.poll(() => color(page)).toBe('255,0,0');
+    const hasTitle = await page.locator('.shared-file-content canvas:visible').evaluate(el => {
+      const pixels = el.getContext('2d').getImageData(32, 70, 250, 36).data;
+      let ink = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 80 && pixels[i + 1] < 80 && pixels[i + 2] < 80 && pixels[i + 3] > 200) ink++;
+      return ink > 50;
+    });
+    assert.equal(hasTitle, true, 'The PDF title must have visible glyphs');
+    await page.getByRole('button', { name:'Next page' }).click();
+    await expect.poll(() => color(page)).toBe('0,0,255');
+    if (page === reader) await capture(page, 'synthetic-reader-pdf');
+    const viewer = page.getByRole('dialog', { name:'年 报.pdf', exact:true });
+    const [original] = await Promise.all([page.waitForEvent('download'), viewer.getByRole('button', { name:'Download attachment 年 报.pdf' }).click()]);
+    assert.deepEqual(readFileSync(await original.path()), pdfBytes);
+    await closeViewer(page, '年 报.pdf');
+    await body(page).getByRole('button', { name:/Open attachment .*新 笔记.txt/ }).click();
+    await expect(page.locator('.shared-file-content pre')).toHaveText(plain);
+    await closeViewer(page, '新 笔记.txt');
+  }
+  for (const [name, bytes] of files.slice(3)) {
+    await body(reader).getByRole('button', { name:new RegExp('Open attachment .*' + name) }).click();
+    const viewer = reader.getByRole('dialog', { name, exact:true });
+    await expect(viewer.getByText(name.endsWith('.zip') ? /open it in an app/i : /could not be previewed/i)).toBeVisible();
+    const [download] = await Promise.all([reader.waitForEvent('download'), viewer.getByRole('button', { name:'Download attachment ' + name }).click()]);
+    assert.deepEqual(readFileSync(await download.path()), bytes);
+    await closeViewer(reader, name);
+  }
+  await reader.reload();
+  await reader.getByRole('checkbox').check(); await reader.getByRole('button', { name:'Join session',exact:true }).click();
+  await service.stop(); await service.start();
+  await expect(reader.getByText('Saved to server', { exact:true })).toBeVisible();
+  await body(reader).getByRole('button', { name:'Open attachment 资料/年 报.pdf' }).click();
+  await expect.poll(() => color(reader)).toBe('255,0,0');
+  await closeViewer(reader, '年 报.pdf');
+  await expect(body(reader).getByRole('button',{ name:'Choose file to share' })).toHaveCount(0);
+  await reader.getByRole('button',{name:'Shared attachments',exact:true}).click();
+  const panel = reader.getByRole('dialog',{name:'Shared attachments',exact:true});
+  await expect(panel.locator('input[type=file]')).toHaveCount(0);
+  await panel.getByRole('button',{ name:'Open attachment 资料/年 报.pdf' }).click();
+  await expect.poll(() => color(reader)).toBe('255,0,0');
+  await closeViewer(reader, '年 报.pdf');
+  await expect(panel.getByRole('button',{ name:'Open attachment 资料/年 报.pdf' })).toBeFocused();
+});
+test('system clipboard images paste at the saved caret for owners and invited writers', { timeout: 100000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-system-paste-'));
+  const service = await serverProcess('remote', root); await service.start();
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); await service.stop(); rmSync(root, { recursive:true, force:true }); });
+  const owner = await browser.newPage(), writer = await browser.newPage(), reader = await browser.newPage();
+  const uploads = [];
+  for (const page of [owner,writer,reader]) page.on('websocket', ws => ws.on('framesent', ({payload}) => {
+    if (JSON.parse(String(payload)).type === 'attachment-put') uploads.push(page);
+  }));
+  const draft = '# Synthetic clipboard\n\nFirst paragraph.\n\nSecond paragraph.';
+  const links = await openCopy(owner, service, 'remote', service.origin, { documentFile:draft });
+  await enter(writer, links.edit); await enter(reader, links.read);
+  const png = [...readFileSync('tests/fixtures/assets/中文 图标.png')];
+  const paste = (page, line) => pasteClipboardPng(page, content(page).locator('.cm-line').filter({ hasText:line }), png);
+  const confirm = page => page.getByRole('alertdialog',{ name:'Share clipboard images?' });
+  await paste(writer,'First paragraph.');
+  await expect(confirm(writer)).toBeVisible();
+  await capture(writer, 'synthetic-shared-paste-confirmation');
+  await confirm(writer).getByRole('button',{name:'Cancel'}).click();
+  assert.equal(await source(reader),draft);
+  assert.equal(uploads.length, 0);
+  // A broken second image must not leave a reference to the first one in the document.
+  await content(writer).evaluate((editor, bytes) => {
+    const files = new DataTransfer();
+    files.items.add(new File([new Uint8Array(bytes)], 'Synthetic.png', { type:'image/png' }));
+    files.items.add(new File(['Synthetic invalid raster'], 'Broken.png', { type:'image/png' }));
+    editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData:files, bubbles:true, cancelable:true }));
+  }, png);
+  await confirm(writer).getByRole('button', { name:'Share images' }).click();
+  await expect(writer.getByText('Invalid image data.', { exact:true })).toBeVisible();
+  assert.equal(await source(reader), draft);
+  assert.equal(uploads.length, 0);
+  await paste(writer,'First paragraph.');
+  await expect(confirm(writer)).toBeVisible();
+  await content(owner).locator('.cm-line').last().click(); await owner.keyboard.press('End'); await owner.keyboard.insertText(' Concurrent owner edit.');
+  await confirm(writer).getByRole('button',{name:'Share images'}).click();
+  const pictures = p => p.locator('.shared-workspace .markdown-body .shared-file-preview img');
+  for (const page of [reader, owner, writer]) {
+    await expect.poll(()=>pictures(page).first().evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+    const md=await source(page); assert.ok(md.indexOf('![')>md.indexOf('First paragraph.') && md.indexOf('![')<md.indexOf('Second paragraph.'));
+    assert.ok(md.includes('Concurrent owner edit.'));
+  }
+  await paste(owner,'Second paragraph.');
+  await confirm(owner).getByRole('button',{name:'Share images'}).click();
+  await expect.poll(()=>pictures(reader).evaluateAll(images=>images.filter(img=>img.naturalWidth>0).length)).toBe(2);
+  const saved=await source(reader);
+  await paste(reader,'First paragraph.');
+  await expect(confirm(reader)).toHaveCount(0);
+  assert.equal(await source(writer),saved); assert.deepEqual(uploads.map(p=>p===writer?'writer':p===owner?'owner':'reader'),['writer','owner']);
+  await content(writer).focus();
+  await writer.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => pictures(reader).count()).toBe(1);
+  assert.ok((await source(reader)).includes('Concurrent owner edit.'));
+
+  const deniedInsert = await browser.newPage();
+  await deniedInsert.routeWebSocket('**/sync', route => {
+    const upstream = route.connectToServer();
+    route.onMessage(data => {
+      const message = JSON.parse(String(data));
+      if (message.type === 'replace-range') {
+        route.send(JSON.stringify({ type:'replace-result', request:message.request, error:'history-limit' }));
+      } else upstream.send(data);
+    });
+  });
+  await enter(deniedInsert, links.edit);
+  const original = await source(reader);
+  await paste(deniedInsert, 'First paragraph.');
+  await confirm(deniedInsert).getByRole('button', { name:'Share images' }).click();
+  await expect(deniedInsert.getByRole('status').filter({ hasText:/history/i })).toBeVisible();
+  assert.equal(await source(deniedInsert), original);
+  assert.equal(await source(reader), original);
+});
+
+test('a room created by the v0.18.0 package retains its attachments when clients and service upgrade', {
+  skip: !process.env.PROSEMAP_TEST_ATTACHMENT_SERVER_018, timeout: 90000,
+}, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-018-room-'));
+  const currentRoot = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-current-ui-'));
+  const room = await serverProcess('remote', root), current = await serverProcess('remote', currentRoot);
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close(); await room.stop(); await current.stop();
+    rmSync(root, { recursive:true, force:true }); rmSync(currentRoot, { recursive:true, force:true });
+  });
+  await room.start(process.env.PROSEMAP_TEST_ATTACHMENT_SERVER_018); await current.start();
+  const owner = await browser.newPage(), reader = await browser.newPage();
+  const links = await openCopy(owner, room, 'remote', room.origin, {
+    attachment: { name:'Synthetic.png', mimeType:'image/png', buffer:readFileSync('tests/fixtures/assets/中文 图标.png') },
+  });
+  const loaded = () => reader.locator('.shared-workspace .markdown-body img').first().evaluate(el => el.naturalWidth);
+  await joinInApp(reader, current.origin, links.read);
+  await expect.poll(loaded).toBeGreaterThan(0);
+  await room.stop();
+  await expect(reader.getByText('Disconnected · Reconnecting…', { exact:true })).toBeVisible();
+  await room.start();
+  await expect(reader.getByText('Saved to server', { exact:true })).toBeVisible();
+  await expect.poll(loaded).toBeGreaterThan(0);
+  await reader.getByRole('button', { name:'Open attachment fixtures/only-local.png' }).click();
+  await expect(reader.getByRole('dialog', { name:'only-local.png', exact:true }).getByRole('img')).toBeVisible();
+});
+
+test('a current client joining the v0.17.1 package explains unavailable attachments and can still write', {
+  skip: !process.env.PROSEMAP_TEST_ATTACHMENT_SERVER_017, timeout: 90000,
+}, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-017-room-'));
+  const currentRoot = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-current-ui-'));
+  const old = await serverProcess('remote', root), current = await serverProcess('remote', currentRoot);
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close(); await old.stop(); await current.stop();
+    rmSync(root, { recursive:true, force:true }); rmSync(currentRoot, { recursive:true, force:true });
+  });
+  await old.start(process.env.PROSEMAP_TEST_ATTACHMENT_SERVER_017); await current.start();
+  const owner = await browser.newPage(), writer = await browser.newPage();
+  const links = await openCopy(owner, old, 'remote', current.origin, { documentFile:'Synthetic paragraph.\n\n![Synthetic](images/example.png)' });
+  await joinInApp(writer, current.origin, links.edit);
+  await expect(writer.locator('.shared-file-missing')).toContainText('This service version does not support attachments.');
+  await expect(writer.getByRole('button', { name:'Shared attachments', exact:true })).toHaveCount(0);
+  await expect(writer.getByRole('button', { name:'Choose file to share' })).toHaveCount(0);
+  await content(writer).locator('.cm-line').first().click(); await writer.keyboard.insertText('Legacy compatible');
+  await expect.poll(() => source(owner)).toContain('Legacy compatible');
 });

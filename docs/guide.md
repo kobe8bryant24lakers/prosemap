@@ -23,13 +23,24 @@ When an invitation uses a different IP from the server's private listener, confi
 
 Owners issue or revoke edit and view links independently under **Manage invitations**. Both expire after 24 hours. Keep the owner recovery link private. **Saved to server** confirms a durable write. Keep the window open to merge offline edits on reconnect, or use **Export .md** for a local copy.
 
-Expand **Include referenced files** when sharing and pick the file for each relative Markdown reference. In the session, owners and editors can use **Shared attachments** to supply an existing reference or upload a new file and append its link. Readers can see shared raster images and download files such as PDFs. Each room supports 32 files and 64 MiB total, with a separate 10 MiB limit per file. The service stores the selected bytes in the room’s SQLite database. The picker never grants the room access to a local folder. Exported Markdown retains its relative references. Download the attachments separately to use them locally.
+### Working with shared attachments
+
+When creating the room, expand **Include referenced files** and choose the local files you want to share. After joining with an edit invitation, you have the same upload options as the owner.
+
+- To fill an existing reference, select **Choose file to share** beside the missing attachment in the Markdown preview, then choose the file for that path. Chinese filenames and spaces are supported, including `![Diagram](<资料/图 示.png>)`.
+- To add a new file, open **Shared attachments** and use **Add a file and append its Markdown link**. Everyone in the room receives the new reference.
+- To paste a screenshot or copied image, place the caret in the Markdown source and press **⌘V** on Mac or **Ctrl+V** on Windows or Linux. Select **Share images** to upload and insert at the saved caret. Cancel leaves the text and the room’s files untouched. When a transfer fails, the editor leaves the text alone. Any file already accepted by the service is available in **Shared attachments**.
+- To view a file, click the image or its link in the preview, or its name in **Shared attachments**. Members with a view invitation can open and download files. PNG, JPEG, GIF and WebP display inline. The viewer supports paginated PDFs and up to 128 KiB of UTF-8 text, including Markdown and CSV source. Download the original for Office files, SVGs, password-protected PDFs or pages that need a full PDF reader.
+
+Each room accepts 32 files and 64 MiB in total, up to 10 MiB per file, counted separately from the Markdown. Files are retrieved with the current room’s permission. The picker grants access to the selected file. The AI editor receives only the text you confirm sending. Exported Markdown keeps relative links. Download the files separately and put them at those paths to use the exported copy offline.
+
+Desktop v0.18.1 includes the in-session viewer and improved paste handling. For browser participants, update the host to server-v0.18.1 and reopen the invitation. The server-v0.18.0 attachment protocol and existing rooms are compatible. Older server-v0.17.1 rooms support text editing and require a server upgrade for attachments.
 
 The room uses the desktop editor’s Markdown commands, find/replace, personal undo/redo, outline, split view and Mermaid workbench. A reader can navigate, search, copy and export. Owners can rename the room in **Manage invitations**. **Local workspace** keeps the room connected while you open local files or folders. **Return to shared document** resumes the room. In a direct browser invitation, use a separate tab for an ordinary document.
 
-On a desktop with a configured model, select a passage or place the caret in a paragraph and choose **AI rewrite**. Review the excerpt, confirm sending it to your model, then review the proposed changes before applying. If someone edits that target in the meantime, select the new text and generate again. The room receives the accepted Markdown edit. Personal model keys, local reference folders and conversations stay on the device. The browser supports manual Mermaid editing and viewing. Model requests use the desktop app. Pasting images into a writable room asks before uploading and inserting their references at the original caret.
+On a desktop with a configured model, select a passage or place the caret in a paragraph and choose **AI rewrite**. Review the excerpt, confirm sending it to your model, then review the proposed changes before applying. If someone edits that target in the meantime, select the new text and generate again. The room receives the accepted Markdown edit. Personal model keys, local reference folders and conversations stay on the device. The browser supports manual Mermaid editing and viewing. Model requests use the desktop app.
 
-See the [ordinary, shared and view-only editing matrix](shared-editing-parity.zh-CN.md) for upgrade requirements, supported inputs and acceptance scope. For these tools, use desktop v0.18.0 and server-v0.18.0. Browser guests can reopen the invitation after the server is upgraded.
+See the [ordinary, shared and view-only editing matrix](shared-editing-parity.zh-CN.md) for upgrade requirements, supported inputs and acceptance scope. For the current editor and viewer, use desktop v0.18.1 and server-v0.18.1. Browser guests can reopen the invitation after the server is upgraded.
 
 ## Project context and conversations
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import * as Y from 'yjs';
 import { maxSharedStateBytes, maxSharedTextBytes } from '../lib/collaboration-limits.ts';
-import { maxAttachmentBytes, maxRoomAttachmentBytes, maxRoomAttachments, validAttachmentPath } from '../lib/collaboration-attachments.ts';
+import { maxAttachmentBytes, maxRoomAttachmentBytes, maxRoomAttachments, validAttachmentPath, verifiedRasterMime } from '../lib/collaboration-attachments.ts';
 import { resolveSharedRange } from '../lib/shared-range.ts';
 
 export class DocumentLimitError extends Error {
@@ -108,13 +108,7 @@ export class RoomStore {
     if (existing) return existing.same ? undefined : 'conflict';
     const usage = this.db.prepare('SELECT count(*) AS count,coalesce(sum(length(data)),0) AS size FROM attachments WHERE room=?').get(room);
     if (usage.count >= maxRoomAttachments || usage.size + bytes.length > maxRoomAttachmentBytes) return 'limit';
-    // Only recognized raster formats are eligible for inline display. SVG,
-    // PDF and other file contents are offered as downloads.
-    let mime = 'application/octet-stream';
-    if (/\.png$/i.test(path) && bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') mime = 'image/png';
-    if (/\.jpe?g$/i.test(path) && bytes.subarray(0, 3).toString('hex') === 'ffd8ff') mime = 'image/jpeg';
-    if (/\.gif$/i.test(path) && /^GIF8[79]a$/.test(bytes.subarray(0, 6).toString('ascii'))) mime = 'image/gif';
-    if (/\.webp$/i.test(path) && bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP') mime = 'image/webp';
+    const mime = verifiedRasterMime(path, bytes) ?? 'application/octet-stream';
     this.db.prepare('INSERT INTO attachments VALUES (?,?,?,?)').run(room, path, mime, bytes);
   }
 

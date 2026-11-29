@@ -171,7 +171,7 @@ function MarkdownPreview({ markdown, documentPath, onEditMermaid, shared, reveal
       <span>{t('分段预览 {0} / {1}', page + 1, sections.length)}</span>
       <button className="icon-button" disabled={page === sections.length - 1} aria-label={t('下一段预览')} onClick={() => setSelected(page + 1)}><ChevronRight size={16}/></button>
     </nav>}<article ref={article} className="markdown-body">
-      <>{linkError && <div className="preview-link-error" role="alert">{uiMessage(linkError)}</div>}<ReactMarkdown remarkPlugins={[remarkGfm, relativeFileLinks, previewLineBreaks]} rehypePlugins={[rehypeRaw, [previewHtmlSanitize, shared], [previewHeadingIds, linesBefore], [previewSourceLines, linesBefore]]} components={components}>{visible}</ReactMarkdown></>
+      <>{linkError && <div className="preview-link-error" role="alert">{uiMessage(linkError)}</div>}<ReactMarkdown remarkPlugins={[remarkGfm, [relativeFileLinks, { roomImages: shared }], previewLineBreaks]} rehypePlugins={[rehypeRaw, [previewHtmlSanitize, shared], [previewHeadingIds, linesBefore], [previewSourceLines, linesBefore]]} components={components}>{visible}</ReactMarkdown></>
     </article></PreviewContext.Provider>
   );
 }

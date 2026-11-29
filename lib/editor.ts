@@ -1,4 +1,5 @@
 import { markdownLanguage } from '@codemirror/lang-markdown';
+import type { Text } from '@codemirror/state';
 import { diffArrays } from 'diff';
 import { splitGraphemes } from 'unicode-segmenter/grapheme';
 
@@ -314,5 +315,18 @@ export function countReadableCharacters(value: string): number {
   // on older WebViews that do not provide Intl.Segmenter.
   let count = 0;
   for (const grapheme of splitGraphemes(value)) if (/\S/u.test(grapheme)) count += 1;
+  return count;
+}
+
+// CodeMirror retains unchanged subtrees between edits. Its children are
+// separated by newlines, which contribute no visible graphemes.
+const characterCounts = new WeakMap<Text, number>();
+export function countDocumentCharacters(doc: Text): number {
+  const cached = characterCounts.get(doc);
+  if (cached !== undefined) return cached;
+  const count = doc.children
+    ? doc.children.reduce((sum, child) => sum + countDocumentCharacters(child), 0)
+    : countReadableCharacters(doc.toString());
+  characterCounts.set(doc, count);
   return count;
 }

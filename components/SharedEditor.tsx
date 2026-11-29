@@ -1,7 +1,7 @@
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Eye, ListTree, Maximize2, PenLine, Sparkles, Workflow } from 'lucide-react';
 import { t } from '@/lib/i18n';
-import { countReadableCharacters, findMermaidTarget, type MermaidTarget } from '@/lib/editor';
+import { countDocumentCharacters, findMermaidTarget, type MermaidTarget } from '@/lib/editor';
 import { Compartment, EditorState, Prec } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, drawSelection, highlightActiveLine, highlightActiveLineGutter } from '@codemirror/view';
 import { defaultKeymap } from '@codemirror/commands';
@@ -40,10 +40,26 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
   const [ai, setAi] = useState<SharedRange | null>(null);
   const [diagram, setDiagram] = useState<DiagramDraft | null>(null);
   const [toolError, setToolError] = useState('');
-  const subscribe = useCallback((cb: () => void) => { session.body.observe(cb); return () => session.body.unobserve(cb); }, [session]);
-  const text = useSyncExternalStore(subscribe, () => session.body.toString());
+  const [text, setText] = useState(() => session.body.toString());
   const preview = useDeferredValue(text);
-  const readableCharacters = useMemo(() => countReadableCharacters(preview), [preview]);
+  const [readableCharacters, setReadableCharacters] = useState(0);
+  useLayoutEffect(() => {
+    let timer: number | undefined;
+    const publish = () => {
+      timer = undefined;
+      setText(session.body.toString());
+    };
+    // Share one snapshot between a burst of local and remote edits. A fixed
+    // window still advances the preview during continuous input.
+    const changed = () => {
+      if (timer !== undefined) return;
+      if (session.body.length < 48 * 1024) publish();
+      else timer = window.setTimeout(publish, 40);
+    };
+    publish();
+    session.body.observe(changed);
+    return () => { window.clearTimeout(timer); session.body.unobserve(changed); };
+  }, [session]);
   useLayoutEffect(() => {
     const undo = locked ? false : new UndoManager(session.body, { trackedOrigins: new Set([session.confirmedEdit]) });
     const view = new EditorView({ parent: host.current!, state: EditorState.create({
@@ -52,6 +68,7 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
         ...(locked ? [] : [autocompletion(), closeBrackets()]), EditorState.readOnly.of(locked), EditorView.editable.of(!locked),
         EditorView.updateListener.of(update => {
           if (!update.selectionSet && !update.docChanged) return;
+          if (update.docChanged) setReadableCharacters(countDocumentCharacters(update.state.doc));
           const sel = update.state.selection.main;
           setCursorLine(update.state.doc.lineAt(sel.head).number);
         }),
@@ -60,6 +77,7 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
         keymap.of([...searchKeymap, ...foldKeymap, ...completionKeymap, ...closeBracketsKeymap, ...defaultKeymap])],
     }) });
     editor.current = view;
+    setReadableCharacters(countDocumentCharacters(view.state.doc));
     history.current = undo || null;
     return () => { history.current = null; editor.current = null; view.destroy(); if (undo) undo.destroy(); };
   }, [session, locked, language]);

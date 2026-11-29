@@ -87,7 +87,7 @@ const PreviewCode: Components['code'] = ({ className, children, node, ...props }
 function MarkdownPreview({ markdown, documentPath, onEditMermaid, shared, revealHeading }: MarkdownPreviewProps) {
   useLocale();
   const [linkError, setLinkError] = useState('');
-  const sections = useMemo(() => previewSections(markdown), [markdown]);
+  const sections = useMemo(() => previewSections(markdown, shared), [markdown, shared]);
   const article = useRef<HTMLElement>(null);
   const [selection, setSelection] = useState<{ page: number; heading?: { line: number } }>({ page: 0 });
   const nextSection = revealHeading ? sections.findIndex(section => section.linesBefore >= revealHeading.line) : -1;
@@ -119,6 +119,28 @@ function MarkdownPreview({ markdown, documentPath, onEditMermaid, shared, reveal
     );
   }
 
+  return (
+    <PreviewContext.Provider value={context}>{sections.length > 1 && <nav className="preview-pagination" aria-label={t('分段预览')}>
+      <button className="icon-button" disabled={page === 0} aria-label={t('上一段预览')} onClick={() => setSelected(page - 1)}><ChevronLeft size={16}/></button>
+      <span>{t('分段预览 {0} / {1}', page + 1, sections.length)}</span>
+      <button className="icon-button" disabled={page === sections.length - 1} aria-label={t('下一段预览')} onClick={() => setSelected(page + 1)}><ChevronRight size={16}/></button>
+    </nav>}<article ref={article} className="markdown-body">
+      <>{linkError && <div className="preview-link-error" role="alert">{uiMessage(linkError)}</div>}<PageContent visible={visible} linesBefore={linesBefore} shared={shared} documentPath={documentPath} setLinkError={setLinkError}/></>
+    </article></PreviewContext.Provider>
+  );
+}
+
+// Updates on other pages can change the full source without changing the
+// visible Markdown. Keep its parse tree while context consumers (including
+// Mermaid edit targets) continue to receive the current source and offset.
+const PageContent = memo(function PageContent({ visible, linesBefore, shared, documentPath, setLinkError }: {
+  visible: string;
+  linesBefore: number;
+  shared?: boolean;
+  documentPath?: string | null;
+  setLinkError: (message: string) => void;
+}) {
+  useLocale();
   const components: Components = {
     img: PreviewImg,
     a({ children, href, title, style }) {
@@ -172,15 +194,7 @@ function MarkdownPreview({ markdown, documentPath, onEditMermaid, shared, reveal
     table: PreviewTable,
   };
 
-  return (
-    <PreviewContext.Provider value={context}>{sections.length > 1 && <nav className="preview-pagination" aria-label={t('分段预览')}>
-      <button className="icon-button" disabled={page === 0} aria-label={t('上一段预览')} onClick={() => setSelected(page - 1)}><ChevronLeft size={16}/></button>
-      <span>{t('分段预览 {0} / {1}', page + 1, sections.length)}</span>
-      <button className="icon-button" disabled={page === sections.length - 1} aria-label={t('下一段预览')} onClick={() => setSelected(page + 1)}><ChevronRight size={16}/></button>
-    </nav>}<article ref={article} className="markdown-body">
-      <>{linkError && <div className="preview-link-error" role="alert">{uiMessage(linkError)}</div>}<ReactMarkdown remarkPlugins={[remarkGfm, [relativeFileLinks, { roomImages: shared }], previewLineBreaks]} rehypePlugins={[rehypeRaw, [previewHtmlSanitize, shared], [previewHeadingIds, linesBefore], [previewSourceLines, linesBefore]]} components={components}>{visible}</ReactMarkdown></>
-    </article></PreviewContext.Provider>
-  );
-}
+  return <ReactMarkdown remarkPlugins={[remarkGfm, [relativeFileLinks, { roomImages: shared }], previewLineBreaks]} rehypePlugins={[rehypeRaw, [previewHtmlSanitize, shared], [previewHeadingIds, linesBefore], [previewSourceLines, linesBefore]]} components={components}>{visible}</ReactMarkdown>;
+});
 
 export default memo(MarkdownPreview);

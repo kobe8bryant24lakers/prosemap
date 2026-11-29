@@ -1116,6 +1116,25 @@ pub async fn save_local_markdown(
 }
 
 #[tauri::command]
+pub async fn export_shared_attachment(name: String, data: String) -> Result<bool, String> {
+    const LIMIT: usize = 10 * 1024 * 1024;
+    if name.is_empty() || name.len() > 255 || name.contains(['/', '\\', ':'])
+        || name.chars().any(char::is_control) || name.starts_with('.') || data.len() > LIMIT.div_ceil(3) * 4 {
+        return Err("附件格式或路径无效。".into());
+    }
+    let bytes = STANDARD.decode(data).map_err(|_| "附件格式或路径无效。")?;
+    if bytes.is_empty() || bytes.len() > LIMIT {
+        return Err("请选择 1 字节至 10 MiB 的附件。".into());
+    }
+    let Some(handle) = rfd::AsyncFileDialog::new().set_file_name(name).save_file().await else {
+        return Ok(false);
+    };
+    if handle.path().exists() { return Err("请选择新的文件名，导出不能覆盖已有文件。".into()); }
+    write_document_atomically(handle.path(), &bytes, None)?;
+    Ok(true)
+}
+
+#[tauri::command]
 pub async fn export_shared_markdown(name: String, content: String) -> Result<bool, String> {
     if content.len() as u64 > MAX_DOCUMENT_BYTES {
         return Err("Markdown 文件不能超过 16 MB".into());

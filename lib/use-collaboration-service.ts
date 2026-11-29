@@ -29,5 +29,5 @@ export function useCollaborationService(input: string, mode: ServiceMode) {
   }, [target, origin, mode, mixedContent]);
   const result = last?.target === target ? last.result : undefined;
   const status = !origin ? 'idle' : mixedContent ? 'mixed-content' : result?.status ?? 'checking';
-  return { status, origin, error, maxTextBytes: result?.maxTextBytes ?? legacyTextBytes, retry: () => setAttempt(n => n + 1) } as const;
+  return { status, origin, error, maxTextBytes: result?.maxTextBytes ?? legacyTextBytes, attachments: result?.attachments === true, retry: () => setAttempt(n => n + 1) } as const;
 }

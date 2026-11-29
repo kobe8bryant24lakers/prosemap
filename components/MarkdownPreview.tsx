@@ -5,6 +5,7 @@ import { useLocale } from '@/lib/use-locale';
 
 import { createContext, memo, useContext, useMemo, useState, type ImgHTMLAttributes } from 'react';
 import PreviewImage from './PreviewImage';
+import { SharedAttachmentPreview } from './SharedAttachmentPreview';
 import { isDesktopRuntime } from '@/lib/ai-client';
 import { previewHeadingIds, isExternalPreviewLink, isRelativeFileLink } from '@/lib/preview-links';
 import { openRelativeFile } from '@/lib/local-desktop';
@@ -30,7 +31,7 @@ type MarkdownPreviewProps = {
 
 const PreviewImg = ({ src, alt, title }: ImgHTMLAttributes<HTMLImageElement>) => {
   const { documentPath, shared } = useContext(PreviewContext);
-  if (shared) return <span className="preview-image-error">{alt && alt + ' — '}{t('共享会话不加载附件')}</span>;
+  if (shared) return <SharedAttachmentPreview src={typeof src === 'string' ? src : ''} alt={alt} image/>;
   return <PreviewImage src={typeof src === 'string' ? src : undefined} alt={alt} title={title} documentPath={documentPath} />;
 };
 
@@ -99,7 +100,7 @@ function MarkdownPreview({ markdown, documentPath, onEditMermaid, shared }: Mark
     img: PreviewImg,
     a({ children, href, title, style }) {
       if (shared && href && !href.startsWith('#') && !isExternalPreviewLink(href)) {
-        return <span title={t('共享会话不打开本地附件')}>{children}</span>;
+        return <SharedAttachmentPreview src={href}>{children}</SharedAttachmentPreview>;
       }
       return <a href={href} title={title} style={style} target={href?.startsWith('#') ? undefined : '_blank'} rel="noreferrer noopener" onClick={async (event) => {
         setLinkError('');

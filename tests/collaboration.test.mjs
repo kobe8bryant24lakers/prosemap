@@ -166,7 +166,7 @@ async function verifyRoomPermissions(t, mode, externalOrigin) {
   }
   const probe = await socket();
   probe.send({ type: 'probe' });
-  assert.deepEqual(await probe.next('service'), { type: 'service', service: 'prosemap-collaboration', protocol: 1, mode, maxTextBytes: 10 * 1024 * 1024 });
+  assert.deepEqual(await probe.next('service'), { type: 'service', service: 'prosemap-collaboration', protocol: 1, mode, maxTextBytes: 10 * 1024 * 1024, attachments: true });
   await (await create(a, service.createKey, {})).next('denied');
   await (await create(a, service.createKey, wrongConsent)).next('denied');
   await (await create(a, 'synthetic-invalid-credential')).next('denied');
@@ -210,6 +210,18 @@ async function verifyRoomPermissions(t, mode, externalOrigin) {
   assert.equal(readonly.role, 'read');
   assert.match(readonly.user.name, /^P\d{1,5}$/);
   assert.equal(readonly.invites, undefined);
+  const asset = { path: 'figures/synthetic.txt', data: Buffer.from('Synthetic attachment').toString('base64'), request: 1 };
+  reader.send({ type: 'attachment-put', ...asset });
+  assert.equal((await reader.next('attachment-result')).error, 'readonly');
+  owner.send({ type: 'attachment-put', ...asset });
+  assert.equal((await owner.next('attachment-result')).error, undefined);
+  reader.send({ type: 'attachment-get', path: asset.path, request: 2 });
+  assert.equal((await reader.next('attachment-result')).data, asset.data);
+  const [separate] = await joinRoom(b);
+  separate.send({ type: 'attachment-get', path: asset.path, request: 1 });
+  assert.equal((await separate.next('attachment-result')).error, 'missing');
+  owner.send({ type: 'attachment-put', ...asset, data: Buffer.from('Different file').toString('base64') });
+  assert.equal((await owner.next('attachment-result')).error, 'conflict');
   await joinRoom({ room: b.room, token: read.token }, 'denied');
   await joinRoom({ room: a.room, token: b.token }, 'denied');
   const body = new Y.Doc(); const text = body.getText('markdown');

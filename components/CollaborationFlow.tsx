@@ -12,10 +12,12 @@ import { useCollaborationService } from '@/lib/use-collaboration-service';
 import CollaborationServiceStatus from './CollaborationServiceStatus';
 import CollaborationServers from './CollaborationServers';
 import SharedWorkspace from './SharedWorkspace';
+import { ShareReferencedFiles } from './SharedAttachments';
+import type { SelectedAttachment } from '@/lib/collaboration-attachments';
 import './Collaboration.css';
 
 type Props = { current?: { title: string; markdown: string }; invitation?: string; onClose: () => void; onPending?: (value: boolean) => void };
-type SessionEntry = { link: SessionLink; displayName: string };
+type SessionEntry = { link: SessionLink; displayName: string; selectedFiles?: SelectedAttachment[] };
 
 function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { enter: (entry: SessionEntry) => void }) {
   useLocale();
@@ -25,6 +27,7 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
   const [key, setKey] = useState('');
   const [nameInput, setNameInput] = useState('');
   const displayName = normalizeDisplayName(nameInput);
+  const [selectedFiles, setSelectedFiles] = useState<SelectedAttachment[]>([]);
   const [linkInput, setLinkInput] = useState(invitation);
   const [checkedInvite, setCheckedInvite] = useState(Boolean(invitation));
   const [plaintextConfirmed, setPlaintextConfirmed] = useState(false);
@@ -104,6 +107,7 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
       const origin = joining ? parseSessionLink(linkInput).origin : serviceOrigin(address, mode);
       if (!canConnect || (origin.startsWith('http:') && !plaintextConfirmed)) return;
       if (joining) { enter({ link: parseSessionLink(linkInput), displayName }); return; }
+      if (selectedFiles.length && !check.attachments) throw new Error(t('请连接支持附件的协作服务。'));
       if (!current || !key.trim()) throw new Error('请输入服务创建密钥。');
       const { title, markdown } = current;
       const link = attempt.current?.origin === origin && attempt.current.mode === mode ? attempt.current : newRoomLink(mode, origin);
@@ -114,7 +118,7 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
       await createSharedCopy(link, key.trim(), title, markdown, controller.signal, check.maxTextBytes);
       if (!controller.signal.aborted) {
         rememberSharedService(mode, origin);
-        enter({ link, displayName });
+        enter({ link, displayName, selectedFiles });
       }
     } catch (reason) {
       if (!pending.current?.signal.aborted) setError(reason instanceof Error ? uiMessage(reason.message) : t('无法连接协作服务，请检查地址和网络。'));
@@ -140,7 +144,7 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
               : <p id="invite-detail" className="collab-summary">{t('粘贴分享者生成的完整邀请链接，在此应用中打开对应文档。')}</p>}
           <CollaborationServiceStatus check={check}/>
         </> : <>
-          <p className="collab-summary">{t('将在所选服务器上创建「{0}」的独立正文副本。本地原稿、附件和 AI 对话留在本机。', current?.title ?? '')}</p>
+          <p className="collab-summary">{t('将在所选服务器上创建「{0}」的独立正文副本。只有你选择的附件会随文档共享。', current?.title ?? '')}</p>
           <label>{t('服务位置')}<select value={mode} disabled={busy} onChange={e => switchMode(e.target.value as ServiceMode)}>
             <option value="lan">{t('局域网服务')}</option><option value="remote">{t('远程服务器')}</option>
           </select></label>
@@ -162,6 +166,7 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
             ? <small id="collab-name-hint" className="collab-error" role="alert">{t('请输入可见文字，最多 {0} 个字符。', maxDisplayNameLength)}</small>
             : <small id="collab-name-hint">{t('别人将鼠标移到你的光标上时会看到此姓名。留空使用临时 ID。')}</small>}
         </div>
+        {!joining && current && <ShareReferencedFiles markdown={current.markdown} enabled={check.attachments} busy={busy} selected={selectedFiles} change={setSelectedFiles}/>}
         {cleartext && <label className="collab-consent"><input type="checkbox" checked={plaintextConfirmed} disabled={busy} onChange={e => { touched.current = true; setPlaintextConfirmed(e.target.checked); }}/><span>{targetMode === 'lan'
           ? t('此局域网连接使用明文。我确认只用合成测试内容。')
           : t('HTTP 会明文传输正文和访问凭据。我同意使用此连接。')}</span></label>}

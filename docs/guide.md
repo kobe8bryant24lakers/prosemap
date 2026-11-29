@@ -21,7 +21,9 @@ To host remote HTTP on a trusted network or VPN, substitute the server’s reach
 
 When an invitation uses a different IP from the server's private listener, configure the client-facing address and the listening interface separately. [Standalone server configuration](server/README.md#advertise-an-http-ip-address-and-listen-on-a-private-interface).
 
-Owners issue or revoke edit and view links independently under **Manage invitations**. Both expire after 24 hours. Keep the owner recovery link private. **Saved to server** confirms a durable write. Keep the window open to merge offline edits on reconnect, or use **Export .md** for a local copy. Shared sessions include Markdown, Mermaid source and collaborator cursors. Local attachments, AI conversations, credentials and canvas drafts stay on their respective devices.
+Owners issue or revoke edit and view links independently under **Manage invitations**. Both expire after 24 hours. Keep the owner recovery link private. **Saved to server** confirms a durable write. Keep the window open to merge offline edits on reconnect, or use **Export .md** for a local copy.
+
+Expand **Include referenced files** when sharing and pick the file for each relative Markdown reference. In the session, owners and editors can use **Shared attachments** to supply an existing reference or upload a new file and append its link. Readers can see shared raster images and download files such as PDFs. Each room supports 32 files and 64 MiB total, with a separate 10 MiB limit per file. The service stores the selected bytes in the room’s SQLite database. The picker never grants the room access to a local folder. Exported Markdown retains its relative references. Download the attachments separately to use them locally.
 
 ## Project context and conversations
 

@@ -54,6 +54,14 @@
 .collab-recovery { border-top: 1px solid var(--line); padding-top: 12px; }
 .collab-recovery summary { cursor: pointer; font-weight: 600; }
 .collab-recovery p { margin-top: 8px; }
+.shared-file-options summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+.shared-file-options > p, .shared-reference-files { margin-block: 8px; }
+.shared-reference-files { display: grid; gap: 10px; max-height: 220px; overflow: auto; overflow-wrap: anywhere; }
+.shared-file-options input[type=file], .collab-fields input[type=file] { padding: 5px; height: auto; }
+.shared-asset-list { list-style: none; padding: 0; margin: 0; }
+.shared-asset-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-block: 7px; overflow-wrap: anywhere; }
+.shared-asset-list small, .shared-file-preview small, .shared-file-preview img { display: block; }
+.shared-file-preview button { background: transparent; border: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
 @media (max-width: 680px) {
   .shared-header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
   .shared-identity { order: 1; flex-basis: 100%; }

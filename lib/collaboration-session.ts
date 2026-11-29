@@ -5,14 +5,17 @@ import { Awareness, applyAwarenessUpdate, removeAwarenessStates } from 'y-protoc
 import { collaborationProtocol, collaborationService, socketUrl, type SessionLink, type ServiceMode } from './collaboration-address.ts';
 import { legacyTextBytes, maxReplyBytes, maxSharedTextBytes, serviceTextLimit, transferTimeout } from './collaboration-limits.ts';
 import { t } from './i18n.ts';
+import { attachmentFilename, maxAttachmentBytes, type SharedAttachment } from './collaboration-attachments.ts';
 
 export type Role = 'owner' | 'edit' | 'read';
 type Invite = { token: string; expires: number };
 export type Invites = Record<'edit' | 'read', Invite | null>;
 type User = { name: string; color: string };
 type ServerMessage =
-  | { type: 'service'; service: string; protocol: number; mode: ServiceMode; maxTextBytes?: number }
-  | { type: 'ready'; role: Role; title: string; state: string; vector: string; user: User; invites?: Invites; maxTextBytes?: number }
+  | { type: 'service'; service: string; protocol: number; mode: ServiceMode; maxTextBytes?: number; attachments?: boolean }
+  | { type: 'ready'; role: Role; title: string; state: string; vector: string; user: User; invites?: Invites; maxTextBytes?: number; attachments?: SharedAttachment[] }
+  | { type: 'attachments'; attachments: SharedAttachment[] }
+  | { type: 'attachment-result'; request: number; error?: string; data?: string }
   | { type: 'presence'; client: number; clock: number; user: User; cursor: unknown }
   | { type: 'gone'; client: number } | { type: 'invites'; invites: Invites }
   | { type: 'update'; data: string } | { type: 'ack'; seq: number }
@@ -91,7 +94,7 @@ export async function probeService(origin: string, mode: ServiceMode, signal: Ab
     // First-stage servers reply "denied" to unknown pre-authentication messages.
     if (reply.type === 'denied') return { status: 'legacy' } as const;
     if (reply.type !== 'service' || reply.service !== collaborationService || reply.protocol !== collaborationProtocol) return { status: 'incompatible' } as const;
-    return { status: reply.mode === mode ? 'online' : 'wrong-mode', maxTextBytes: serviceTextLimit(reply.maxTextBytes) } as const;
+    return { status: reply.mode === mode ? 'online' : 'wrong-mode', maxTextBytes: serviceTextLimit(reply.maxTextBytes), attachments: reply.attachments === true } as const;
   } catch { return { status: 'offline' } as const; }
 }
 
@@ -120,7 +123,7 @@ export async function createSharedCopy(link: SessionLink, key: string, title: st
 
 export type SessionStatus = 'connecting' | 'online' | 'offline' | 'denied' | 'rejected';
 export type SessionState = { status: SessionStatus; role?: Role; title: string; dirty: boolean; people: number; invites: Invites;
-  maxTextBytes?: number; rejection?: 'text-limit' | 'history-limit' };
+  maxTextBytes?: number; rejection?: 'text-limit' | 'history-limit'; attachments?: SharedAttachment[] };
 const network = Symbol('network');
 
 export class SharedSession {
@@ -139,6 +142,9 @@ export class SharedSession {
   private queue: Uint8Array[] = [];
   private seq = 0;
   private inFlight = 0;
+  private attachmentRequest = 0;
+  private attachmentReplies = new Map<number, (data?: string, error?: string) => void>();
+  private attachmentCache = new Map<string, Promise<Blob>>();
 
   constructor(link: SessionLink, changed: (s: SessionState) => void, displayName: string) {
     this.link = link;
@@ -186,7 +192,7 @@ export class SharedSession {
       case 'ready': {
         Y.applyUpdate(this.doc, fromBase64(m.state), network);
         this.retry = 0;
-        this.set({ status: 'online', role: m.role, title: m.title, maxTextBytes: serviceTextLimit(m.maxTextBytes), invites: m.invites ?? { edit: null, read: null } });
+        this.set({ status: 'online', role: m.role, title: m.title, maxTextBytes: serviceTextLimit(m.maxTextBytes), attachments: m.attachments, invites: m.invites ?? { edit: null, read: null } });
         this.awareness.setLocalStateField('user', m.user);
         if (this.state.dirty && m.role !== 'read') {
           this.queue.push(Y.encodeStateAsUpdate(this.doc, fromBase64(m.vector)));
@@ -213,6 +219,8 @@ export class SharedSession {
         break;
       }
       case 'gone': removeAwarenessStates(this.awareness, [m.client], network); break;
+      case 'attachments': this.set({ attachments: m.attachments }); break;
+      case 'attachment-result': this.attachmentReplies.get(m.request)?.(m.data, m.error); break;
       case 'invites': this.set({ invites: m.invites }); break;
     }
   }
@@ -243,8 +251,64 @@ export class SharedSession {
     if (this.state.role === 'owner' && this.state.status === 'online') this.send({ type: 'invite', role, action });
   }
 
+  private requestAttachment(message: object) {
+    return new Promise<string | undefined>((resolve, reject) => {
+      if (this.state.status !== 'online' || !this.state.attachments) { reject(new Error(t('请连接支持附件的协作服务。'))); return; }
+      const request = ++this.attachmentRequest;
+      const timer = setTimeout(() => finish(undefined, 'offline'), transferTimeout);
+      const finish = (data?: string, error?: string) => {
+        clearTimeout(timer);
+        this.attachmentReplies.delete(request);
+        if (error) {
+          const messages: Record<string, string> = { conflict: '此路径已有不同的附件。', limit: '附件超过单文件或文档附件总额。', missing: '此附件未共享。', readonly: '只读成员不能上传附件。', offline: '附件传输中断，连接后可重试。' };
+          reject(new Error(t(messages[error] ?? '附件格式或路径无效。')));
+        } else resolve(data);
+      };
+      this.attachmentReplies.set(request, finish);
+      this.send({ ...message, request });
+    });
+  }
+
+  async uploadAttachment(path: string, file: File) {
+    if (this.state.role === 'read') throw new Error(t('只读成员不能上传附件。'));
+    if (!file.size || file.size > maxAttachmentBytes) throw new Error(t('请选择 1 字节至 10 MiB 的附件。'));
+    const data = encodeBase64(new Uint8Array(await file.arrayBuffer()));
+    await this.requestAttachment({ type: 'attachment-put', path, data });
+  }
+
+  getAttachment(asset: SharedAttachment) {
+    const cached = this.attachmentCache.get(asset.path);
+    if (cached) return cached;
+    const result = this.fetchAttachment(asset);
+    this.attachmentCache.set(asset.path, result);
+    void result.catch(() => { if (this.attachmentCache.get(asset.path) === result) this.attachmentCache.delete(asset.path); });
+    return result;
+  }
+
+  private async fetchAttachment(asset: SharedAttachment) {
+    const data = await this.requestAttachment({ type: 'attachment-get', path: asset.path });
+    if (!data || data.length !== Math.ceil(asset.size / 3) * 4 || asset.size > maxAttachmentBytes) throw new Error(t('附件格式或路径无效。'));
+    return new Blob([new Uint8Array(fromBase64(data))], { type: asset.mime });
+  }
+
+  async downloadAttachment(asset: SharedAttachment) {
+    const blob = await this.getAttachment(asset);
+    const name = attachmentFilename(asset.path);
+    if ('__TAURI_INTERNALS__' in window) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('export_shared_attachment', { name, data: encodeBase64(new Uint8Array(await blob.arrayBuffer())) });
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
   private resetWire() {
     this.epoch++;
+    for (const finish of this.attachmentReplies.values()) finish(undefined, 'offline');
+    this.attachmentCache.clear();
     clearTimeout(this.timer);
     clearInterval(this.heartbeat);
     this.wire?.close();

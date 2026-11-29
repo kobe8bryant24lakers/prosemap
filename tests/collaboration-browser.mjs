@@ -69,7 +69,7 @@ function startTestProxy(binary, root, service, tlsFiles = []) {
   };
 }
 
-async function openCopy(page, server, mode, appOrigin = server.origin, { configured, alternate, displayName, documentFile } = {}) {
+async function openCopy(page, server, mode, appOrigin = server.origin, { configured, alternate, displayName, documentFile, attachment } = {}) {
   let connections = 0;
   const frames = [];
   const connected = ws => {
@@ -110,6 +110,10 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
     await page.getByLabel('Service address').fill(server.origin);
   }
   await expect(page.getByText('ProseMap service online')).toBeVisible();
+  if (attachment) {
+    await page.getByText('Include referenced files (optional)').click();
+    await page.getByLabel('Choose file for fixtures/only-local.png').setInputFiles(attachment);
+  }
   if (displayName) {
     const name = page.getByLabel('Display name (optional)');
     await name.fill('界'.repeat(33));
@@ -131,6 +135,11 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   page.off('websocket', connected);
   await page.getByRole('button', { name: 'Create shared copy' }).click();
   await expect(page.getByText('Saved to server', { exact: true })).toBeVisible({ timeout: documentFile ? 60000 : 5000 });
+  if (attachment) {
+    const files = page.getByRole('dialog', { name: 'Shared attachments', exact: true });
+    await expect(files.getByRole('button', { name: 'Download attachment fixtures/only-local.png' })).toBeVisible();
+    await files.getByRole('button', { name: 'Close', exact: true }).click();
+  }
   await page.getByRole('button', { name: 'Manage invitations' }).click();
   if (mode === 'lan') await capture(page, 'invitations');
   const links = {};
@@ -311,6 +320,35 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await expect(writer.getByText('This invitation is invalid, expired or revoked.')).toBeVisible();
   await writer.getByRole('button', { name: 'Leave session' }).click();
   await expect(writer.locator('.cm-content')).toHaveText('# Synthetic private guest draft');
+});
+
+test('selected referenced images and subsequently attached files reach authorized readers', { timeout: 90000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-attachments-'));
+  const service = await serverProcess('remote', root);
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const owner = await browser.newPage(), writer = await browser.newPage(), reader = await browser.newPage();
+  const png = readFileSync('tests/fixtures/assets/中文 图标.png');
+  const pdf = Buffer.from('%PDF-1.4\n% Synthetic attachment transfer fixture\n%%EOF');
+  const links = await openCopy(owner, service, 'remote', service.origin, { attachment: { name: 'only-local.png', mimeType: 'image/png', buffer: png } });
+  await enter(writer, links.edit); await enter(reader, links.read);
+  const picture = reader.getByRole('img', { name: 'Synthetic picture', exact: true });
+  await expect.poll(() => picture.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await writer.getByRole('button', { name: 'Shared attachments', exact: true }).click();
+  await writer.getByLabel('Add a file and append its Markdown link').setInputFiles({ name: 'Synthetic report.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await expect.poll(() => source(reader)).toContain('Synthetic%20report.pdf');
+  await service.stop(); await service.start();
+  await expect(reader.getByText('Saved to server', { exact: true })).toBeVisible();
+  await reader.getByRole('button', { name: 'Shared attachments', exact: true }).click();
+  const files = reader.getByRole('dialog', { name: 'Shared attachments', exact: true });
+  await expect(files.locator('input[type=file]')).toHaveCount(0);
+  for (const [name, expected] of [['only-local.png', png], ['Synthetic report.pdf', pdf]]) {
+    const download = reader.waitForEvent('download');
+    await files.getByRole('button', { name: new RegExp(name) }).click();
+    assert.ok(readFileSync(await (await download).path()).equals(expected));
+  }
 });
 
 test('a 10 MiB UTF-8 file shares, converges, reconnects and restores from disk', { timeout: 240000 }, async t => {

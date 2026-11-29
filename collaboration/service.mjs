@@ -7,6 +7,7 @@ import * as Y from 'yjs';
 import { RoomStore, DocumentLimitError } from './store.mjs';
 import { normalizeDisplayName } from '../lib/collaboration-display-name.ts';
 import { fragmentBytes, maxReplyBytes, maxRequestBytes, maxSharedStateBytes, maxSharedTextBytes, transferTimeout } from '../lib/collaboration-limits.ts';
+import { validAttachmentPath } from '../lib/collaboration-attachments.ts';
 import { collaborationProtocol, collaborationService, isLocalAddress, serviceOrigin, socketUrl } from '../lib/collaboration-address.ts';
 
 const colors = ['#365f9d', '#963e58', '#33765d', '#785698', '#925d24', '#2e7385'];
@@ -107,7 +108,7 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
         if (!peer) {
           if (uploading && m.type !== 'create') { deny(ws); return; }
           if (m.type === 'probe') {
-            send(ws, { type: 'service', service: collaborationService, protocol: collaborationProtocol, mode, maxTextBytes: maxSharedTextBytes });
+            send(ws, { type: 'service', service: collaborationService, protocol: collaborationProtocol, mode, maxTextBytes: maxSharedTextBytes, attachments: true });
             ws.close(1000);
             return;
           }
@@ -149,7 +150,7 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
           members.set(ws, peer);
           rooms.set(m.room, members);
           const { title, state } = store.snapshot(m.room);
-          send(ws, { type: 'ready', role, title, maxTextBytes: maxSharedTextBytes, state: Buffer.from(state).toString('base64'),
+          send(ws, { type: 'ready', role, title, maxTextBytes: maxSharedTextBytes, attachments: store.attachments(m.room), state: Buffer.from(state).toString('base64'),
             vector: Buffer.from(Y.encodeStateVectorFromUpdate(state)).toString('base64'), user,
             invites: role === 'owner' ? store.invitations(m.room) : undefined });
           for (const other of members.values()) {
@@ -173,6 +174,18 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
           peer.cursor = m.cursor == null ? null : { anchor: cursorPoint(m.cursor.anchor), head: cursorPoint(m.cursor.head) };
           peer.clock = m.clock;
           broadcast(room, presence(peer), ws);
+        } else if ((m.type === 'attachment-get' || m.type === 'attachment-put') && validId(m.request)) {
+          const result = { type: 'attachment-result', request: m.request };
+          if (!validAttachmentPath(m.path)) { send(ws, { ...result, error: 'invalid' }); return; }
+          if (m.type === 'attachment-get') {
+            const bytes = store.attachment(room, m.path);
+            send(ws, bytes ? { ...result, data: Buffer.from(bytes).toString('base64') } : { ...result, error: 'missing' });
+          } else {
+            if (peer.role === 'read') { send(ws, { ...result, error: 'readonly' }); return; }
+            const error = store.putAttachment(room, m.path, m.data);
+            if (!error) broadcast(room, { type: 'attachments', attachments: store.attachments(room) });
+            send(ws, { ...result, error });
+          }
         } else if (m.type === 'invite' && peer.role === 'owner' && ['issue', 'revoke'].includes(m.action) && ['read', 'edit'].includes(m.role)) {
           store.changeInvitation(room, m.role, m.action === 'issue');
           for (const [other, member] of rooms.get(room)) if (member.role === m.role) deny(other);

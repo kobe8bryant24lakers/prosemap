@@ -8,7 +8,7 @@ import { languages } from '@codemirror/language-data';
 import { classHighlighter } from '@lezer/highlight';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 import { UndoManager } from 'yjs';
-import { ArrowLeft, Check, Copy, Eye, FileDown, PenLine, UserRoundPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Eye, FileDown, Paperclip, PenLine, UserRoundPlus, Users, X } from 'lucide-react';
 import { t, uiMessage, setLocale } from '@/lib/i18n';
 import { useLocale } from '@/lib/use-locale';
 import { safeDocumentName } from '@/lib/editor';
@@ -17,6 +17,9 @@ import { sessionUrl, type SessionLink } from '@/lib/collaboration-address';
 import { SharedSession, type SessionState } from '@/lib/collaboration-session';
 import MarkdownPreview from './MarkdownPreview';
 import ConfirmDialog from './ConfirmDialog';
+import { AttachmentDialog } from './SharedAttachments';
+import { SharedFiles } from './SharedAttachmentPreview';
+import type { SelectedAttachment } from '@/lib/collaboration-attachments';
 
 const statusText = (s: SessionState) => {
   if (s.status === 'denied') return t('此邀请已失效或没有访问权限。');
@@ -96,13 +99,28 @@ function Invitations({ session, state, close }: { session: SharedSession; state:
     </div></section></div>;
 }
 
-export default function SharedWorkspace({ link, displayName, onClose, onPending }: { link: SessionLink; displayName: string; onClose: () => void; onPending?: (v: boolean) => void }) {
+export default function SharedWorkspace({ link, displayName, selectedFiles, onClose, onPending }: { link: SessionLink; displayName: string; selectedFiles?: SelectedAttachment[]; onClose: () => void; onPending?: (v: boolean) => void }) {
   const locale = useLocale();
   const [connection, setConnection] = useState<{ session: SharedSession; state: SessionState }>();
   const { session, state } = connection ?? {};
   const [inviting, setInviting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [notice, setNotice] = useState('');
+  const [filesOpen, setFilesOpen] = useState(Boolean(selectedFiles?.length));
+  const [pendingFiles, setPendingFiles] = useState<SelectedAttachment[]>(selectedFiles ?? []);
+  const [uploadError, setUploadError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const pendingFile = pendingFiles[0];
+  useEffect(() => {
+    if (!session || !pendingFile || state?.status !== 'online' || uploadError) return;
+    let current = true;
+    setUploading(true);
+    void session.uploadAttachment(pendingFile.path, pendingFile.file).then(() => {
+      if (current) setPendingFiles(files => files.filter(f => f !== pendingFile));
+    }).catch(e => { if (current) setUploadError(e instanceof Error ? e.message : String(e)); })
+      .finally(() => { if (current) setUploading(false); });
+    return () => { current = false; };
+  }, [session, pendingFile, state?.status, uploadError]);
   const dialog = useModalFocus(() => {}, undefined, { captureEscape: false });
   useEffect(() => {
     const live = new SharedSession(link, state => { setConnection({ session: live, state }); onPending?.(state.dirty); }, displayName);
@@ -122,7 +140,7 @@ export default function SharedWorkspace({ link, displayName, onClose, onPending 
     // CodeMirror otherwise reads dropped files as text and inserts their contents.
     event.preventDefault();
     event.stopPropagation();
-    if (event.type !== 'dragover') setNotice(t('共享会话只接受文本，附件保留在本机。'));
+    if (event.type !== 'dragover') setNotice(t('请从共享附件中选择要上传的文件。'));
   }
   async function download() {
     if (!session?.state.role || !showDocument) return;
@@ -149,19 +167,24 @@ export default function SharedWorkspace({ link, displayName, onClose, onPending 
         <span>{link.mode === 'lan' ? t('局域网服务') : t('远程服务器')} · {new URL(link.origin).host}</span></div>
       <select className="language-switcher" aria-label={t('界面语言')} value={locale} onChange={e => setLocale(e.target.value === 'zh-CN' ? 'zh-CN' : 'en')}><option value="en">EN</option><option value="zh-CN">中文</option></select>
       {showDocument && <button className="header-button" onClick={() => void download()}><FileDown size={15}/>{t('导出 .md')}</button>}
+      {showDocument && state?.attachments && <button className="header-button" onClick={() => setFilesOpen(true)}><Paperclip size={15}/>{t('共享附件')}</button>}
       {showDocument && state?.role === 'owner' && <button className="header-primary" onClick={() => setInviting(true)}><UserRoundPlus size={15}/>{t('管理邀请')}</button>}
     </header>
     {showDocument && state && session ? <>
       <div className="shared-subbar"><strong>{state.role === 'owner' ? t('所有者') : state.role === 'read' ? t('只读') : t('可编辑')}</strong>
         <span><Users size={14}/>{t('{0} 人在线', state.status === 'online' ? state.people : 0)}</span>
         <span role="status">{statusText(state)}</span></div>
-      <SharedEditor session={session} locked={locked}/>
+      <SharedFiles.Provider value={{ session, assets: state.attachments ?? [], online: state.status === 'online' }}>
+        <SharedEditor session={session} locked={locked}/>
+      </SharedFiles.Provider>
       <footer className="shared-footer">{link.origin.startsWith('http:') && <span>{link.mode === 'lan' ? t('明文局域网 · 仅限合成测试') : t('HTTP 明文连接')}</span>}
-        <span>{t('此会话共享 Markdown 和 Mermaid 源码。AI 改写、画布编辑和附件仅在本地文档中可用。')}</span>
+        <span>{t('此会话共享 Markdown、Mermaid 源码和已上传的附件。')}</span>
         {notice && <span role="status">{uiMessage(notice)}</span>}</footer>
     </> : <div className="shared-empty"><Users size={27}/><p role="status">{state ? statusText(state) : t('正在连接协作服务…')}</p>
       {state?.status === 'offline' && <button className="header-button" onClick={() => session?.connect()}>{t('立即重连')}</button>}</div>}
     {inviting && showDocument && state && session && <Invitations session={session} state={state} close={() => setInviting(false)}/>}
+    {filesOpen && showDocument && state?.attachments && session && <AttachmentDialog session={session} pending={pendingFiles} uploading={uploading && state.status === 'online'} uploadError={uploadError}
+      retry={() => setUploadError('')} close={() => setFilesOpen(false)}/>}
     {leaving && <ConfirmDialog title={t('离开共享会话？')} message={t('有修改尚未保存到服务器。可先导出当前正文，或等待连接恢复。')} confirmLabel={t('放弃待同步修改并离开')} cancelLabel={t('继续编辑')} destructive onConfirm={onClose} onCancel={() => setLeaving(false)}/>}
   </section>;
 }

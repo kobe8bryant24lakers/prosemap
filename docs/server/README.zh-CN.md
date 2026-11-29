@@ -25,6 +25,25 @@ cd ProseMap-Server-v0.17.0
 3. Windows 双击 **start-server.cmd**，也可以在终端运行 `.\start-server.cmd`。Linux 在解压目录运行 `./start-server.sh`。看到 “service ready” 后保留进程运行，前台模式按 Ctrl+C 停止。
 4. 在 ProseMap 的「设置 → 配置远程服务器」中检测这个地址，也可直接用浏览器打开。分享者在「共享此文档」中输入私有数据目录里的 `create.key` 来创建副本。来宾点击「加入」，粘贴编辑或只读邀请。
 
+### 使用对外 HTTP 地址，监听私网网卡
+
+如果可信网络或 VPN 已能将客户端的访问地址转到服务器的私网网卡，可在 `server.json` 中分别填写两个地址。
+
+```json
+{
+  "publicUrl": "http://203.0.113.10:8787",
+  "listenHost": "192.168.1.100",
+  "listenPort": 8787,
+  "trustedHttp": true
+}
+```
+
+将文档示例地址 `203.0.113.10` 换成客户端实际可达的地址，将 `192.168.1.100` 换成服务器网卡实际拥有的 IP。本例中服务进程只监听 `192.168.1.100:8787`。客户端配置完整的 `publicUrl`，邀请也使用这个地址。已有转发设施需要保留访问地址的 HTTP Host 和端口，并支持 `/sync` 的 WebSocket 升级。
+
+这种配置要求 `trustedHttp` 为布尔值 `true`，且必须显式指定回环或私网 `listenHost`。分享者和每位来宾仍需确认使用明文 HTTP。能观察链路的人可以读取正文、创建密钥和邀请凭据。经过不可信网络时使用 HTTPS/WSS。
+
+**独立服务端需要升级到包含此变更的构建。** 已发布的 `server-v0.17.0` 服务包会拒绝外部数字 IP 的 HTTP 地址。ProseMap v0.17.0 桌面客户端和同版浏览器编辑器已经支持这种地址。升级服务时沿用原私有数据目录。
+
 ## HTTPS 和后台运行
 
 公网使用 `https://你的域名` 作为 `publicUrl`。这种配置默认只在 `127.0.0.1:8787` 等待同机反向代理。管理员配置 DNS、可被客户端信任的证书和代理。包内有 `examples/Caddyfile`。代理须保留 Host，设置 X-Forwarded-Proto 为 https，并转发 `/sync` 的 WebSocket 升级，编辑器使用网站根路径。服务不会更改防火墙、路由或系统信任。

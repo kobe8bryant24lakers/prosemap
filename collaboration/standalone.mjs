@@ -1,12 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
-import { isIP } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { isLocalAddress, serviceOrigin } from '../lib/collaboration-address.ts';
 import { runService } from './run.mjs';
+import { standaloneEndpoint } from './standalone-endpoint.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -47,33 +46,13 @@ function options(configFile) {
   if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg) || Object.keys(cfg).some(key => !known.includes(key))) {
     throw new Error('Invalid server.json configuration. See the included README.');
   }
-  const origin = serviceOrigin(cfg.publicUrl, 'remote');
-  const url = new URL(origin);
-  const address = url.hostname.replace(/^\[|\]$/g, '');
-  const http = url.protocol === 'http:';
-  const privateUrl = isLocalAddress(address);
-  const direct = http || Boolean(cfg.certFile);
-  const host = cfg.listenHost ?? (direct && privateUrl && address !== 'localhost' ? address : '127.0.0.1');
-  const port = cfg.listenPort ?? (direct ? Number(url.port || (http ? 80 : 443)) : 8787);
-  if (!Number.isInteger(port) || port < 1 || port > 65535 || typeof host !== 'string'
-      || !isLocalAddress(host) || (!isIP(host) && host !== 'localhost')) {
-    throw new Error('Choose a loopback or private listenHost and a valid listenPort.');
-  }
-  if (http && !privateUrl && (isIP(address) || cfg.trustedHttp !== true || !cfg.listenHost)) {
-    throw new Error('Use HTTPS for public addresses. Private HTTP DNS requires an explicit listenHost and trustedHttp.');
-  }
-  if (Boolean(cfg.certFile) !== Boolean(cfg.keyFile) || (http && cfg.certFile)) {
-    throw new Error('For direct HTTPS supply both certFile and keyFile. For proxy TLS omit both.');
-  }
-  if (!http && !cfg.certFile && !['127.0.0.1', '::1'].includes(host)) {
-    throw new Error('The HTTPS reverse proxy must connect to a loopback listener.');
-  }
+  const endpoint = standaloneEndpoint(cfg);
   const tls = cfg.certFile ? {
     cert: readFileSync(resolve(dirname(configFile), cfg.certFile)),
     key: readFileSync(resolve(dirname(configFile), cfg.keyFile)), minVersion: 'TLSv1.2',
   } : undefined;
   const dataDir = privateDataDirectory(process.env.PROSEMAP_DATA_DIR ?? cfg.dataDir ?? join(homedir(), '.prosemap', 'collaboration', 'remote'));
-  return { mode: 'remote', origin, host, port, tls, dataDir, dist: join(root, 'dist') };
+  return { mode: 'remote', ...endpoint, tls, dataDir, dist: join(root, 'dist') };
 }
 
 try {

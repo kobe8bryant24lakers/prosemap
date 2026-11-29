@@ -6,9 +6,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { connect, createServer } from 'node:net';
+import { get } from 'node:http';
 import { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { startService } from '../collaboration/service.mjs';
+import { standaloneEndpoint } from '../collaboration/standalone-endpoint.mjs';
 import { isLocalAddress, parseSessionLink, serviceOrigin, sessionUrl, socketUrl } from '../lib/collaboration-address.ts';
 
 test('remote invitations preserve the chosen transport and LAN plaintext requires a private address and synthetic mode', () => {
@@ -33,11 +35,37 @@ test('remote invitations preserve the chosen transport and LAN plaintext require
   assert.throws(() => startService({ mode: 'remote', host: '192.168.1.10', origin: 'https://example.org' }), /loopback/);
 });
 
+const advertisedOrigin = 'http://203.0.113.10:8787';
+
+test('standalone external HTTP requires explicit trust and a private listener', () => {
+  const cfg = { publicUrl: advertisedOrigin, listenHost: '192.168.1.100', listenPort: 8787, trustedHttp: true };
+  assert.deepEqual(standaloneEndpoint(cfg), { origin: advertisedOrigin, host: '192.168.1.100', port: 8787 });
+  assert.equal(standaloneEndpoint({ ...cfg, listenPort: 18787 }).port, 18787);
+  for (const publicUrl of ['http://collab.example.org:8787', 'http://[2001:db8::10]:8787']) {
+    assert.deepEqual(standaloneEndpoint({ ...cfg, publicUrl }), { origin: publicUrl, host: cfg.listenHost, port: 8787 });
+  }
+  for (const trustedHttp of [undefined, false, 'true', 1]) {
+    assert.throws(() => standaloneEndpoint({ ...cfg, trustedHttp }), /trustedHttp/);
+  }
+  assert.throws(() => standaloneEndpoint({ publicUrl: advertisedOrigin, trustedHttp: true }), /explicit.*listenHost/);
+  for (const listenHost of ['203.0.113.10', '0.0.0.0', '::', 'collab.example.org']) {
+    assert.throws(() => standaloneEndpoint({ ...cfg, listenHost }), /private listenHost/);
+  }
+  for (const address of ['0.0.0.0', '224.0.0.1', '255.255.255.255', '[::]', '[::ffff:0.0.0.0]', '[ff02::1]']) {
+    assert.throws(() => standaloneEndpoint({ ...cfg, publicUrl: 'http://' + address + ':8787' }), /unicast/);
+  }
+  assert.deepEqual(standaloneEndpoint({ publicUrl: 'http://127.0.0.1:8787' }), { origin: 'http://127.0.0.1:8787', host: '127.0.0.1', port: 8787 });
+  assert.deepEqual(standaloneEndpoint({ publicUrl: 'https://203.0.113.10' }), { origin: 'https://203.0.113.10', host: '127.0.0.1', port: 8787 });
+  assert.throws(() => serviceOrigin(advertisedOrigin, 'lan'));
+});
+
 for (const mode of ['lan', 'remote']) {
   test(mode + ' HTTP enforces transport consent, room permissions, expiry and durable edits', t => verifyRoomPermissions(t, mode));
 }
+test('advertised HTTP IP preserves Host checks, consent, room permissions, expiry and durable edits',
+  t => verifyRoomPermissions(t, 'remote', advertisedOrigin));
 
-async function verifyRoomPermissions(t, mode) {
+async function verifyRoomPermissions(t, mode, externalOrigin) {
   const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-'));
   const dist = join(root, 'frontend');
   mkdirSync(join(dist, 'assets'), { recursive: true });
@@ -46,15 +74,32 @@ async function verifyRoomPermissions(t, mode) {
   await once(portProbe, 'listening');
   const port = portProbe.address().port;
   await new Promise(resolve => portProbe.close(resolve));
-  const origin = 'http://127.0.0.1:' + port;
-  const config = { mode, host: '127.0.0.1', origin, port, dist, dataDir: join(root, 'data'), demo: mode === 'lan', inviteLifetime: 3000 };
+  const localOrigin = 'http://127.0.0.1:' + port;
+  const endpoint = externalOrigin
+    ? standaloneEndpoint({ publicUrl: externalOrigin, listenHost: '127.0.0.1', listenPort: port, trustedHttp: true })
+    : { origin: localOrigin, host: '127.0.0.1', port };
+  const headers = { host: new URL(endpoint.origin).host };
+  const config = { mode, ...endpoint, dist, dataDir: join(root, 'data'), demo: mode === 'lan', inviteLifetime: 3000 };
   let service = startService(config);
   await once(service.server, 'listening');
   const connections = new Set();
   t.after(async () => { for (const ws of connections) ws.terminate(); await service.close(); rmSync(root, { recursive: true, force: true }); });
   let client = 1;
+  const wsUrl = socketUrl(localOrigin);
+  function httpStatus(path, requestHeaders = headers) {
+    return new Promise((resolve, reject) => {
+      get(localOrigin + path, { headers: requestHeaders }, res => { res.resume(); resolve(res.statusCode); }).on('error', reject);
+    });
+  }
+  assert.equal(service.server.address().address, '127.0.0.1');
+  assert.equal(await httpStatus('/'), 200);
+  if (externalOrigin) {
+    assert.equal(await httpStatus('/', { 'x-forwarded-host': headers.host }), 404);
+    assert.equal(await httpStatus('/', { host: new URL(externalOrigin).hostname }), 404);
+    await assert.rejects(once(new WebSocket(wsUrl), 'open'));
+  }
   async function socket() {
-    const ws = new WebSocket(origin.replace('http:', 'ws:') + '/sync');
+    const ws = new WebSocket(wsUrl, { headers });
     connections.add(ws);
     const messages = [];
     ws.on('message', bytes => messages.push(JSON.parse(bytes)));
@@ -150,7 +195,7 @@ async function verifyRoomPermissions(t, mode) {
   assert.equal(isolated.getText('markdown').toString(), 'Synthetic paragraph.');
   await joinRoom({ room: a.room, token: read.token }, 'denied');
   for (const path of ['/create.key', '/rooms.sqlite', '/data/rooms.sqlite', '/assets/rooms.sqlite', '/.env', '/package.json']) {
-    assert.equal((await fetch(origin + path)).status, 404);
+    assert.equal(await httpStatus(path), 404);
   }
   body.destroy(); saved.destroy(); isolated.destroy();
 }

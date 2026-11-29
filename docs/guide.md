@@ -15,6 +15,8 @@ The service persists rooms in SQLite. HTTPS addresses use WSS. HTTP addresses us
 
 To host remote HTTP on a trusted network or VPN, substitute the server’s reachable private IP in `npm run collab:serve -- --mode remote --host 10.20.0.8 --port 8787 --public-url http://10.20.0.8:8787`. Read the creation key from the service’s data directory. For HTTPS, the [systemd service](../deploy/collaboration/prosemap-collab.service) and [Caddy configuration](../deploy/collaboration/Caddyfile) show a persistent data directory and a loopback upstream. Full setup and verification commands are in the [deployment guide](collaboration.zh-CN.md).
 
+When an invitation uses a different IP from the server's private listener, configure the client-facing address and the listening interface separately. [Standalone server configuration](server/README.md#advertise-an-http-ip-address-and-listen-on-a-private-interface).
+
 Owners issue or revoke edit and view links independently under **Manage invitations**. Both expire after 24 hours. Keep the owner recovery link private. **Saved to server** confirms a durable write. Keep the window open to merge offline edits on reconnect, or use **Export .md** for a local copy. Shared sessions include Markdown, Mermaid source and collaborator cursors. Local attachments, AI conversations, credentials and canvas drafts stay on their respective devices.
 
 ## Project context and conversations

@@ -25,6 +25,25 @@ cd ProseMap-Server-v0.17.0
 3. On Windows double-click **start-server.cmd** or run `.\start-server.cmd` in a terminal. On Linux run `./start-server.sh`. Wait for “service ready”. Keep the process running. Ctrl+C stops a foreground server.
 4. In ProseMap open **Settings → Configure remote servers** and check the URL. Alternatively, open the URL in a browser. The sharer uses **Share this document** and the creation key from `create.key` in the private data directory. Guests use **Join** with their edit or read-only invitation.
 
+### Advertise an HTTP IP address and listen on a private interface
+
+When a trusted network or VPN already routes a client-facing address to the server's private interface, configure the two addresses in `server.json`.
+
+```json
+{
+  "publicUrl": "http://203.0.113.10:8787",
+  "listenHost": "192.168.1.100",
+  "listenPort": 8787,
+  "trustedHttp": true
+}
+```
+
+Replace the documentation address `203.0.113.10` with the address clients can reach and `192.168.1.100` with an IP assigned to the server. The process listens only on `192.168.1.100:8787` in this example. Clients configure the full `publicUrl` and invitations use that origin. An existing forwarder must preserve the advertised HTTP Host and port and support WebSocket upgrades on `/sync`.
+
+This option requires both the literal boolean `true` and an explicit loopback or private `listenHost`. The sharer and each guest still confirm plaintext HTTP. HTTP exposes document text, the creation key and invitations to anyone who can observe the traffic. Use HTTPS/WSS for traffic crossing an untrusted network.
+
+**Upgrade the standalone server to a build containing this change.** The published `server-v0.17.0` packages reject an external numeric HTTP address. ProseMap v0.17.0 desktop clients and its browser editor already accept these URLs. Keep the existing private data directory when upgrading the server.
+
 ## HTTPS and long-running services
 
 For an internet-facing endpoint set `publicUrl` to the full HTTPS origin, such as `https://collab.example.org`. The default HTTPS upstream is `127.0.0.1:8787`. Configure the same domain and a client-trusted certificate on your proxy. The archive includes `examples/Caddyfile`. Preserve Host, set X-Forwarded-Proto to https and forward WebSocket upgrades on `/sync`. Serve the editor at the site root. DNS, VPN, firewall and certificates are managed by the operator.

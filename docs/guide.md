@@ -34,13 +34,13 @@ When creating the room, expand **Include referenced files** and choose the local
 
 Each room accepts 32 files and 64 MiB in total, up to 10 MiB per file, counted separately from the Markdown. Files are retrieved with the current room’s permission. The picker grants access to the selected file. The AI editor receives only the text you confirm sending. Exported Markdown keeps relative links. Download the files separately and put them at those paths to use the exported copy offline.
 
-Desktop v0.18.1 includes the in-session viewer and improved paste handling. For browser participants, update the host to server-v0.18.1 and reopen the invitation. The server-v0.18.0 attachment protocol and existing rooms are compatible. Older server-v0.17.1 rooms support text editing and require a server upgrade for attachments.
+To get the attachment viewer, image paste and faster shared previews, update the desktop app to v0.18.2. For browser participants, update the host to server-v0.18.2 and reopen the invitation. Existing rooms and attachments on server-v0.18.0 and v0.18.1 are compatible. Older server-v0.17.1 rooms support text editing and require a server upgrade for attachments.
 
 The room uses the desktop editor’s Markdown commands, find/replace, personal undo/redo, outline, split view and Mermaid workbench. A reader can navigate, search, copy and export. Owners can rename the room in **Manage invitations**. **Local workspace** keeps the room connected while you open local files or folders. **Return to shared document** resumes the room. In a direct browser invitation, use a separate tab for an ordinary document.
 
 On a desktop with a configured model, select a passage or place the caret in a paragraph and choose **AI rewrite**. Review the excerpt, confirm sending it to your model, then review the proposed changes before applying. If someone edits that target in the meantime, select the new text and generate again. The room receives the accepted Markdown edit. Personal model keys, local reference folders and conversations stay on the device. The browser supports manual Mermaid editing and viewing. Model requests use the desktop app.
 
-See the [ordinary, shared and view-only editing matrix](shared-editing-parity.zh-CN.md) for upgrade requirements, supported inputs and acceptance scope. For the current editor and viewer, use desktop v0.18.1 and server-v0.18.1. Browser guests can reopen the invitation after the server is upgraded.
+See the [ordinary, shared and view-only editing matrix](shared-editing-parity.zh-CN.md) for upgrade requirements, supported inputs and acceptance scope. For the current editor and viewer, use desktop v0.18.2 and server-v0.18.2. Browser guests can reopen the invitation after the server is upgraded.
 
 ## Project context and conversations
 

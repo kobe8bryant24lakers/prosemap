@@ -1,9 +1,9 @@
 import { parseArgs } from 'node:util';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startService } from './service.mjs';
+import { runService } from './run.mjs';
 import { advertiseLan } from './discovery.mjs';
 
 const { values: args } = parseArgs({ options: {
@@ -22,24 +22,8 @@ try {
   const origin = args['public-url'] ?? ((tls ? 'https://' : 'http://') + hostPart + ':' + port);
   const dataDir = resolve(args.data ?? join(homedir(), '.prosemap', 'collaboration', args.mode));
   const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-  const service = startService({ mode: args.mode, port, host: args.host, origin, tls, demo: args['synthetic-demo'], dataDir, dist });
-  let stopAdvertising;
-  service.server.once('listening', () => {
-    const tempKey = join(dataDir, 'create-' + process.pid + '.tmp');
-    writeFileSync(tempKey, service.createKey + '\n', { flag: 'wx', mode: 0o600 });
-    renameSync(tempKey, join(dataDir, 'create.key'));
-    if (!args['no-discovery']) stopAdvertising = advertiseLan(args.mode, args.host, origin);
-    console.log('ProseMap ' + args.mode + ' service ready at ' + origin + '. Creation key: create.key in the private data directory.');
-  });
-  service.server.once('error', () => { console.error('Could not listen on the configured address.'); process.exitCode = 1; });
-  let closing = false;
-  const close = () => {
-    if (closing) return;
-    closing = true;
-    void Promise.all([stopAdvertising?.(), service.close()]);
-  };
-  process.once('SIGTERM', close);
-  process.once('SIGINT', close);
+  runService({ mode: args.mode, port, host: args.host, origin, tls, demo: args['synthetic-demo'], dataDir, dist },
+    args['no-discovery'] ? undefined : () => advertiseLan(args.mode, args.host, origin));
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Service startup failed.');
   process.exitCode = 1;

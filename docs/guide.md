@@ -5,7 +5,7 @@ For an introduction and downloads, see the [README](../README.md).
 
 ## Shared editing sessions
 
-In the source build, **Share this document** checks the selected service and creates a separate Markdown copy when you confirm. The original file stays open locally. Guests can choose **Join** in their own ProseMap app, paste the invitation and select **Join session**. The invitation chooses the destination and grants edit or view access. It also works in a browser.
+**Share this document** checks the selected service and creates a separate Markdown copy when you confirm. The original file stays open locally. Guests can choose **Join** in their own ProseMap app, paste the invitation and select **Join session**. The invitation chooses the destination and grants edit or view access. It also works in a browser.
 
 Build the frontend with `npm ci` and `npm run build`. For a synthetic LAN test, start `npm run collab:serve -- --mode lan --host 192.168.1.10 --synthetic-demo` on the host, substituting its actual private IP. Enter `http://192.168.1.10:8787` and the host’s private `create.key` in the sharing form. Plaintext LAN is limited to synthetic content. TLS is available with `--cert` and `--key`.
 
@@ -25,11 +25,11 @@ Owners issue or revoke edit and view links independently under **Manage invitati
 
 Expand **Include referenced files** when sharing and pick the file for each relative Markdown reference. In the session, owners and editors can use **Shared attachments** to supply an existing reference or upload a new file and append its link. Readers can see shared raster images and download files such as PDFs. Each room supports 32 files and 64 MiB total, with a separate 10 MiB limit per file. The service stores the selected bytes in the room’s SQLite database. The picker never grants the room access to a local folder. Exported Markdown retains its relative references. Download the attachments separately to use them locally.
 
-In the source build, the room uses the desktop editor’s Markdown commands, find/replace, personal undo/redo, outline, split view and Mermaid workbench. A reader can navigate, search, copy and export. Owners can rename the room in **Manage invitations**. **Local workspace** keeps the room connected while you open local files or folders. **Return to shared document** resumes the room. In a direct browser invitation, use a separate tab for an ordinary document.
+The room uses the desktop editor’s Markdown commands, find/replace, personal undo/redo, outline, split view and Mermaid workbench. A reader can navigate, search, copy and export. Owners can rename the room in **Manage invitations**. **Local workspace** keeps the room connected while you open local files or folders. **Return to shared document** resumes the room. In a direct browser invitation, use a separate tab for an ordinary document.
 
 On a desktop with a configured model, select a passage or place the caret in a paragraph and choose **AI rewrite**. Review the excerpt, confirm sending it to your model, then review the proposed changes before applying. If someone edits that target in the meantime, select the new text and generate again. The room receives the accepted Markdown edit. Personal model keys, local reference folders and conversations stay on the device. The browser supports manual Mermaid editing and viewing. Model requests use the desktop app. Pasting images into a writable room asks before uploading and inserting their references at the original caret.
 
-See the [ordinary, shared and view-only editing matrix](shared-editing-parity.zh-CN.md) for upgrade requirements, supported inputs and acceptance scope. The new collaboration tools are in this source build. The published v0.17.0 desktop and server-v0.17.1 packages predate these additions.
+See the [ordinary, shared and view-only editing matrix](shared-editing-parity.zh-CN.md) for upgrade requirements, supported inputs and acceptance scope. For these tools, use desktop v0.18.0 and server-v0.18.0. Browser guests can reopen the invitation after the server is upgraded.
 
 ## Project context and conversations
 

@@ -2,22 +2,22 @@
 
 [English](README.md)
 
-下载 Windows x64 的 ZIP 或 Linux x64 的 tar.gz，以及同页的 `SHA256SUMS-server.txt`。Windows 在 PowerShell 运行 `Get-FileHash .\ProseMap-Server-Windows-x64-v0.17.1.zip`，与清单的 Windows 行对照。Linux 将两个文件放在同一目录，运行 `sha256sum --ignore-missing -c SHA256SUMS-server.txt`。核对后完整解压到新目录。包里已包含 Node.js 22.23.5、服务端运行依赖、浏览器编辑器和许可文件，目标服务器无需安装 npm 或构建前端。Linux 使用支持该 Node 版本的 x86-64 glibc 发行版，例如 Ubuntu 22.04 或更新版。[服务端发布页与下载](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.17.1)。
+下载 Windows x64 的 ZIP 或 Linux x64 的 tar.gz，以及同页的 `SHA256SUMS-server.txt`。Windows 在 PowerShell 运行 `Get-FileHash .\ProseMap-Server-Windows-x64-v0.18.0.zip`，与清单的 Windows 行对照。Linux 将两个文件放在同一目录，运行 `sha256sum --ignore-missing -c SHA256SUMS-server.txt`。核对后完整解压到新目录。包里已包含 Node.js 22.23.5、服务端运行依赖、浏览器编辑器和许可文件，目标服务器无需安装 npm 或构建前端。Linux 使用支持该 Node 版本的 x86-64 glibc 发行版，例如 Ubuntu 22.04 或更新版。[服务端发布页与下载](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.18.0)。
 
 ## 启动和加入
 
 Windows 可右击 ZIP 选择「全部解压缩」，也可在 PowerShell 中执行以下命令。
 
 ```powershell
-Expand-Archive -LiteralPath .\ProseMap-Server-Windows-x64-v0.17.1.zip -DestinationPath .
-cd .\ProseMap-Server-v0.17.1
+Expand-Archive -LiteralPath .\ProseMap-Server-Windows-x64-v0.18.0.zip -DestinationPath .
+cd .\ProseMap-Server-v0.18.0
 ```
 
 Linux 在保存压缩包的目录运行以下命令。
 
 ```sh
-tar -xzf ProseMap-Server-Linux-x64-v0.17.1.tar.gz
-cd ProseMap-Server-v0.17.1
+tar -xzf ProseMap-Server-Linux-x64-v0.18.0.tar.gz
+cd ProseMap-Server-v0.18.0
 ```
 
 1. 打开包内的 `server.json`。默认 `publicUrl` 为 `http://127.0.0.1:8787`，仅本机可访问。
@@ -42,7 +42,7 @@ cd ProseMap-Server-v0.17.1
 
 这种配置要求 `trustedHttp` 为布尔值 `true`，且必须显式指定回环或私网 `listenHost`。分享者和每位来宾仍需确认使用明文 HTTP。能观察链路的人可以读取正文、创建密钥和邀请凭据。公网地址应优先使用 HTTPS/WSS。仅在端到端可信的链路上启用明文。
 
-**要使用外部数字 IP 的 HTTP 地址，请将独立服务端从 `server-v0.17.0` 升级到 `server-v0.17.1`。**ProseMap v0.17.0 桌面客户端和同版浏览器编辑器已经支持这种地址。升级服务时沿用原私有数据目录。
+服务端自 server-v0.17.1 起支持外部数字 IP 的 HTTP 地址。要使用光标姓名、10 MiB 正文、附件和经核对的编辑，请同时升级到桌面 v0.18.0 和服务 server-v0.18.0。浏览器来宾重新打开原邀请即可。
 
 ## HTTPS 和后台运行
 
@@ -66,4 +66,4 @@ cd ProseMap-Server-v0.17.1
 
 服务启动时会显示数据目录，默认是运行账号主目录下的 `.prosemap/collaboration/remote`。可在配置设置绝对路径 `dataDir`，或用优先级更高的环境变量 `PROSEMAP_DATA_DIR`。每个目录仅运行一个实例。Linux 要求目录归服务账号所有且仅该账号可访问。Windows 使用 NTFS，新目录仅授权运行账号、SYSTEM 和管理员；已有目录权限过宽时会提示修正。
 
-**备份**时先停服，复制完整数据目录，包括 SQLite 数据库及存在的 WAL 文件。另行保管配置、TLS 证书和私钥，限制备份的访问权限。**升级**时将新包解压到另一个目录，复用原配置、服务地址和私有数据目录后再启动。沿用原访问地址时，有效期内的旧邀请链接可继续使用。如果更改了访问地址，需把新地址的邀请链接发给参与者。需要回退时，停服并恢复旧版及其配套备份。数据目录中有正文和凭据，切勿放入对外的静态文件目录。
+**备份**时先停服，复制完整数据目录，包括 SQLite 数据库及存在的 WAL 文件。另行保管配置、TLS 证书和私钥，限制备份的访问权限。**升级**时将新包解压到另一个目录，复用原配置、服务地址和私有数据目录后再启动。沿用原访问地址时，有效期内的旧邀请链接可继续使用。如果更改了访问地址，需把新地址的邀请链接发给参与者。需要回退时，停服并恢复旧版及其配套备份。数据目录中有正文、上传的附件和凭据，切勿放入对外的静态文件目录。

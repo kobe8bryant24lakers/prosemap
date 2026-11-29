@@ -5,9 +5,13 @@ For an introduction and downloads, see the [README](../README.md).
 
 ## Shared editing sessions
 
-In the source build, **Share this document** checks the selected service and creates a separate Markdown copy when you confirm. The original file stays open locally. Guests can choose **Join** in their own ProseMap app, paste the invitation and select **Join session**. The invitation chooses the destination and grants edit or view access. It also works in a browser.
+**Share this document** checks the selected service and creates a separate Markdown copy when you confirm. The original file stays open locally. Guests can choose **Join** in their own ProseMap app, paste the invitation and select **Join session**. The invitation chooses the destination and grants edit or view access. It also works in a browser.
 
 Build the frontend with `npm ci` and `npm run build`. For a synthetic LAN test, start `npm run collab:serve -- --mode lan --host 192.168.1.10 --synthetic-demo` on the host, substituting its actual private IP. Enter `http://192.168.1.10:8787` and the host’s private `create.key` in the sharing form. Plaintext LAN is limited to synthetic content. TLS is available with `--cert` and `--key`.
+
+When sharing or joining, enter an optional **Display name** of up to 32 Unicode code points. Other participants see it when they hover over your cursor. The name lasts for the session, including reconnects. Invitations still determine permissions. An updated service and sharing or joining client enable names. An empty name or an older service uses the temporary ID.
+
+The updated client and service support 10 MiB (10,485,760 bytes) of UTF-8 Markdown per document. This includes link text and inline data. Large documents use a paged preview and export in full. Ordinary top-level code and Mermaid fences stay on one page. Markup or reference definitions spanning preview sections can render differently at a section boundary. The older desktop v0.17.0 and server v0.17.1 creation limit is 2 MiB. Update the server and desktop clients, or reopen the updated server’s browser editor, for the full limit. A separate 16 MiB limit bounds the encoded Yjs state including edit history. If the service rejects a change, export your current text and create a new shared copy after reducing its size if needed.
 
 For a cloud or VPN deployment, open **Settings → Configure remote servers**. Enter the full HTTP or HTTPS origin and select **Save as default server**. You can keep several addresses on the device. Sharing checks the default server automatically. Guests can join an invitation to a different server. On a local network, the desktop sharing window also discovers advertised ProseMap services via mDNS. Service checks send no document or invitation credentials.
 
@@ -17,7 +21,15 @@ To host remote HTTP on a trusted network or VPN, substitute the server’s reach
 
 When an invitation uses a different IP from the server's private listener, configure the client-facing address and the listening interface separately. [Standalone server configuration](server/README.md#advertise-an-http-ip-address-and-listen-on-a-private-interface).
 
-Owners issue or revoke edit and view links independently under **Manage invitations**. Both expire after 24 hours. Keep the owner recovery link private. **Saved to server** confirms a durable write. Keep the window open to merge offline edits on reconnect, or use **Export .md** for a local copy. Shared sessions include Markdown, Mermaid source and collaborator cursors. Local attachments, AI conversations, credentials and canvas drafts stay on their respective devices.
+Owners issue or revoke edit and view links independently under **Manage invitations**. Both expire after 24 hours. Keep the owner recovery link private. **Saved to server** confirms a durable write. Keep the window open to merge offline edits on reconnect, or use **Export .md** for a local copy.
+
+Expand **Include referenced files** when sharing and pick the file for each relative Markdown reference. In the session, owners and editors can use **Shared attachments** to supply an existing reference or upload a new file and append its link. Readers can see shared raster images and download files such as PDFs. Each room supports 32 files and 64 MiB total, with a separate 10 MiB limit per file. The service stores the selected bytes in the room’s SQLite database. The picker never grants the room access to a local folder. Exported Markdown retains its relative references. Download the attachments separately to use them locally.
+
+The room uses the desktop editor’s Markdown commands, find/replace, personal undo/redo, outline, split view and Mermaid workbench. A reader can navigate, search, copy and export. Owners can rename the room in **Manage invitations**. **Local workspace** keeps the room connected while you open local files or folders. **Return to shared document** resumes the room. In a direct browser invitation, use a separate tab for an ordinary document.
+
+On a desktop with a configured model, select a passage or place the caret in a paragraph and choose **AI rewrite**. Review the excerpt, confirm sending it to your model, then review the proposed changes before applying. If someone edits that target in the meantime, select the new text and generate again. The room receives the accepted Markdown edit. Personal model keys, local reference folders and conversations stay on the device. The browser supports manual Mermaid editing and viewing. Model requests use the desktop app. Pasting images into a writable room asks before uploading and inserting their references at the original caret.
+
+See the [ordinary, shared and view-only editing matrix](shared-editing-parity.zh-CN.md) for upgrade requirements, supported inputs and acceptance scope. For these tools, use desktop v0.18.0 and server-v0.18.0. Browser guests can reopen the invitation after the server is upgraded.
 
 ## Project context and conversations
 

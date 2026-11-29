@@ -75,7 +75,8 @@ type MermaidWorkbenchProps = {
   contextPanel?: ReactNode;
   resolveContextDocuments?: () => Promise<AiContextDocument[]>;
   mode: 'create' | 'edit';
-  onApply: (source: string) => void;
+  onApply: (source: string) => void | Promise<void>;
+  confirmModelSend?: (source: string) => Promise<boolean>;
   onClose: () => void;
   onOpenSettings: () => void;
   onPickContext: () => void;
@@ -146,6 +147,7 @@ export default function MermaidWorkbench({
   resolveContextDocuments,
   mode,
   onApply,
+  confirmModelSend,
   onClose,
   onOpenSettings,
   onPickContext,
@@ -435,6 +437,8 @@ export default function MermaidWorkbench({
       return;
     }
 
+    if (confirmModelSend && !await confirmModelSend(aiUseCurrentSource ? source : '')) return;
+    if (!mountedRef.current) return;
     abortRef.current?.abort();
     const operation = ++aiOperationRef.current;
     if (applyingRef.current) invalidatePendingApplyForDraftChange();
@@ -547,7 +551,7 @@ export default function MermaidWorkbench({
         || applyOperationRef.current !== operation
         || draftRevisionRef.current !== draftRevision
       ) return;
-      onApply(source);
+      await onApply(source);
     } catch (reason) {
       if (
         !mountedRef.current

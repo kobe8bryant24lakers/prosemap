@@ -2,22 +2,22 @@
 
 [简体中文](README.zh-CN.md)
 
-Download the Windows x64 ZIP or Linux x64 tar.gz and `SHA256SUMS-server.txt`. On Windows, compare `Get-FileHash .\ProseMap-Server-Windows-x64-v0.17.1.zip` in PowerShell with the Windows line in the manifest. On Linux, put both files together and run `sha256sum --ignore-missing -c SHA256SUMS-server.txt`. Extract the entire verified archive into a new folder. It includes Node.js 22.23.5, server dependencies, the browser editor and licenses. Linux requires a supported x86-64 glibc system, such as Ubuntu 22.04 or newer. [Server release downloads](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.17.1).
+Download the Windows x64 ZIP or Linux x64 tar.gz and `SHA256SUMS-server.txt`. On Windows, compare `Get-FileHash .\ProseMap-Server-Windows-x64-v0.18.0.zip` in PowerShell with the Windows line in the manifest. On Linux, put both files together and run `sha256sum --ignore-missing -c SHA256SUMS-server.txt`. Extract the entire verified archive into a new folder. It includes Node.js 22.23.5, server dependencies, the browser editor and licenses. Linux requires a supported x86-64 glibc system, such as Ubuntu 22.04 or newer. [Server release downloads](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.18.0).
 
 ## Start
 
 On Windows right-click the ZIP and choose **Extract All**, or use PowerShell:
 
 ```powershell
-Expand-Archive -LiteralPath .\ProseMap-Server-Windows-x64-v0.17.1.zip -DestinationPath .
-cd .\ProseMap-Server-v0.17.1
+Expand-Archive -LiteralPath .\ProseMap-Server-Windows-x64-v0.18.0.zip -DestinationPath .
+cd .\ProseMap-Server-v0.18.0
 ```
 
 On Linux:
 
 ```sh
-tar -xzf ProseMap-Server-Linux-x64-v0.17.1.tar.gz
-cd ProseMap-Server-v0.17.1
+tar -xzf ProseMap-Server-Linux-x64-v0.18.0.tar.gz
+cd ProseMap-Server-v0.18.0
 ```
 
 1. Open `server.json` in a text editor. The default `http://127.0.0.1:8787` serves this computer only.
@@ -42,7 +42,7 @@ Replace the documentation address `203.0.113.10` with the address clients can re
 
 This option requires both the literal boolean `true` and an explicit loopback or private `listenHost`. The sharer and each guest still confirm plaintext HTTP. HTTP exposes document text, the creation key and invitations to anyone who can observe the traffic. Prefer HTTPS/WSS for any public address. Use plaintext only across a network you trust end to end.
 
-**Upgrade the standalone server from `server-v0.17.0` to `server-v0.17.1` to use an external numeric HTTP address.** ProseMap v0.17.0 desktop clients and its browser editor already accept these URLs. Keep the existing private data directory when upgrading the server.
+External numeric HTTP addresses have been supported since server-v0.17.1. For named cursors, 10 MiB Markdown, attachments and reviewed edits, use desktop v0.18.0 and server-v0.18.0. Browser guests can reopen their existing invitation.
 
 ## HTTPS and long-running services
 
@@ -66,4 +66,4 @@ For direct TLS you can set `certFile` and `keyFile` (PEM paths relative to the c
 
 The launcher prints the private data directory. The default is `.prosemap/collaboration/remote` under the running account's home directory, outside the archive. Set an absolute `dataDir` in the config, or supply `PROSEMAP_DATA_DIR` (takes precedence). Use one instance per directory. Linux requires owner-only permissions. On Windows use NTFS. New directories grant access to the service account, SYSTEM and Administrators. Existing directories with broader grants are rejected.
 
-Stop the process, then back up the **entire** data directory, including SQLite and any WAL files. Back up your config and TLS material separately with restricted access. The database contains shared text and credential material. To upgrade, extract the next archive into a fresh folder, reuse your config, public URL and data directory, then start the new launcher. Keeping the same public URL preserves existing unexpired invitation links. If you change the origin, give participants links with the new origin. For rollback, stop the service and restore the previous release and its matching data backup. Only the sharer needs the creation key. Neither backups nor this directory belong under the editor's public files.
+Stop the process, then back up the **entire** data directory, including SQLite and any WAL files. Back up your config and TLS material separately with restricted access. The database contains shared text, uploaded attachments and credential material. To upgrade, extract the next archive into a fresh folder, reuse your config, public URL and data directory, then start the new launcher. Keeping the same public URL preserves existing unexpired invitation links. If you change the origin, give participants links with the new origin. For rollback, stop the service and restore the previous release and its matching data backup. Only the sharer needs the creation key. Neither backups nor this directory belong under the editor's public files.

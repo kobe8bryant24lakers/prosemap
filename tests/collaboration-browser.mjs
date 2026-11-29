@@ -69,7 +69,7 @@ function startTestProxy(binary, root, service, tlsFiles = []) {
   };
 }
 
-async function openCopy(page, server, mode, appOrigin = server.origin, { configured, alternate } = {}) {
+async function openCopy(page, server, mode, appOrigin = server.origin, { configured, alternate, displayName, documentFile, attachment } = {}) {
   let connections = 0;
   const frames = [];
   const connected = ws => {
@@ -81,8 +81,17 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   if (mode === 'lan' && !isLoopbackOrigin(server.origin)) {
     assert.equal(await page.evaluate(() => window.isSecureContext), false);
   }
-  await page.getByRole('textbox', { name: 'Document name' }).fill('Synthetic shared draft');
-  await page.locator('.cm-content').fill(synthetic);
+  if (documentFile) {
+    await page.evaluate(text => {
+      const files = new DataTransfer();
+      files.items.add(new File([text], 'Synthetic large draft.md', { type: 'text/markdown' }));
+      document.querySelector('.app-shell').dispatchEvent(new DragEvent('drop', { dataTransfer: files, bubbles: true, cancelable: true }));
+    }, documentFile);
+    await expect(page.getByRole('textbox', { name: 'Document name' })).toHaveValue(/Synthetic large draft/);
+  } else {
+    await page.getByRole('textbox', { name: 'Document name' }).fill('Synthetic shared draft');
+    await page.locator('.cm-content').fill(synthetic);
+  }
   assert.equal(connections, 0);
   await page.getByRole('button', { name: 'Share this document' }).click();
   if (configured) {
@@ -101,6 +110,19 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
     await page.getByLabel('Service address').fill(server.origin);
   }
   await expect(page.getByText('ProseMap service online')).toBeVisible();
+  if (attachment) {
+    await page.getByText('Include referenced files (optional)').click();
+    await page.getByLabel('Choose file for fixtures/only-local.png').setInputFiles(attachment);
+  }
+  if (displayName) {
+    const name = page.getByLabel('Display name (optional)');
+    await name.fill('界'.repeat(33));
+    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText('Use visible text, up to 32 characters.')).toBeVisible();
+    await name.fill(displayName);
+    await expect(name).toHaveAttribute('aria-invalid', 'false');
+    await capture(page, 'name-share');
+  }
   await page.getByLabel('Creation key').fill(server.key);
   if (server.origin.startsWith('http:')) {
     await expect(page.getByRole('button', { name: 'Create shared copy' })).toBeDisabled();
@@ -112,7 +134,12 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   assert.ok(frames.every(m => Object.keys(m).length === 1 && m.type === 'probe'));
   page.off('websocket', connected);
   await page.getByRole('button', { name: 'Create shared copy' }).click();
-  await expect(page.getByText('Saved to server', { exact: true })).toBeVisible();
+  await expect(page.getByText('Saved to server', { exact: true })).toBeVisible({ timeout: documentFile ? 60000 : 5000 });
+  if (attachment) {
+    const files = page.getByRole('dialog', { name: 'Shared attachments', exact: true });
+    await expect(files.getByRole('button', { name: 'Download attachment fixtures/only-local.png' })).toBeVisible();
+    await files.getByRole('button', { name: 'Close', exact: true }).click();
+  }
   await page.getByRole('button', { name: 'Manage invitations' }).click();
   if (mode === 'lan') await capture(page, 'invitations');
   const links = {};
@@ -123,12 +150,13 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   return links;
 }
-async function enter(page, url) {
+async function enter(page, url, displayName) {
   await page.goto(url);
+  if (displayName) await page.getByLabel('Display name (optional)').fill(displayName);
   if (url.startsWith('http:')) await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Join session', exact: true }).click();
 }
-async function joinInApp(page, appOrigin, invite) {
+async function joinInApp(page, appOrigin, invite, displayName) {
   await page.goto(appOrigin);
   await page.locator('.cm-content').fill('# Synthetic private guest draft');
   await page.getByRole('button', { name: 'Join shared document' }).click();
@@ -148,6 +176,10 @@ async function joinInApp(page, appOrigin, invite) {
   await expect(form.getByRole('alert')).toContainText('full collaboration service origin');
   await form.getByLabel('Invitation link').fill(invite);
   await expect(form.getByText('ProseMap service online')).toBeVisible();
+  if (displayName) {
+    await form.getByLabel('Display name (optional)').fill(displayName);
+    await capture(page, 'name-join');
+  }
   assert.deepEqual(sent, [{ type: 'probe' }]);
   page.off('websocket', captureProbe);
   await expect(form.getByLabel('Creation key')).toHaveCount(0);
@@ -161,6 +193,15 @@ async function joinInApp(page, appOrigin, invite) {
 }
 const content = p => p.locator('.shared-workspace .cm-content');
 const source = p => content(p).evaluate(el => el.cmTile.root.view.state.doc.toString());
+async function hoverCursor(page, name) {
+  const caret = page.locator('.cm-ySelectionCaret').filter({ hasText: name });
+  const label = caret.locator('.cm-ySelectionInfo');
+  await page.locator('.shared-identity h1').hover();
+  await expect(label).toHaveCSS('opacity', '0');
+  await caret.hover();
+  await expect(label).toHaveText(name);
+  await expect(label).toHaveCSS('opacity', '1');
+}
 async function insertAtParagraph(page, value) {
   // Place both carets through the actual view and type through normal editor input.
   await page.bringToFront();
@@ -191,8 +232,8 @@ async function capture(page, name) {
   if (!process.env.PROSEMAP_COLLAB_CAPTURE) return;
   const directory = 'outputs/collaboration/review';
   mkdirSync(directory, { recursive: true });
-  await page.screenshot({ path: join(directory, name + '.png'),
-    mask: [page.locator('.collab-copy input:visible'), page.getByRole('textbox', { name: 'Invitation link', exact: true })] });
+  await page.screenshot({ path: join(directory, name + '.png'), maskColor: '#d7dce2',
+    mask: [page.locator('.collab-copy input:visible, .collab-dialog input[type=password]:visible'), page.getByRole('textbox', { name: 'Invitation link', exact: true })] });
 }
 
 test('remote HTTP works from settings and invitations and merges edits after a service restart', { timeout: 90000 }, async t => {
@@ -214,6 +255,8 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   }
   browser = await chromium.launch();
   const owner = await browser.newPage(), writer = await browser.newPage(), reader = await browser.newPage();
+  await owner.setViewportSize({ width: 1280, height: 920 });
+  await writer.setViewportSize({ width: 390, height: 844 });
   await owner.goto(app.origin);
   await owner.getByRole('button', { name: 'Settings', exact: true }).click();
   await owner.getByRole('button', { name: 'Configure remote servers' }).click();
@@ -222,22 +265,31 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await expect(settings.getByText('ProseMap service online')).toBeVisible();
   await settings.getByRole('button', { name: 'Save as default server' }).click();
   await owner.getByRole('button', { name: 'Close model settings' }).click();
-  const links = await openCopy(owner, remote, 'remote', app.origin, { configured: true });
+  const ownerName = '合成作者', writerName = 'Demo Editor', readerName = 'Demo Reader';
+  const links = await openCopy(owner, remote, 'remote', app.origin, { configured: true, displayName: ownerName });
   assert.equal(parseSessionLink(links.edit).origin, remote.origin);
   assert.equal(parseSessionLink(links.edit).mode, 'remote');
-  await joinInApp(writer, app.origin, links.edit);
+  await joinInApp(writer, app.origin, links.edit, writerName);
   await reader.goto(remote.origin);
   if (!isLoopbackOrigin(remote.origin)) assert.equal(await reader.evaluate(() => window.isSecureContext), false);
   await reader.getByRole('button', { name: 'Share this document' }).click();
   await expect(reader.getByLabel('Service location')).toHaveValue('remote');
   await expect(reader.getByLabel('Service address')).toHaveValue(remote.origin);
-  await enter(reader, links.read);
+  await enter(reader, links.read, readerName);
   await expect(content(reader)).toHaveAttribute('contenteditable', 'false');
   for (const client of [owner, writer, reader]) {
     await expect(client.getByText('Unencrypted HTTP connection', { exact: true })).toBeVisible();
     await expect(client.getByText('Unencrypted LAN · Synthetic content only')).toHaveCount(0);
   }
   await expect(owner.getByText('3 online', { exact: true })).toBeVisible();
+  for (const [page, line] of [[owner, 0], [writer, 2], [reader, 4]]) {
+    await content(page).locator('.cm-line').nth(line).click();
+    await page.keyboard.press('ArrowRight');
+  }
+  await hoverCursor(owner, writerName);
+  await capture(owner, 'name-hover');
+  await hoverCursor(writer, ownerName);
+  await hoverCursor(owner, readerName);
   await app.stop();
   await insertAtParagraph(writer, ' [Synthetic live HTTP]');
   await expect.poll(() => source(owner)).toContain('[Synthetic live HTTP]');
@@ -253,6 +305,9 @@ test('remote HTTP works from settings and invitations and merges edits after a s
     await expect.poll(() => source(reader)).toContain(marker);
   }
   const merged = await source(reader);
+  await content(writer).locator('.cm-line').nth(2).click();
+  await writer.keyboard.press('ArrowRight');
+  await hoverCursor(owner, writerName);
   for (const editor of [owner, writer]) {
     await expect.poll(() => source(editor)).toBe(merged);
     await expect(editor.getByText('Saved to server', { exact: true })).toBeVisible();
@@ -265,6 +320,340 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await expect(writer.getByText('This invitation is invalid, expired or revoked.')).toBeVisible();
   await writer.getByRole('button', { name: 'Leave session' }).click();
   await expect(writer.locator('.cm-content')).toHaveText('# Synthetic private guest draft');
+});
+
+test('ordinary writing tools act on the shared copy and local files remain independent', { timeout: 100000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-writer-tools-'));
+  const service = await serverProcess('remote', root);
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const owner = await browser.newPage(), writer = await browser.newPage(), reader = await browser.newPage();
+  const links = await openCopy(owner, service, 'remote');
+  await joinInApp(writer, service.origin, links.edit);
+  await enter(reader, links.read);
+  const room = page => page.locator('.shared-workspace');
+  const button = (page, name) => room(page).getByRole('button', { name, exact: true });
+  async function select(page, phrase) {
+    await content(page).evaluate((el, phrase) => {
+      const view = el.cmTile.root.view, start = view.state.doc.toString().indexOf(phrase);
+      if (start < 0) throw new Error('Synthetic selection is missing');
+      view.focus(); view.dispatch({ selection: { anchor: start, head: start + phrase.length }, scrollIntoView: true });
+    }, phrase);
+  }
+  async function check(expected) {
+    for (const page of [writer, owner, reader]) await expect.poll(() => source(page)).toBe(expected);
+  }
+  await expect(content(reader)).toHaveAttribute('contenteditable', 'false');
+  const readonlyButtons = ['Undo', 'Redo', 'Bold', 'Italic', 'Link', 'Inline code', 'Heading 2', 'List', 'Task list', 'Quote',
+    'Increase indent', 'Decrease indent', 'Insert table', 'Insert code block', 'Format code block', 'Mermaid visual canvas', 'AI rewrite'];
+  for (const page of [reader, writer]) {
+    const disclosure = button(page, 'Format');
+    if (await disclosure.isVisible()) await disclosure.click();
+  }
+  for (const name of readonlyButtons) await expect(button(reader, name)).toBeDisabled();
+  await button(reader, 'Find and replace').click();
+  await expect(room(reader).locator('input[name=search]')).toBeVisible();
+  await expect(room(reader).locator('input[name=replace]')).toHaveCount(0);
+  await reader.keyboard.press('Escape');
+
+  await button(owner, 'Manage invitations').click();
+  await room(owner).getByLabel('Shared document name').fill('Synthetic renamed room');
+  await room(owner).getByRole('button', { name:'Save name' }).click();
+  await expect(room(reader).locator('.shared-identity h1')).toHaveText('Synthetic renamed room');
+  await room(owner).getByRole('button', { name:'Close', exact:true }).click();
+  await select(owner, 'Shared paragraph.');
+  await owner.keyboard.press('ArrowRight'); await owner.keyboard.press('Enter'); await owner.keyboard.press('Enter');
+  await owner.keyboard.insertText('<details><summary>Synthetic notes</summary><kbd>Ctrl</kbd></details>');
+  await room(reader).getByText('Synthetic notes', { exact:true }).click();
+  await expect(room(reader).locator('details[open] kbd')).toHaveText('Ctrl');
+  const baseline = await source(writer);
+  const phrase = 'Shared paragraph.';
+  for (const [name, marked] of [
+    ['Bold', '**' + phrase + '**'], ['Italic', '*' + phrase + '*'], ['Link', '[' + phrase + '](https://)'],
+    ['Inline code', '`' + phrase + '`'], ['Heading 2', '## ' + phrase], ['List', '- ' + phrase],
+    ['Task list', '- [ ] ' + phrase], ['Quote', '> ' + phrase], ['Increase indent', '  ' + phrase],
+  ]) {
+    await select(writer, phrase); await button(writer, name).click(); await check(baseline.replace(phrase, marked));
+    if (name === 'Increase indent') { await button(writer, 'Decrease indent').click(); await check(baseline); }
+    else { await button(writer, 'Undo').click(); await check(baseline); }
+  }
+  await select(writer, phrase); await writer.keyboard.press(process.platform === 'darwin' ? 'Meta+b' : 'Control+b');
+  await button(writer, 'Undo').click(); await check(baseline);
+  await button(writer, 'Redo').click(); await check(baseline.replace(phrase, '**' + phrase + '**'));
+  await select(owner, 'Synthetic collaboration fixture'); await owner.keyboard.insertText('Synthetic concurrent heading');
+  await button(writer, 'Undo').click();
+  const changedHeading = baseline.replace('Synthetic collaboration fixture', 'Synthetic concurrent heading');
+  await check(changedHeading);
+  await select(writer, phrase); await button(writer, 'Insert table').click(); await expect.poll(() => source(reader)).toContain('| --- | --- |');
+  await button(writer, 'Undo').click(); await check(changedHeading);
+  await select(writer, phrase); await button(writer, 'Insert code block').click();
+  await expect.poll(() => source(reader)).toContain('"name": "ProseMap"');
+  await select(writer, '"name": "ProseMap"'); await writer.keyboard.insertText('"synthetic":[1,2]');
+  await expect.poll(() => source(reader)).toContain('"synthetic":[1,2]');
+  await button(writer, 'Format code block').click(); await expect.poll(() => source(reader)).toMatch(/"synthetic": \[\s+1,\s+2\s+\]/);
+
+  await button(writer, 'Find and replace').click();
+  await room(writer).locator('input[name=search]').fill('Synthetic concurrent heading');
+  await room(writer).locator('input[name=replace]').fill('Synthetic searchable title');
+  await room(writer).locator('button[name=replaceAll]').click(); await writer.keyboard.press('Escape');
+  await expect.poll(() => source(reader)).toContain('# Synthetic searchable title');
+  await button(writer, 'Document outline').click();
+  await room(writer).locator('.outline-link').filter({ hasText:'Synthetic searchable title' }).click();
+  await button(writer, 'Preview').click(); await expect(room(writer).locator('.editor-pane')).toBeHidden();
+  await button(writer, 'Editor only').click(); await expect(room(writer).locator('.preview-pane')).toBeHidden();
+  await button(writer, 'Edit & preview').click(); await button(writer, 'Sync scrolling').click();
+  await expect(button(writer, 'Sync scrolling')).toHaveAttribute('aria-pressed', 'true');
+  await button(writer, 'Focus mode').click(); await expect(room(writer).locator('.shared-header')).toBeHidden();
+  await writer.keyboard.press('Escape'); await expect(button(writer, 'Focus mode')).toBeVisible();
+  await capture(writer, 'shared-writing-tools');
+  await button(writer, 'Local workspace').click();
+  const original = writer.locator('.app-shell .cm-content');
+  await expect(original).toHaveText('# Synthetic private guest draft');
+  await original.fill('# Synthetic local-only revision');
+  await select(owner, 'Synthetic searchable title'); await owner.keyboard.insertText('Synthetic background edit');
+  const expected = await source(owner);
+  await writer.getByRole('button', { name: 'Return to shared document' }).click(); await check(expected);
+  assert.ok(!expected.includes('local-only revision'));
+  await button(writer, 'Leave session').click(); await expect(original).toHaveText('# Synthetic local-only revision');
+});
+
+test('the shared Mermaid workbench inserts and edits a diagram while another paragraph changes', { timeout: 90000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-diagram-'));
+  const service = await serverProcess('remote', root);
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const owner = await browser.newPage(), writer = await browser.newPage(), reader = await browser.newPage();
+  const links = await openCopy(owner, service, 'remote');
+  await enter(writer, links.edit); await enter(reader, links.read);
+  const room = p => p.locator('.shared-workspace');
+  await expect(room(reader).getByRole('button', { name: 'New diagram' })).toBeDisabled();
+  await expect(room(reader).locator('.diagram-edit-action')).toHaveCount(0);
+  await content(writer).focus();
+  await writer.keyboard.press(process.platform === 'darwin' ? 'Meta+End' : 'Control+End');
+  await room(writer).getByRole('button', { name: 'New diagram' }).click();
+  const bench = p => p.locator('.mermaid-workbench');
+  await bench(writer).getByRole('button', { name: 'Templates', exact: true }).click();
+  await bench(writer).getByRole('button', { name: 'Source', exact: true }).click();
+  const initial = 'flowchart LR\n  A[Synthetic seed] --> B[Review]';
+  await bench(writer).getByLabel('Mermaid source editor').fill(initial);
+  await expect(bench(writer).locator('.workbench-preview svg').filter({ hasText: 'Synthetic seed' }).first()).toBeVisible();
+  await capture(writer, 'shared-mermaid');
+  await content(owner).locator('.cm-line').nth(2).click(); await owner.keyboard.insertText(' Outside diagram.');
+  await bench(writer).getByRole('button', { name: 'Apply to document' }).click();
+  await expect.poll(() => source(reader)).toContain(initial);
+  const figure = room(owner).getByRole('figure').filter({ hasText: 'Synthetic seed' });
+  await figure.locator('.diagram-edit-action').click();
+  await bench(owner).getByRole('button', { name: 'Source', exact: true }).click();
+  const changed = initial.replace('Synthetic seed', 'Synthetic revised figure');
+  await bench(owner).getByLabel('Mermaid source editor').fill(changed);
+  await bench(owner).getByRole('button', { name: 'Apply to document' }).click();
+  await expect(room(reader).locator('.markdown-body svg').filter({ hasText: 'Synthetic revised figure' }).first()).toBeVisible();
+  const expected = await source(reader);
+  assert.ok(expected.includes('Outside diagram.') && expected.includes(changed));
+  await service.stop(); await service.start();
+  const fresh = await browser.newPage(); await enter(fresh, links.read);
+  await expect.poll(() => source(fresh)).toBe(expected);
+  const download = fresh.waitForEvent('download'); await room(fresh).getByRole('button', { name: 'Export .md' }).click();
+  assert.equal(readFileSync(await (await download).path(), 'utf8'), expected);
+});
+
+test('shared AI confirms the excerpt and guards proposals against concurrent changes', { timeout: 100000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-ai-'));
+  const service = await serverProcess('remote', root);
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const owner = await browser.newPage(), writer = await browser.newPage(), reader = await browser.newPage();
+  const links = await openCopy(owner, service, 'remote');
+  const frames = [];
+  writer.on('websocket', socket => socket.on('framesent', frame => frames.push(String(frame.payload))));
+  await enter(writer, links.edit); await enter(reader, links.read);
+  const aiButton = p => p.locator('.shared-workspace').getByRole('button', { name: 'AI rewrite', exact: true });
+  await expect(aiButton(reader)).toBeDisabled();
+  await content(writer).locator('.cm-line').nth(2).click();
+  await aiButton(writer).click();
+  await expect(writer.getByText('Model requests are only available in the ProseMap desktop app')).toBeVisible();
+  await writer.locator('.shared-ai-dialog').getByRole('button', { name: 'Close' }).click();
+  // Emulate only device model IPC after the real browser socket is connected.
+  await writer.evaluate(() => {
+    window.isTauri = true;
+    window.modelFixture = { requests: [], response: '', fail: false };
+    window.__TAURI_INTERNALS__ = {
+      transformCallback: () => 1, unregisterCallback() {},
+      async invoke(command, args) {
+        if (command === 'save_model_profiles' || command === 'model_config_storage') return 'memory';
+        if (command === 'stream_ai') {
+          const fixture = window.modelFixture;
+          fixture.requests.push(args.request.prompt);
+          await new Promise(resolve => { fixture.release = resolve; });
+          if (fixture.fail) throw new Error('Synthetic model failure');
+          args.onEvent.onmessage({ type: 'delta', text: fixture.response });
+          args.onEvent.onmessage({ type: 'done' }); return;
+        }
+        if (command === 'cancel_ai') return;
+        throw new Error('Unexpected synthetic model command');
+      },
+    };
+  });
+  async function openTarget() {
+    await content(writer).locator('.cm-line').nth(2).click();
+    await aiButton(writer).click();
+    return writer.locator('.shared-ai-dialog');
+  }
+  let dialog = await openTarget();
+  await dialog.getByRole('button', { name: 'Model settings' }).click();
+  await writer.getByLabel('Model name', { exact: true }).fill('Synthetic model');
+  await writer.getByLabel('API key', { exact: true }).fill('synthetic-model-only');
+  await writer.getByRole('button', { name: 'Save securely' }).click();
+  await expect(dialog.getByText(/Synthetic model ·/)).toBeVisible();
+  await expect(dialog.locator('pre')).toHaveText('Shared paragraph.');
+  async function run(expected, replacement, fail = false) {
+    await dialog.getByLabel('Instruction or question').fill('Synthetic revision instruction');
+    await writer.evaluate(({ expected, replacement, fail }) => {
+      Object.assign(window.modelFixture, { response: JSON.stringify({ edits: [{ oldText: expected, newText: replacement }] }), fail, release: null });
+    }, { expected, replacement, fail });
+    const before = await writer.evaluate(() => window.modelFixture.requests.length);
+    await expect(dialog.getByRole('button', { name: 'Generate suggestion' })).toBeEnabled();
+    await dialog.getByRole('button', { name: 'Generate suggestion' }).click();
+    assert.equal(await writer.evaluate(() => window.modelFixture.requests.length), before);
+    await writer.getByRole('button', { name: 'Confirm and send' }).click();
+    await expect.poll(() => writer.evaluate(() => Boolean(window.modelFixture.release))).toBe(true);
+    const prompt = await writer.evaluate(() => window.modelFixture.requests.at(-1));
+    assert.ok(prompt.includes(expected)); assert.ok(!prompt.includes('only-local') && !prompt.includes('# Synthetic collaboration fixture'));
+  }
+  await run('Shared paragraph.', 'Synthetic revised paragraph.');
+  await content(owner).locator('.cm-line').first().click(); await owner.keyboard.insertText('Outside ');
+  await writer.evaluate(() => window.modelFixture.release());
+  await expect(dialog.getByRole('button', { name: 'Apply to document' })).toBeVisible();
+  await capture(writer, 'shared-ai-review');
+  await dialog.getByRole('button', { name: 'Apply to document' }).click();
+  await expect.poll(() => source(reader)).toContain('Synthetic revised paragraph.');
+  assert.ok((await source(reader)).includes('Outside '));
+  dialog = await openTarget(); await run('Synthetic revised paragraph.', 'Stale proposal.');
+  await content(owner).locator('.cm-line').nth(2).click(); await owner.keyboard.insertText('Concurrent ');
+  await writer.evaluate(() => window.modelFixture.release());
+  await dialog.getByRole('button', { name: 'Apply to document' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('target text changed');
+  assert.ok(!(await source(owner)).includes('Stale proposal.'));
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  const beforeFailure = await source(reader);
+  dialog = await openTarget(); await run('Concurrent', 'Any', true);
+  await writer.evaluate(() => window.modelFixture.release());
+  await expect(dialog.getByRole('alert')).toContainText('Synthetic model failure');
+  assert.equal(await source(reader), beforeFailure);
+  assert.ok(frames.some(frame => JSON.parse(frame).type === 'replace-range'));
+  assert.ok(frames.every(frame => !frame.includes('synthetic-model-only') && !frame.includes('Synthetic revision instruction')));
+});
+
+test('selected referenced images and subsequently attached files reach authorized readers', { timeout: 90000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-attachments-'));
+  const service = await serverProcess('remote', root);
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const owner = await browser.newPage(), writer = await browser.newPage(), reader = await browser.newPage();
+  const png = readFileSync('tests/fixtures/assets/中文 图标.png');
+  const pdf = Buffer.from('%PDF-1.4\n% Synthetic attachment transfer fixture\n%%EOF');
+  const links = await openCopy(owner, service, 'remote', service.origin, { attachment: { name: 'only-local.png', mimeType: 'image/png', buffer: png } });
+  await enter(writer, links.edit); await enter(reader, links.read);
+  const picture = reader.getByRole('img', { name: 'Synthetic picture', exact: true });
+  await expect.poll(() => picture.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await writer.getByRole('button', { name: 'Shared attachments', exact: true }).click();
+  await writer.getByLabel('Add a file and append its Markdown link').setInputFiles({ name: 'Synthetic report.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await expect.poll(() => source(reader)).toContain('Synthetic%20report.pdf');
+  await writer.getByRole('dialog', { name:'Shared attachments' }).getByRole('button', { name:'Close', exact:true }).click();
+  const pasteFixture = () => content(writer).evaluate((editor, data) => {
+    editor.focus();
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(data)], 'Synthetic clipboard.png', { type: 'image/png' }));
+    editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
+  }, Array.from(png));
+  await pasteFixture();
+  const confirm = writer.getByRole('alertdialog', { name:'Share clipboard images?' });
+  await expect(confirm).toBeVisible(); await confirm.getByRole('button', { name:'Cancel' }).click();
+  assert.ok(!(await source(reader)).includes('Synthetic%20clipboard'));
+  await pasteFixture(); await confirm.getByRole('button', { name:'Share images' }).click();
+  await expect.poll(() => source(reader)).toContain('Synthetic%20clipboard.png');
+  await service.stop(); await service.start();
+  await expect(reader.getByText('Saved to server', { exact: true })).toBeVisible();
+  await reader.getByRole('button', { name: 'Shared attachments', exact: true }).click();
+  const files = reader.getByRole('dialog', { name: 'Shared attachments', exact: true });
+  await expect(files.locator('input[type=file]')).toHaveCount(0);
+  for (const [name, expected] of [['only-local.png', png], ['Synthetic report.pdf', pdf], ['Synthetic clipboard.png', png]]) {
+    const download = reader.waitForEvent('download');
+    await files.getByRole('button', { name: new RegExp(name) }).click();
+    assert.ok(readFileSync(await (await download).path()).equals(expected));
+  }
+});
+
+test('a 10 MiB UTF-8 file shares, converges, reconnects and restores from disk', { timeout: 240000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-large-'));
+  const service = await serverProcess('remote', root, { host: '127.0.0.1' });
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const author = await browser.newPage(), guest = await browser.newPage();
+  const max = 10 * 1024 * 1024;
+  const start = '# Synthetic large shared draft\n\nAlpha paragraph.\n\nBravo paragraph.\n\n![Synthetic figure](images/figure.png)\n\n';
+  const block = ('合成资料 Synthetic text. '.repeat(80) + '\n\n');
+  const ending = '\n\n## Synthetic last section\n';
+  const fill = ('x'.repeat(128) + '\n\n').repeat(400).slice(0, 48 * 1024 - start.length - 64);
+  const diagram = '```mermaid\nflowchart LR\n\n A[Synthetic preview boundary] --> B[Whole diagram]\n```\n\n';
+  const prefix = start + fill + '\n\n' + diagram;
+  const available = max - Buffer.byteLength(prefix + ending);
+  const fixture = prefix + block.repeat(Math.floor(available / Buffer.byteLength(block))) + 'x'.repeat(available % Buffer.byteLength(block)) + ending;
+  assert.equal(Buffer.byteLength(fixture), max);
+  const links = await openCopy(author, service, 'remote', service.origin, { documentFile: fixture });
+  await enter(guest, links.edit);
+  await expect(guest.getByText('2 online', { exact: true })).toBeVisible({ timeout: 60000 });
+  // Replace equal-length text in each paragraph so neither intermediate state exceeds the limit.
+  async function replaceInitial(page, line, text) {
+    await content(page).locator('.cm-line').nth(line).click();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.insertText(text);
+  }
+  await Promise.all([replaceInitial(author, 2, 'X'), replaceInitial(guest, 4, 'Y')]);
+  const saved = fixture.replace('Alpha paragraph.', 'Xlpha paragraph.').replace('Bravo paragraph.', 'Yravo paragraph.');
+  async function digest(page) {
+    return content(page).evaluate(async el => {
+      const bytes = new TextEncoder().encode(el.cmTile.root.view.state.doc.toString());
+      const hash = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+    });
+  }
+  const hash = text => createHash('sha256').update(text).digest('hex');
+  for (const p of [author, guest]) await expect.poll(() => digest(p), { timeout: 45000 }).toBe(hash(saved));
+  await service.stop();
+  await expect(guest.getByText('Disconnected · Reconnecting…')).toBeVisible();
+  await replaceInitial(guest, 4, 'Z');
+  await service.start();
+  const restored = saved.replace('Yravo paragraph.', 'Zravo paragraph.');
+  for (const p of [author, guest]) await expect.poll(() => digest(p), { timeout: 45000 }).toBe(hash(restored));
+  const reader = await browser.newPage();
+  await enter(reader, links.read);
+  await expect.poll(() => digest(reader), { timeout: 45000 }).toBe(hash(restored));
+  const viewer = reader.locator('.shared-workspace');
+  await viewer.getByRole('button', { name:'Preview', exact:true }).click();
+  await viewer.getByRole('button', { name:'Next preview section' }).click();
+  await expect(viewer.locator('.mermaid-svg svg').filter({ hasText: 'Synthetic preview boundary' })).toBeVisible();
+  await viewer.getByRole('button', { name:'Document outline', exact:true }).click();
+  await viewer.locator('.outline-link').filter({ hasText:'Synthetic last section' }).click();
+  await expect(viewer.locator('.markdown-body h2')).toHaveText('Synthetic last section');
+  await content(guest).focus();
+  await guest.keyboard.insertText('!');
+  await expect(guest.getByText(/exceeds the service’s 10 MiB text limit/)).toBeVisible({ timeout: 30000 });
+  assert.equal(await digest(reader), hash(restored));
+  const download = reader.waitForEvent('download');
+  await reader.getByRole('button', { name: 'Export .md' }).click();
+  assert.equal(hash(readFileSync(await (await download).path())), hash(restored));
 });
 
 test('production clients converge, reconnect, export and isolate LAN and independent TLS services', { timeout: 150000 }, async t => {
@@ -329,7 +718,7 @@ test('production clients converge, reconnect, export and isolate LAN and indepen
     } finally { FileReader.prototype.readAsText = original; }
   });
   assert.deepEqual(blockedFiles, { drop: true, paste: true, fileReads: 0 });
-  await expect(writer.getByText('Shared sessions accept text only. Attachments stay on this device.')).toBeVisible();
+  await expect(writer.getByText('Choose files to upload from Shared attachments.')).toBeVisible();
   assert.equal(await source(writer), synthetic);
   await content(writer).evaluate(editor => {
     const transfer = new DataTransfer();

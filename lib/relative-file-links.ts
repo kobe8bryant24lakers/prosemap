@@ -3,7 +3,7 @@ import type { Point } from 'unist';
 import type { Processor } from 'unified';
 import { decodeString } from 'micromark-util-decode-string';
 
-const attachmentExtension = /\.(?:xlsx?|xlsm|xlsb|csv|tsv|ods|numbers|docx?|odt|rtf|pages|pptx?|odp|key|pdf|txt|md|markdown|mdown|mkdn|log|json|png|jpe?g|gif|webp|bmp|svg|avif|tiff?|mp3|wav|m4a|ogg|flac|mp4|mov|webm|mkv|zip)$/i;
+import { attachmentExtension } from './collaboration-attachments.ts';
 const inlineContainers = new Set(['paragraph', 'heading', 'tableCell', 'strong', 'emphasis', 'delete']);
 const protectedNodes = new Set(['link', 'linkReference', 'image', 'imageReference', 'code', 'inlineCode', 'html']);
 type Candidate = { start: number; labelEnd: number; end: number };

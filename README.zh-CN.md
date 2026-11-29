@@ -6,13 +6,13 @@
 
 **本地优先的 Markdown 与 Mermaid 桌面工作区。** 你可以独自写，也可以邀请同事一起改稿，把想法画成可编辑的图，并逐项审阅 AI 的修改建议。
 
-[浏览产品页](https://kobe8bryant24lakers.github.io/prosemap/zh/) · [下载 v0.17.0](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.17.0) · [使用指南（英文）](docs/guide.md)
+[浏览产品页](https://kobe8bryant24lakers.github.io/prosemap/zh/) · [下载 v0.18.0](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.18.0) · [使用指南（英文）](docs/guide.md)
 
 ## 一起写同一段 Markdown
 
 点击 **共享此文档**，在局域网或远程服务器上创建正文副本，发出编辑或只读邀请。同事在自己的 ProseMap 点 **加入**，粘贴链接就能打开这份文档。
 
-两人可以同时改同一段话，看到彼此的光标和实时预览。断线时保持窗口打开，重连后会合并待同步的修改。本地原稿和附件留在各自设备上。[共享写作与服务配置](docs/collaboration.zh-CN.md)。
+两人可以同时改同一段话，看到彼此的光标和实时预览。断线时保持窗口打开，重连后会合并待同步的修改。原稿保存在本机。悬停光标可看到对方填写的姓名。选中的图片和 PDF 可以随文档共享，Mermaid 图可一起修改，桌面端还能预览并应用针对所选段落的 AI 建议。[共享写作与服务配置](docs/collaboration.zh-CN.md)。
 
 ![两个会话在线编辑一份虚构的发布计划，左侧可见同事的选区，右侧同步预览](website/assets/screenshots/shared-writing-zh-CN.webp)
 
@@ -59,15 +59,15 @@
 2. **打开 Markdown 文件或文件夹。** 试试分栏预览、专注模式和 Mermaid 图表。本地编辑与渲染无需配置 AI。
 3. **需要帮手时，再连接模型。** 在设置中添加 OpenAI 兼容 Chat Completions 或 Anthropic Messages 连接，可保存多组配置并随时切换。
 
-| 桌面平台 | v0.17.0 客户端下载 |
+| 桌面平台 | v0.18.0 客户端下载 |
 | --- | --- |
-| Windows 10/11 x64 | [EXE 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.17.0/ProseMap-Windows-x64-v0.17.0-setup.exe) · [MSI 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.17.0/ProseMap-Windows-x64-v0.17.0.msi)。当前为未签名预览包。 |
-| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.17.0/ProseMap-Linux-x64-v0.17.0.AppImage) · [DEB 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.17.0/ProseMap-Linux-x64-v0.17.0.deb)。原生 Linux 运行验收尚未完成。 |
-| macOS · Apple Silicon 和 Intel | [下载通用预览版 DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.17.0/ProseMap-macOS-Preview-universal-v0.17.0.dmg)。**ProseMap Preview** 使用临时签名，未经 Apple 公证。模型密钥仅在本次运行有效。[安装说明](docs/guide.md#macos)。 |
+| Windows 10/11 x64 | [EXE 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.0/ProseMap-Windows-x64-v0.18.0-setup.exe) · [MSI 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.0/ProseMap-Windows-x64-v0.18.0.msi)。当前为未签名预览包。 |
+| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.0/ProseMap-Linux-x64-v0.18.0.AppImage) · [DEB 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.0/ProseMap-Linux-x64-v0.18.0.deb)。原生 Linux 运行验收尚未完成。 |
+| macOS · Apple Silicon 和 Intel | [下载通用预览版 DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.0/ProseMap-macOS-Preview-universal-v0.18.0.dmg)。**ProseMap Preview** 使用临时签名，未经 Apple 公证。模型密钥仅在本次运行有效。[安装说明](docs/guide.md#macos)。 |
 
-**自己托管共享写作服务**可下载 Windows x64 或 Linux x64 的独立服务端，内含 Node 和浏览器编辑器。解压、填写服务地址，运行包内启动脚本即可。[服务端 v0.17.1 下载与校验文件](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.17.1) · [服务端部署指南](docs/server/README.zh-CN.md)。
+**自己托管共享写作服务**可下载 Windows x64 或 Linux x64 的独立服务端，内含 Node 和浏览器编辑器。解压、填写服务地址，运行包内启动脚本即可。[服务端 v0.18.0 下载与校验文件](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.18.0) · [服务端部署指南](docs/server/README.zh-CN.md)。
 
-应用默认英文，点击 **EN / 中文** 可即时切换简体中文，不会改动文档内容。[版本页面](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.17.0)附有校验文件。移动端尚未实现。
+应用默认英文，点击 **EN / 中文** 可即时切换简体中文，不会改动文档内容。[版本页面](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.18.0)附有校验文件。移动端尚未实现。
 
 ## 文件在本地，模型由你选，修改由你定
 
@@ -80,9 +80,9 @@
 
 ## 当前版本
 
-**[v0.17.0](docs/releases/v0.17.0.md)** 新增 Markdown 多人共编，支持在场光标、编辑或只读邀请，以及断线重连。确认共享后，局域网或远程服务器保存独立的正文副本。
+**[v0.18.0](docs/releases/v0.18.0.md)** 支持 10 MiB 共享正文、光标姓名和房间附件。协作者可使用 Markdown 格式栏和 Mermaid 工作台。桌面 AI 建议在应用前会核对原选区。请同时升级桌面客户端和独立服务端，浏览器来宾重新打开邀请即可。
 
-当前为**桌面预览版**。两个 macOS 开发客户端已用合成文档验证双向编辑和保存。Windows、Linux 安装版协作、跨物理网络使用及真实模型输出质量仍待验证。[版本说明](docs/releases/v0.17.0.md)、[原生验收矩阵](docs/v0.11.0-deep-acceptance.md)与[覆盖审计](docs/v0.11.0-acceptance-audit.md)保留了部分完成、工具受限及不支持的案例状态。
+当前为**桌面预览版**。Apple Silicon 原生开发版和独立浏览器会话已用合成文档和本地模拟模型验证共享写作。Windows、Linux 安装版协作、跨物理网络使用及真实模型输出质量仍待验证。[版本说明](docs/releases/v0.18.0.md)、[原生验收矩阵](docs/v0.11.0-deep-acceptance.md)与[覆盖审计](docs/v0.11.0-acceptance-audit.md)保留了部分完成、工具受限及不支持的案例状态。
 
 ## 本地开发
 

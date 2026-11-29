@@ -186,6 +186,7 @@ button:not(:disabled):active { filter: brightness(.96); }
 .ai-chip { height: 28px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--white); color: var(--ink-soft); font-size: var(--font-ui); font-weight: 600; }
 .ai-chip:hover { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
 .preview-scroll { container-type: inline-size; container-name: preview; min-height: 0; flex: 1; overflow: auto; }
+.preview-pagination { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 10px; background: var(--white); border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--font-caption); }
 .markdown-body { width: 100%; max-width: 860px; min-height: 100%; margin-inline: auto; padding: 36px 36px 90px; background: var(--white); color: var(--ink-soft); font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }
 .view-preview:not(.focus-mode) .markdown-body { max-width: none; padding-inline: clamp(16px, 3cqi, 64px); }
 .view-preview:not(.focus-mode) .markdown-body > :is(p, ul, ol, blockquote) { max-inline-size: 76em; }

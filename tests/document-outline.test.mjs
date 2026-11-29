@@ -35,3 +35,11 @@ test('synthetic local attachment labels use the same link recovery as preview', 
   assert.equal(heading.title, 'Synthetic report');
   assert.equal(heading.id, 'synthetic-report');
 });
+
+test('paged synthetic outlines preserve heading lines and repeated names near the end', () => {
+  const block = 'Synthetic paragraph. '.repeat(80) + '\n\n';
+  const count = 1400;
+  const text = '# Synthetic repeated\n\n' + block.repeat(count) + '# Synthetic repeated';
+  const outline = documentOutline(text);
+  assert.deepEqual(outline.map(h => [h.id, h.line]), [['synthetic-repeated', 1], ['synthetic-repeated-1', 3 + count * 2]]);
+});

@@ -14,19 +14,23 @@ export function headingSlug(text: string): string {
   return text.toLowerCase().trim().replace(/[^\p{L}\p{N}\p{M}_\-\s]/gu, '').replace(/\s/g, '-');
 }
 
-export function previewHeadingIds() {
+export function uniqueHeadingId(node: Element, slugs: Set<string>) {
+  const text = (node: Element | Text): string => node.type === 'text' ? node.value : node.children.map((child) => child.type === 'text' || child.type === 'element' ? text(child) : '').join('');
+  const base = headingSlug(text(node));
+  let id = base;
+  let suffix = 0;
+  while (slugs.has(id)) id = `${base}-${++suffix}`;
+  slugs.add(id);
+  return id;
+}
+
+export function previewHeadingIds(linesBefore = 0) {
   return (tree: Root) => {
     const slugs = new Set<string>();
-    const text = (node: Element | Text): string => node.type === 'text' ? node.value : node.children.map((child) => child.type === 'text' || child.type === 'element' ? text(child) : '').join('');
     const visit = (node: Root | Element) => {
       if (node.type === 'element' && /^h[1-6]$/.test(node.tagName)) {
-        const base = headingSlug(text(node));
-        let id = base;
-        let suffix = 0;
-        while (slugs.has(id)) id = `${base}-${++suffix}`;
-        slugs.add(id);
-        node.properties.id = id;
-        if (node.position) node.properties.dataHeadingLine = node.position.start.line;
+        node.properties.id = uniqueHeadingId(node, slugs);
+        if (node.position) node.properties.dataHeadingLine = linesBefore + node.position.start.line;
       }
       for (const child of node.children) if (child.type === 'element') visit(child);
     };

@@ -19,10 +19,10 @@ const filename = 'ProseMap-Server-' + (windows ? 'Windows' : 'Linux') + '-x64-v'
 const archive = resolve('artifacts/server', filename);
 const manifest = await readFile(resolve('artifacts/server', 'SHA256SUMS-server-' + platform + '.txt'), 'utf8');
 assert.equal(manifest.trim(), createHash('sha256').update(await readFile(archive)).digest('hex') + '  ' + filename);
-const previousVersion = '0.17.0';
+const previousVersion = '0.17.1';
 const previousArchive = resolve('artifacts/server-baseline', filename.replace('-v' + version, '-v' + previousVersion));
-const previousSha = windows ? 'b94c1dea661b1ec4c1c84ebf13d09c78b5c31bf8e8a58a5b1b8936aa90e80bc9'
-  : 'c5130fc2bea195983187ff04aab999ca4e0fe2c5ac56bee451bc350438f7a34b';
+const previousSha = windows ? '0ab20f2e1fcb1060269ea23e5d0b1362f7365bb0a38367f64f0d522804a43bc5'
+  : '7c69c9ea9e6264c5ef5f5c424af3d128ca13919f973121b483fdea9e297f361e';
 assert.equal(createHash('sha256').update(await readFile(previousArchive)).digest('hex'), previousSha);
 const tmp = await mkdtemp(join(tmpdir(), 'ProseMap synthetic 合成 '));
 const syntheticHome = join(tmp, 'synthetic account');
@@ -95,7 +95,13 @@ async function probe(url, options) {
     const message = once(ws, 'message');
     ws.send(JSON.stringify({ type: 'probe' }));
     const [raw] = await message;
-    assert.deepEqual(JSON.parse(raw.toString()), { type: 'service', service: 'prosemap-collaboration', protocol: 1, mode: 'remote' });
+    const service = JSON.parse(raw.toString());
+    assert.equal(service.service, 'prosemap-collaboration');
+    assert.equal(service.type, 'service');
+    assert.equal(service.protocol, 1);
+    assert.equal(service.mode, 'remote');
+    assert.equal(service.maxTextBytes, 10 * 1024 * 1024);
+    assert.equal(service.attachments, true);
   } finally { ws.close(); }
 }
 
@@ -109,8 +115,9 @@ async function status(url, options) {
 
 const editor = page => page.locator('.shared-workspace .cm-content');
 const markdown = page => editor(page).evaluate(el => el.cmTile.root.view.state.doc.toString());
-async function joinEditor(page, invitation) {
+async function joinEditor(page, invitation, displayName) {
   await page.goto(invitation);
+  if (displayName) await page.getByLabel('Display name (optional)').fill(displayName);
   await expect(page.getByRole('button', { name: 'Join session', exact: true })).toBeDisabled();
   await page.getByRole('checkbox', { name: /HTTP sends the document/ }).check();
   await page.getByRole('button', { name: 'Join session', exact: true }).click();
@@ -122,7 +129,7 @@ async function typeAtEnd(page, text) {
   await page.keyboard.insertText(text);
 }
 
-async function share(owner, origin, key, body) {
+async function share(owner, origin, key, body, displayName) {
   await owner.goto(origin);
   await owner.getByRole('button', { name: 'Settings', exact: true }).click();
   await owner.getByRole('button', { name: 'Configure remote servers' }).click();
@@ -134,6 +141,7 @@ async function share(owner, origin, key, body) {
   await owner.locator('.cm-content').fill(body);
   await owner.getByRole('button', { name: 'Share this document' }).click();
   await owner.getByLabel('Creation key').fill(key);
+  if (displayName) await owner.getByLabel('Display name (optional)').fill(displayName);
   await expect(owner.getByRole('button', { name: 'Create shared copy' })).toBeDisabled();
   await owner.getByRole('checkbox', { name: /HTTP sends the document/ }).check();
   await owner.getByRole('button', { name: 'Create shared copy' }).click();
@@ -203,7 +211,7 @@ try {
   const keyTime = (await stat(join(data, 'create.key'))).mtimeMs;
   browser = await chromium.launch();
   const priorOwner = await browser.newPage();
-  const priorLinks = await share(priorOwner, defaultOrigin, key, '# Synthetic v0.17.0 document');
+  const priorLinks = await share(priorOwner, defaultOrigin, key, '# Synthetic v0.17.1 document');
   await typeAtEnd(priorOwner, ' Saved before upgrade.');
   await expect(priorOwner.getByText('Saved to server', { exact: true })).toBeVisible();
   const priorText = await markdown(priorOwner);
@@ -227,10 +235,22 @@ try {
   await expect.poll(() => markdown(reader)).toBe(priorText);
   await typeAtEnd(writer, ' Saved after upgrade.');
   await expect.poll(() => markdown(reader)).toBe(priorText + ' Saved after upgrade.');
+  const pdf = Buffer.from('%PDF-1.4\n% Synthetic archive upgrade fixture\n%%EOF');
+  await writer.getByRole('button', { name: 'Shared attachments', exact: true }).click();
+  await writer.getByLabel('Add a file and append its Markdown link').setInputFiles({
+    name: 'Synthetic upgrade.pdf', mimeType: 'application/pdf', buffer: pdf
+  });
+  await expect.poll(() => markdown(reader)).toContain('Synthetic%20upgrade.pdf');
+  await reader.getByRole('button', { name: 'Shared attachments', exact: true }).click();
+  const attachments = reader.getByRole('dialog', { name: 'Shared attachments' });
+  await expect(attachments.locator('input[type=file]')).toHaveCount(0);
+  const download = reader.waitForEvent('download');
+  await attachments.getByRole('button', { name: /Synthetic upgrade\.pdf/ }).click();
+  assert.deepEqual(await readFile(await (await download).path()), pdf);
   await browser.close();
   browser = undefined;
   await stop();
-  console.log('PASS previous public archive to new default launcher: original SQLite text, creation key, edit and read-only invitations.');
+  console.log('PASS previous archive upgrade: original SQLite text, creation key, edit and read invitations, and read-only download of a new attachment.');
 
   await start(first, config);
   await verifyListener(config.listenHost, config.listenPort);
@@ -245,9 +265,9 @@ try {
   await probe(privateAddress.replace('http:', 'ws:') + '/sync', publicHeaders);
   browser = await chromium.launch(browserOptions);
   const owner = await browser.newPage(), guest = await browser.newPage();
-  const { edit: invitation } = await share(owner, origin, key, '# Synthetic package check\n\nShared synthetic paragraph.');
+  const { edit: invitation } = await share(owner, origin, key, '# Synthetic package check\n\nShared synthetic paragraph.', 'Synthetic Author');
   assert.equal(await owner.evaluate(() => window.isSecureContext), false);
-  await joinEditor(guest, invitation);
+  await joinEditor(guest, invitation, 'Synthetic Guest');
   await expect(owner.getByText('2 online', { exact: true })).toBeVisible();
   await Promise.all([typeAtEnd(owner, ' Synthetic author edit.'), typeAtEnd(guest, ' 合成来宾编辑。')]);
   for (const page of [owner, guest]) {

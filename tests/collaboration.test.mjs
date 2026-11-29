@@ -10,8 +10,52 @@ import { get } from 'node:http';
 import { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { startService } from '../collaboration/service.mjs';
+import { RoomStore } from '../collaboration/store.mjs';
+import { maxSharedStateBytes, maxSharedTextBytes } from '../lib/collaboration-limits.ts';
 import { standaloneEndpoint } from '../collaboration/standalone-endpoint.mjs';
+import { normalizeDisplayName } from '../lib/collaboration-display-name.ts';
 import { isLocalAddress, parseSessionLink, serviceOrigin, sessionUrl, socketUrl } from '../lib/collaboration-address.ts';
+
+test('shared references identify explicit Markdown and passive HTML assets', async () => {
+  const { attachmentReferences } = await import('../lib/shared-attachment-references.ts');
+  const { validAttachmentPath } = await import('../lib/collaboration-attachments.ts');
+  assert.deepEqual(attachmentReferences('<details><summary>Synthetic</summary><img src="figures/example.png"></details>\n\n[report][doc]\n\n[doc]: files/report.pdf'), ['figures/example.png', 'files/report.pdf']);
+  assert.equal(validAttachmentPath('create.key'), false);
+});
+
+test('optional cursor names normalize Unicode and bound the displayed text', () => {
+  assert.equal(normalizeDisplayName('  合成  Cafe\u0301  '), '合成 Café');
+  assert.equal(normalizeDisplayName('📖'.repeat(32)), '📖'.repeat(32));
+  assert.equal(normalizeDisplayName('  '), '');
+  for (const invalid of ['界'.repeat(33), 'Demo\u202eName', '\u200d', {}, undefined]) {
+    assert.equal(normalizeDisplayName(invalid), undefined);
+  }
+});
+
+test('the durable text and Yjs history limits reject overflow atomically', () => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-limits-'));
+  const store = new RoomStore(root);
+  const doc = new Y.Doc();
+  try {
+    const room = randomBytes(16).toString('hex');
+    const base = { key: store.createKey, room, token: randomBytes(32).toString('base64url'), title: 'Synthetic escaped text' };
+    // Escaped JSON for this legal UTF-8 body would exceed the message limit.
+    const body = '\u0001'.repeat(maxSharedTextBytes - 7) + '界📖';
+    assert.equal(Buffer.byteLength(body), maxSharedTextBytes);
+    assert.throws(() => store.create({ ...base, markdown: body + '!' }), { reason: 'text-limit' });
+    assert.equal(store.snapshot(room), undefined);
+    assert.ok(store.create({ ...base, markdown: body }));
+    Y.applyUpdate(doc, store.snapshot(room).state);
+    assert.equal(doc.getText('markdown').toString() === body, true);
+    const vector = Y.encodeStateVector(doc);
+    doc.getText('markdown').insert(0, '!');
+    assert.throws(() => store.apply(room, Y.encodeStateAsUpdate(doc, vector)), { reason: 'text-limit' });
+    assert.throws(() => store.apply(room, new Uint8Array(maxSharedStateBytes + 1)), { reason: 'history-limit' });
+    const restored = new Y.Doc();
+    try { Y.applyUpdate(restored, store.snapshot(room).state); assert.equal(restored.getText('markdown').toString() === body, true); }
+    finally { restored.destroy(); }
+  } finally { doc.destroy(); store.db.close(); rmSync(root, { recursive: true, force: true }); }
+});
 
 test('remote invitations preserve the chosen transport and LAN plaintext requires a private address and synthetic mode', () => {
   for (const [http, ws] of [['http', 'ws'], ['https', 'wss']]) {
@@ -129,24 +173,64 @@ async function verifyRoomPermissions(t, mode, externalOrigin) {
   }
   const probe = await socket();
   probe.send({ type: 'probe' });
-  assert.deepEqual(await probe.next('service'), { type: 'service', service: 'prosemap-collaboration', protocol: 1, mode });
+  assert.deepEqual(await probe.next('service'), { type: 'service', service: 'prosemap-collaboration', protocol: 1, mode, maxTextBytes: 10 * 1024 * 1024, attachments: true });
   await (await create(a, service.createKey, {})).next('denied');
   await (await create(a, service.createKey, wrongConsent)).next('denied');
   await (await create(a, 'synthetic-invalid-credential')).next('denied');
   await joinRoom(a, 'denied');
+  if (externalOrigin) {
+    const large = creds();
+    const bytes = Buffer.alloc(maxSharedTextBytes, 1);
+    bytes.write('合成\n');
+    const prepare = { type: 'prepare-create', mode, ...consent, key: service.createKey };
+    const unauthorized = await socket();
+    unauthorized.send({ ...prepare, key: 'synthetic-invalid' });
+    await unauthorized.next('denied');
+    for (const over of [true, false]) {
+      const upload = await socket();
+      upload.send(prepare);
+      await upload.next('upload-ready');
+      const data = over ? Buffer.concat([bytes, Buffer.from('!')]) : bytes;
+      upload.send({ type: 'create', mode, ...consent, ...large, title: 'Synthetic escaped UTF-8', markdownUtf8: data.toString('base64') });
+      if (over) assert.equal((await upload.next('rejected')).reason, 'text-limit');
+      else await upload.next('created');
+    }
+    const [, reply] = await joinRoom(large);
+    const doc = new Y.Doc();
+    try {
+      Y.applyUpdate(doc, Buffer.from(reply.state, 'base64'));
+      assert.ok(Buffer.from(doc.getText('markdown').toString()).equals(bytes));
+    } finally { doc.destroy(); }
+  }
   for (const room of [a, b]) await (await create(room)).next('created');
   await joinRoom(a, 'denied', wrongConsent);
-  const [owner, initial] = await joinRoom(a);
+  const [owner, initial] = await joinRoom({ ...a, displayName: '  合成房主  ' });
   assert.equal(initial.role, 'owner');
+  assert.equal(initial.user.name, '合成房主');
   async function invitation(action, role) {
     owner.send({ type: 'invite', action, role });
     return (await owner.next('invites')).invites[role];
   }
   const read = await invitation('issue', 'read');
   const edit = await invitation('issue', 'edit');
-  const [reader, readonly] = await joinRoom({ room: a.room, token: read.token });
+  const [reader, readonly] = await joinRoom({ room: a.room, token: read.token, displayName: '界'.repeat(33) });
   assert.equal(readonly.role, 'read');
+  assert.match(readonly.user.name, /^P\d{1,5}$/);
   assert.equal(readonly.invites, undefined);
+  const asset = { path: 'figures/synthetic.txt', data: Buffer.from('Synthetic attachment').toString('base64'), request: 1 };
+  reader.send({ type: 'replace-range', request: 7, original: '', replacement: 'Synthetic denied edit' });
+  assert.equal((await reader.next('replace-result')).error, 'readonly');
+  reader.send({ type: 'attachment-put', ...asset });
+  assert.equal((await reader.next('attachment-result')).error, 'readonly');
+  owner.send({ type: 'attachment-put', ...asset });
+  assert.equal((await owner.next('attachment-result')).error, undefined);
+  reader.send({ type: 'attachment-get', path: asset.path, request: 2 });
+  assert.equal((await reader.next('attachment-result')).data, asset.data);
+  const [separate] = await joinRoom(b);
+  separate.send({ type: 'attachment-get', path: asset.path, request: 1 });
+  assert.equal((await separate.next('attachment-result')).error, 'missing');
+  owner.send({ type: 'attachment-put', ...asset, data: Buffer.from('Different file').toString('base64') });
+  assert.equal((await owner.next('attachment-result')).error, 'conflict');
   await joinRoom({ room: b.room, token: read.token }, 'denied');
   await joinRoom({ room: a.room, token: b.token }, 'denied');
   const body = new Y.Doc(); const text = body.getText('markdown');
@@ -157,8 +241,17 @@ async function verifyRoomPermissions(t, mode, externalOrigin) {
   reader.send(update);
   await reader.next('denied');
   const [writer, unchanged] = await joinRoom({ room: a.room, token: edit.token });
+  assert.match(unchanged.user.name, /^P\d{1,5}$/);
+  assert.equal((await writer.next('presence')).user.name, '合成房主');
   assert.equal(unchanged.state, initial.state);
   const [observer] = await joinRoom({ room: a.room, token: read.token });
+  writer.send({ type:'rename', request:91, previous:'Synthetic fixture', title:'Synthetic visitor rename' });
+  assert.equal((await writer.next('replace-result')).error, 'readonly');
+  owner.send({ type:'rename', request:92, previous:'Synthetic fixture', title:'Synthetic renamed fixture' });
+  assert.equal((await observer.next('title')).title, 'Synthetic renamed fixture');
+  assert.equal((await owner.next('replace-result')).error, undefined);
+  owner.send({ type:'rename', request:93, previous:'Synthetic fixture', title:'Synthetic stale title' });
+  assert.equal((await owner.next('replace-result')).error, 'title-changed');
   writer.send(update);
   await writer.next('ack'); await observer.next('update');
   writer.send({ type: 'invite', action: 'issue', role: 'edit' });
@@ -185,6 +278,7 @@ async function verifyRoomPermissions(t, mode, externalOrigin) {
   service = startService(config);
   await once(service.server, 'listening');
   const [, restored] = await joinRoom(a);
+  assert.equal(restored.title, 'Synthetic renamed fixture');
   const saved = new Y.Doc();
   Y.applyUpdate(saved, Buffer.from(restored.state, 'base64'));
   assert.equal(saved.getText('markdown').toString(), 'Synthetic paragraph. Saved.');

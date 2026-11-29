@@ -3,18 +3,27 @@ import { fromBase64, toBase64, toBase64UrlEncoded, toHexString } from 'lib0/buff
 import * as encoding from 'lib0/encoding';
 import { Awareness, applyAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import { collaborationProtocol, collaborationService, socketUrl, type SessionLink, type ServiceMode } from './collaboration-address.ts';
+import { legacyTextBytes, maxReplyBytes, maxSharedTextBytes, serviceTextLimit, transferTimeout } from './collaboration-limits.ts';
+import { t } from './i18n.ts';
+import { attachmentFilename, attachmentMarkdown, maxAttachmentBytes, type SharedAttachment } from './collaboration-attachments.ts';
+import { resolveSharedRange, type SharedRange } from './shared-range.ts';
 
 export type Role = 'owner' | 'edit' | 'read';
 type Invite = { token: string; expires: number };
 export type Invites = Record<'edit' | 'read', Invite | null>;
 type User = { name: string; color: string };
 type ServerMessage =
-  | { type: 'service'; service: string; protocol: number; mode: ServiceMode }
-  | { type: 'ready'; role: Role; title: string; state: string; vector: string; user: User; invites?: Invites }
+  | { type: 'service'; service: string; protocol: number; mode: ServiceMode; maxTextBytes?: number; attachments?: boolean }
+  | { type: 'ready'; role: Role; title: string; state: string; vector: string; user: User; invites?: Invites; maxTextBytes?: number; attachments?: SharedAttachment[]; rename?: boolean; guardedEdits?: boolean }
+  | { type: 'title'; title: string }
+  | { type: 'replace-result'; request: number; error?: string }
+  | { type: 'attachments'; attachments: SharedAttachment[] }
+  | { type: 'attachment-result'; request: number; error?: string; data?: string }
   | { type: 'presence'; client: number; clock: number; user: User; cursor: unknown }
   | { type: 'gone'; client: number } | { type: 'invites'; invites: Invites }
-  | { type: 'update'; data: string } | { type: 'ack'; seq: number }
-  | { type: 'created' | 'denied' | 'rejected' | 'pong' };
+  | { type: 'update'; data: string; author?: number; request?: number } | { type: 'ack'; seq: number }
+  | { type: 'rejected'; reason?: 'text-limit' | 'history-limit' }
+  | { type: 'created' | 'denied' | 'upload-ready' | 'pong' };
 type Wire = { send: (message: object) => Promise<void>; close: () => void };
 
 async function connectWire(origin: string, receive: (m: ServerMessage) => void, closed: (code?: number) => void): Promise<Wire> {
@@ -24,7 +33,7 @@ async function connectWire(origin: string, receive: (m: ServerMessage) => void, 
   };
   if ('__TAURI_INTERNALS__' in window) {
     const { default: NativeSocket } = await import('@tauri-apps/plugin-websocket');
-    const socket = await NativeSocket.connect(url);
+    const socket = await NativeSocket.connect(url, { maxMessageSize: maxReplyBytes, maxFrameSize: 16 * 1024 * 1024 });
     const stop = socket.addListener(m => {
       if (m.type === 'Text') parse(m.data);
       else if (m.type === 'Close') closed(m.data?.code);
@@ -52,7 +61,7 @@ function transportConsent({ origin, mode }: SessionLink) {
   return mode === 'lan' ? { synthetic: true } : { allowPlaintext: true };
 }
 
-function requestOnce(origin: string, message: object, signal: AbortSignal, timeout: number) {
+function requestOnce(origin: string, message: object, signal: AbortSignal, timeout: number, upload?: () => object) {
   return new Promise<ServerMessage>((resolve, reject) => {
     let wire: Wire | undefined;
     let done = false;
@@ -68,7 +77,13 @@ function requestOnce(origin: string, message: object, signal: AbortSignal, timeo
     const timer = setTimeout(cancel, timeout);
     signal.addEventListener('abort', cancel, { once: true });
     if (signal.aborted) { cancel(); return; }
-    void connectWire(origin, finish, cancel).then(async socket => {
+    void connectWire(origin, reply => {
+      if (reply.type === 'upload-ready' && upload && wire) {
+        const payload = upload();
+        upload = undefined;
+        void wire.send(payload).catch(cancel);
+      } else finish(reply);
+    }, cancel).then(async socket => {
       if (done) { socket.close(); return; }
       wire = socket;
       await wire.send(message);
@@ -80,20 +95,38 @@ export async function probeService(origin: string, mode: ServiceMode, signal: Ab
   try {
     const reply = await requestOnce(origin, { type: 'probe' }, signal, 3500);
     // First-stage servers reply "denied" to unknown pre-authentication messages.
-    if (reply.type === 'denied') return 'legacy' as const;
-    if (reply.type !== 'service' || reply.service !== collaborationService || reply.protocol !== collaborationProtocol) return 'incompatible' as const;
-    return reply.mode === mode ? 'online' as const : 'wrong-mode' as const;
-  } catch { return 'offline' as const; }
+    if (reply.type === 'denied') return { status: 'legacy' } as const;
+    if (reply.type !== 'service' || reply.service !== collaborationService || reply.protocol !== collaborationProtocol) return { status: 'incompatible' } as const;
+    return { status: reply.mode === mode ? 'online' : 'wrong-mode', maxTextBytes: serviceTextLimit(reply.maxTextBytes), attachments: reply.attachments === true } as const;
+  } catch { return { status: 'offline' } as const; }
 }
 
-export async function createSharedCopy(link: SessionLink, key: string, title: string, markdown: string, signal: AbortSignal) {
-  const reply = await requestOnce(link.origin, { type: 'create', mode: link.mode, room: link.room, token: link.token,
-    key, title, markdown, ...transportConsent(link) }, signal, 12000);
-  if (reply.type !== 'created') throw new Error('创建失败，请检查服务模式、创建密钥及正文大小（最多 2 MB）。');
+function encodeBase64(bytes: Uint8Array) {
+  // Multiples of three can be joined without padding between chunks. Bound
+  // intermediate strings in browsers when serializing a large offline update.
+  const chunkSize = 48 * 1024;
+  if (bytes.length <= chunkSize) return toBase64(bytes);
+  const parts = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) parts.push(toBase64(bytes.subarray(i, i + chunkSize)));
+  return parts.join('');
+}
+
+export async function createSharedCopy(link: SessionLink, key: string, title: string, markdown: string, signal: AbortSignal, limit: number) {
+  const bytes = new TextEncoder().encode(markdown);
+  if (bytes.length > maxSharedTextBytes) throw new Error(t('共享正文不能超过 10 MiB（UTF-8）。'));
+  if (bytes.length > limit) throw new Error(t('此服务的正文上限为 2 MiB。请更新协作服务后重试。'));
+  const access = { mode: link.mode, ...transportConsent(link) };
+  const copy = { type: 'create', ...access, room: link.room, token: link.token, title };
+  const reply = bytes.length > legacyTextBytes
+    ? await requestOnce(link.origin, { type: 'prepare-create', key, ...access }, signal, transferTimeout, () => ({ ...copy, markdownUtf8: encodeBase64(bytes) }))
+    : await requestOnce(link.origin, { ...copy, key, markdown }, signal, 12000);
+  if (reply.type === 'rejected' && reply.reason === 'text-limit') throw new Error(t('共享正文不能超过 10 MiB（UTF-8）。'));
+  if (reply.type !== 'created') throw new Error(t('创建失败，请检查服务模式和创建密钥。'));
 }
 
 export type SessionStatus = 'connecting' | 'online' | 'offline' | 'denied' | 'rejected';
-export type SessionState = { status: SessionStatus; role?: Role; title: string; dirty: boolean; people: number; invites: Invites };
+export type SessionState = { status: SessionStatus; role?: Role; title: string; dirty: boolean; people: number; invites: Invites;
+  maxTextBytes?: number; rejection?: 'text-limit' | 'history-limit'; attachments?: SharedAttachment[]; rename?: boolean; guardedEdits?: boolean };
 const network = Symbol('network');
 
 export class SharedSession {
@@ -103,6 +136,7 @@ export class SharedSession {
   readonly link: SessionLink;
   state: SessionState = { status: 'connecting', title: '', dirty: false, people: 0, invites: { edit: null, read: null } };
   private changed: (s: SessionState) => void;
+  private readonly displayName: string;
   private wire?: Wire;
   private epoch = 0;
   private retry = 0;
@@ -111,12 +145,20 @@ export class SharedSession {
   private queue: Uint8Array[] = [];
   private seq = 0;
   private inFlight = 0;
+  private attachmentRequest = 0;
+  private attachmentReplies = new Map<number, (data?: string, error?: string) => void>();
+  private attachmentCache = new Map<string, Promise<Blob>>();
+  readonly localFileEdit = Symbol('local attachment link');
+  readonly confirmedEdit = Symbol('confirmed local edit');
+  private editRequest = 0;
+  private editReplies = new Map<number, (error?: string) => void>();
 
-  constructor(link: SessionLink, changed: (s: SessionState) => void) {
+  constructor(link: SessionLink, changed: (s: SessionState) => void, displayName: string) {
     this.link = link;
     this.changed = changed;
+    this.displayName = displayName;
     this.doc.on('update', (update: Uint8Array, origin: unknown) => {
-      if (origin === network) return;
+      if (origin === network || origin === this.confirmedEdit) return;
       this.set({ dirty: true });
       if (this.state.status === 'online') { this.queue.push(update); this.flush(); }
     });
@@ -142,17 +184,22 @@ export class SharedSession {
     const data = this.queue.length === 1 ? this.queue[0] : Y.mergeUpdates(this.queue);
     this.queue = [];
     this.inFlight = ++this.seq;
-    this.send({ type: 'update', seq: this.inFlight, data: toBase64(data) });
+    this.send({ type: 'update', seq: this.inFlight, data: encodeBase64(data) });
   }
 
   private receive(m: ServerMessage) {
     switch (m.type) {
       case 'denied': this.disconnected(4403); break;
-      case 'rejected': this.disconnected(4400); break;
+      case 'rejected': {
+        const limit = this.state.maxTextBytes ?? legacyTextBytes;
+        const rejection = m.reason ?? (this.state.dirty && new TextEncoder().encode(this.body.toString()).length > limit ? 'text-limit' : undefined);
+        this.set({ rejection });
+        this.disconnected(4400); break;
+      }
       case 'ready': {
         Y.applyUpdate(this.doc, fromBase64(m.state), network);
         this.retry = 0;
-        this.set({ status: 'online', role: m.role, title: m.title, invites: m.invites ?? { edit: null, read: null } });
+        this.set({ status: 'online', role: m.role, title: m.title, rename: m.rename === true, maxTextBytes: serviceTextLimit(m.maxTextBytes), guardedEdits: m.guardedEdits === true, attachments: m.attachments, invites: m.invites ?? { edit: null, read: null } });
         this.awareness.setLocalStateField('user', m.user);
         if (this.state.dirty && m.role !== 'read') {
           this.queue.push(Y.encodeStateAsUpdate(this.doc, fromBase64(m.vector)));
@@ -160,7 +207,8 @@ export class SharedSession {
         }
         break;
       }
-      case 'update': Y.applyUpdate(this.doc, fromBase64(m.data), network); break;
+      case 'update': Y.applyUpdate(this.doc, fromBase64(m.data), m.author === this.doc.clientID && this.editReplies.has(m.request ?? -1) ? this.confirmedEdit : network); break;
+      case 'replace-result': this.editReplies.get(m.request)?.(m.error); break;
       case 'ack':
         if (m.seq === this.inFlight) {
           this.inFlight = 0;
@@ -179,6 +227,9 @@ export class SharedSession {
         break;
       }
       case 'gone': removeAwarenessStates(this.awareness, [m.client], network); break;
+      case 'title': this.set({ title: m.title }); break;
+      case 'attachments': this.set({ attachments: m.attachments }); break;
+      case 'attachment-result': this.attachmentReplies.get(m.request)?.(m.data, m.error); break;
       case 'invites': this.set({ invites: m.invites }); break;
     }
   }
@@ -189,7 +240,7 @@ export class SharedSession {
     this.set({ status: this.state.role ? 'offline' : 'connecting' });
     let lastSeen = Date.now();
     this.heartbeat = setInterval(() => {
-      if (Date.now() - lastSeen > (this.state.status === 'online' ? 35000 : 12000)) this.disconnected();
+      if (Date.now() - lastSeen > (this.state.status === 'online' ? 35000 : this.wire ? transferTimeout : 12000)) this.disconnected();
       else if (this.state.status === 'online') this.send({ type: 'ping' });
     }, 5000);
     void connectWire(this.link.origin, m => {
@@ -200,7 +251,8 @@ export class SharedSession {
       if (this.epoch !== epoch) { wire.close(); return; }
       this.wire = wire;
       const { mode, room, token } = this.link;
-      this.send({ type: 'join', mode, room, token, client: this.doc.clientID, ...transportConsent(this.link) });
+      this.send({ type: 'join', mode, room, token, client: this.doc.clientID,
+        ...(this.displayName && { displayName: this.displayName }), ...transportConsent(this.link) });
     }).catch(() => { if (this.epoch === epoch) this.disconnected(); });
   }
 
@@ -208,8 +260,102 @@ export class SharedSession {
     if (this.state.role === 'owner' && this.state.status === 'online') this.send({ type: 'invite', role, action });
   }
 
+  private requestAttachment(message: object) {
+    return new Promise<string | undefined>((resolve, reject) => {
+      if (this.state.status !== 'online' || !this.state.attachments) { reject(new Error(t('请连接支持附件的协作服务。'))); return; }
+      const request = ++this.attachmentRequest;
+      const timer = setTimeout(() => finish(undefined, 'offline'), transferTimeout);
+      const finish = (data?: string, error?: string) => {
+        clearTimeout(timer);
+        this.attachmentReplies.delete(request);
+        if (error) {
+          const messages: Record<string, string> = { conflict: '此路径已有不同的附件。', limit: '附件超过单文件或文档附件总额。', missing: '此附件未共享。', readonly: '只读成员不能上传附件。', offline: '附件传输中断，连接后可重试。' };
+          reject(new Error(t(messages[error] ?? '附件格式或路径无效。')));
+        } else resolve(data);
+      };
+      this.attachmentReplies.set(request, finish);
+      this.send({ ...message, request });
+    });
+  }
+
+  async uploadAttachment(path: string, file: File) {
+    if (this.state.role === 'read') throw new Error(t('只读成员不能上传附件。'));
+    if (!file.size || file.size > maxAttachmentBytes) throw new Error(t('请选择 1 字节至 10 MiB 的附件。'));
+    const data = encodeBase64(new Uint8Array(await file.arrayBuffer()));
+    await this.requestAttachment({ type: 'attachment-put', path, data });
+  }
+
+  insertAttachmentLink(path: string, target?: SharedRange) {
+    const asset = this.state.attachments?.find(a => a.path === path);
+    if (!asset || this.state.status !== 'online' || this.state.role === 'read') throw new Error(t('附件传输中断，连接后可重试。'));
+    const at = target ? resolveSharedRange(this.body, target)?.from : this.body.length;
+    if (at === undefined) throw new Error(t('目标内容已变化。请重新选择并生成建议。'));
+    const reference = '\n\n' + attachmentMarkdown(asset) + (target ? '\n\n' : '');
+    const encoder = new TextEncoder();
+    if (encoder.encode(this.body.toString()).length + encoder.encode(reference).length > (this.state.maxTextBytes ?? legacyTextBytes)) throw new Error(t('附件已共享，正文已满。可从附件列表下载。'));
+    this.doc.transact(() => this.body.insert(at, reference), this.localFileEdit);
+  }
+
+  getAttachment(asset: SharedAttachment) {
+    const cached = this.attachmentCache.get(asset.path);
+    if (cached) return cached;
+    const result = this.fetchAttachment(asset);
+    this.attachmentCache.set(asset.path, result);
+    void result.catch(() => { if (this.attachmentCache.get(asset.path) === result) this.attachmentCache.delete(asset.path); });
+    return result;
+  }
+
+  private async fetchAttachment(asset: SharedAttachment) {
+    const data = await this.requestAttachment({ type: 'attachment-get', path: asset.path });
+    if (!data || data.length !== Math.ceil(asset.size / 3) * 4 || asset.size > maxAttachmentBytes) throw new Error(t('附件格式或路径无效。'));
+    return new Blob([new Uint8Array(fromBase64(data))], { type: asset.mime });
+  }
+
+  async downloadAttachment(asset: SharedAttachment) {
+    const blob = await this.getAttachment(asset);
+    const name = attachmentFilename(asset.path);
+    if ('__TAURI_INTERNALS__' in window) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('export_shared_attachment', { name, data: encodeBase64(new Uint8Array(await blob.arrayBuffer())) });
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  async replaceRange(target: SharedRange, replacement: string) {
+    if (this.state.role === 'read') throw new Error(t('只读'));
+    if (!this.state.guardedEdits || this.state.status !== 'online' || this.state.dirty) throw new Error(t('请先连接新版服务并等待正文同步。'));
+    return this.requestEdit({ type: 'replace-range', ...target, replacement });
+  }
+
+  async rename(previous: string, title: string) {
+    if (this.state.role !== 'owner' || !this.state.rename || this.state.status !== 'online') throw new Error(t('请先连接新版服务并等待正文同步。'));
+    return this.requestEdit({ type: 'rename', previous, title });
+  }
+
+  private requestEdit(message: object) {
+    return new Promise<void>((resolve, reject) => {
+      const request = ++this.editRequest;
+      const timer = setTimeout(() => finish('offline'), transferTimeout);
+      const finish = (reason?: string) => {
+        clearTimeout(timer); this.editReplies.delete(request);
+        const errors: Record<string, string> = { conflict: '目标内容已变化。请重新选择并生成建议。', 'title-changed': '文档名称已变化。请重新打开并核对。', 'invalid-title': '请输入 1 至 100 个字符的文档名称。', readonly: '只读', 'range-limit': '该编辑范围过大，请缩小选区。',
+          'text-limit': '共享正文不能超过 10 MiB（UTF-8）。', 'history-limit': '协作历史已达上限。请导出正文并创建新的共享副本。' };
+        if (reason) reject(new Error(t(errors[reason] ?? '连接中断，请重连后核对正文。'))); else resolve();
+      };
+      this.editReplies.set(request, finish);
+      this.send({ ...message, request });
+    });
+  }
+
   private resetWire() {
     this.epoch++;
+    for (const finish of this.attachmentReplies.values()) finish(undefined, 'offline');
+    for (const finish of this.editReplies.values()) finish('offline');
+    this.attachmentCache.clear();
     clearTimeout(this.timer);
     clearInterval(this.heartbeat);
     this.wire?.close();

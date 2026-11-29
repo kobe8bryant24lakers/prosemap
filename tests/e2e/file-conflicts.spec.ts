@@ -85,7 +85,8 @@ for (const saveAs of [false, true]) {
     await expect(page.locator('.mermaid-workbench')).toHaveCount(0);
     await expect(page.locator('.preview-pane .mermaid-svg svg')).toContainText('SYNTHETIC_NEW_GRAPH');
     await page.keyboard.press(`${mod}+s`);
-    await page.getByRole('button', { name: '另存为', exact: true }).click();
+    await page.keyboard.press(`${mod}+Shift+s`);
+    await expect(page.getByRole('button', { name: '另存为', exact: true })).toBeDisabled();
     expect(await page.evaluate(() => (window as any).__saveAcceptance.requests.length)).toBe(1);
     await releaseSave(page);
     const destination = saveAs ? '/acceptance/SYNTHETIC_large_copy.md' : '/acceptance/SYNTHETIC_large_save.md';
@@ -184,8 +185,10 @@ test('save snapshots once, ignores duplicate save actions, and leaves edits made
   await waitForSave(page);
   await appendText(page, '保存期间');
   await page.keyboard.press(`${mod}+s`);
-  await page.getByRole('button', { name: '保存', exact: true }).click();
-  await page.getByRole('button', { name: '另存为', exact: true }).click();
+  await page.keyboard.press(`${mod}+Shift+s`);
+  // Both controls intentionally stay disabled until this test releases the save.
+  await expect(page.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '另存为', exact: true })).toBeDisabled();
   expect(await page.evaluate(() => (window as any).__saveAcceptance.requests.length)).toBe(1);
   expect(await diskContent(page)).toBe(original);
   await releaseSave(page);

@@ -175,7 +175,40 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Build and verify universal macOS Preview
+        run: bash scripts/package-macos-preview.sh
+
+      - name: Upload universal macOS Preview
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: artifacts/macos-preview
+        run: |
+          set -euo pipefail
+          shasum -a 256 -c SHA256SUMS-macOS-Preview.txt
+          dmg="ProseMap-macOS-Preview-universal-$GITHUB_REF_NAME.dmg"
+          gh release upload "$GITHUB_REF_NAME" "$dmg" SHA256SUMS-macOS-Preview.txt --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Check production signing configuration
+        id: production
+        shell: bash
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$APPLE_SIGNING_IDENTITY" ]]; then
+            echo 'sign=true' >> "$GITHUB_OUTPUT"
+          elif [[ -n "$APPLE_CERTIFICATE" || -n "$APPLE_CERTIFICATE_PASSWORD" ]]; then
+            echo 'A configured production certificate requires a Developer ID Application signing identity.' >&2
+            exit 1
+          else
+            echo 'sign=false' >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build universal macOS application and DMG
+        if: steps.production.outputs.sign == 'true'
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -185,6 +218,7 @@ jobs:
           npm run desktop:build -- --target universal-apple-darwin --bundles app,dmg
 
       - name: Normalize and verify macOS assets
+        if: steps.production.outputs.sign == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -227,6 +261,7 @@ jobs:
           printf '%s  %s\n' "$hash" "$(basename "$dmg_target")" > artifacts/SHA256SUMS-macOS.txt
 
       - name: Add macOS assets to the GitHub pre-release
+        if: steps.production.outputs.sign == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

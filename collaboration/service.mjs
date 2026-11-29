@@ -4,7 +4,10 @@ import { createReadStream, readdirSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 import * as Y from 'yjs';
-import { RoomStore, MAX_STATE } from './store.mjs';
+import { RoomStore, DocumentLimitError } from './store.mjs';
+import { normalizeDisplayName } from '../lib/collaboration-display-name.ts';
+import { fragmentBytes, maxReplyBytes, maxRequestBytes, maxSharedStateBytes, maxSharedTextBytes, transferTimeout } from '../lib/collaboration-limits.ts';
+import { validAttachmentPath } from '../lib/collaboration-attachments.ts';
 import { collaborationProtocol, collaborationService, isLocalAddress, serviceOrigin, socketUrl } from '../lib/collaboration-address.ts';
 
 const colors = ['#365f9d', '#963e58', '#33765d', '#785698', '#925d24', '#2e7385'];
@@ -53,15 +56,24 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
     connections.add(socket);
     socket.once('close', () => connections.delete(socket));
   });
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: 12 * 1024 * 1024, perMessageDeflate: false });
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: maxRequestBytes, perMessageDeflate: false });
   server.on('upgrade', (req, socket, head) => {
     if (!allowed(req) || req.url !== '/sync' || sockets.clients.size >= 256) { socket.destroy(); return; }
     sockets.handleUpgrade(req, socket, head, ws => sockets.emit('connection', ws));
   });
   const rooms = new Map();
   const send = (ws, message) => {
-    if (ws.bufferedAmount > 16 * 1024 * 1024) { ws.terminate(); return; }
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+    if (ws.readyState !== WebSocket.OPEN) return;
+    const json = JSON.stringify(message);
+    const size = Buffer.byteLength(json);
+    if (size > maxReplyBytes || ws.bufferedAmount + size > maxReplyBytes + maxRequestBytes) { ws.terminate(); return; }
+    if (size <= fragmentBytes) { ws.send(json); return; }
+    // Keep large replies a single text message, including for older native
+    // clients whose WebSocket implementation limits each incoming frame.
+    const bytes = Buffer.from(json);
+    for (let i = 0; i < bytes.length; i += fragmentBytes) {
+      ws.send(bytes.subarray(i, i + fragmentBytes), { binary: false, fin: i + fragmentBytes >= bytes.length });
+    }
   };
   const deny = ws => { send(ws, { type: 'denied' }); ws.close(4403, 'Access denied'); };
   const authorized = peer => peer.role === 'owner' || store.role(peer.room, peer.token) === peer.role;
@@ -78,7 +90,8 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
     let peer;
     let expires;
     let alive = true;
-    const authTimeout = setTimeout(() => ws.terminate(), 8000);
+    let authTimeout = setTimeout(() => ws.terminate(), 8000);
+    let uploading = false;
     ws.on('pong', () => { alive = true; });
     const heartbeat = setInterval(() => {
       if (!alive) { ws.terminate(); return; }
@@ -93,13 +106,31 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
         if (binary) { deny(ws); return; }
         const m = JSON.parse(raw.toString());
         if (!peer) {
+          if (uploading && m.type !== 'create') { deny(ws); return; }
           if (m.type === 'probe') {
-            send(ws, { type: 'service', service: collaborationService, protocol: collaborationProtocol, mode });
+            send(ws, { type: 'service', service: collaborationService, protocol: collaborationProtocol, mode, maxTextBytes: maxSharedTextBytes, attachments: true });
             ws.close(1000);
             return;
           }
           if (m.mode !== mode || (cleartext && (mode === 'lan' ? m.synthetic : m.allowPlaintext) !== true)) { deny(ws); return; }
+          if (m.type === 'prepare-create') {
+            if (!store.acceptsCreationKey(m.key)) { deny(ws); return; }
+            uploading = true;
+            clearTimeout(authTimeout);
+            authTimeout = setTimeout(() => ws.terminate(), transferTimeout);
+            send(ws, { type: 'upload-ready' });
+            return;
+          }
           if (m.type === 'create') {
+            if (uploading) {
+              if (typeof m.markdownUtf8 !== 'string' || m.markdown !== undefined) { deny(ws); return; }
+              if (m.markdownUtf8.length > 4 * Math.ceil(maxSharedTextBytes / 3)) throw new DocumentLimitError('text-limit');
+              const bytes = Buffer.from(m.markdownUtf8, 'base64');
+              if (bytes.length > maxSharedTextBytes) throw new DocumentLimitError('text-limit');
+              if (bytes.toString('base64') !== m.markdownUtf8) { deny(ws); return; }
+              m.markdown = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+              m.key = store.createKey;
+            }
             if (store.create(m)) { send(ws, { type: 'created' }); ws.close(1000); }
             else deny(ws);
             return;
@@ -108,7 +139,7 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
           if (!role || !validId(m.client)) { deny(ws); return; }
           const members = rooms.get(m.room) ?? new Map();
           if (members.size >= 64 || Array.from(members.values()).some(p => p.client === m.client)) { ws.close(1013, 'Retry later'); return; }
-          const user = { name: 'P' + String(m.client).slice(-5), color: colors[m.client % colors.length] };
+          const user = { name: normalizeDisplayName(m.displayName) || 'P' + String(m.client).slice(-5), color: colors[m.client % colors.length] };
           peer = { room: m.room, token: m.token, role, client: m.client, user, clock: 0, cursor: null };
           clearTimeout(authTimeout);
           if (role !== 'owner') {
@@ -119,7 +150,7 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
           members.set(ws, peer);
           rooms.set(m.room, members);
           const { title, state } = store.snapshot(m.room);
-          send(ws, { type: 'ready', role, title, state: Buffer.from(state).toString('base64'),
+          send(ws, { type: 'ready', role, title, rename: true, guardedEdits: true, maxTextBytes: maxSharedTextBytes, attachments: store.attachments(m.room), state: Buffer.from(state).toString('base64'),
             vector: Buffer.from(Y.encodeStateVectorFromUpdate(state)).toString('base64'), user,
             invites: role === 'owner' ? store.invitations(m.room) : undefined });
           for (const other of members.values()) {
@@ -132,7 +163,8 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
         const room = peer.room;
         if (m.type === 'ping') { send(ws, { type: 'pong' }); }
         else if (m.type === 'update' && peer.role !== 'read') {
-          if (typeof m.data !== 'string' || m.data.length > Math.ceil(MAX_STATE / 3) * 4 || !Number.isSafeInteger(m.seq)) { deny(ws); return; }
+          if (typeof m.data !== 'string' || !Number.isSafeInteger(m.seq)) { deny(ws); return; }
+          if (m.data.length > Math.ceil(maxSharedStateBytes / 3) * 4) throw new DocumentLimitError('history-limit');
           const bytes = Buffer.from(m.data, 'base64');
           if (!bytes.length || bytes.toString('base64') !== m.data || !store.apply(room, bytes)) { send(ws, { type: 'rejected' }); ws.close(4400); return; }
           broadcast(room, { type: 'update', data: m.data }, ws);
@@ -142,14 +174,50 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
           peer.cursor = m.cursor == null ? null : { anchor: cursorPoint(m.cursor.anchor), head: cursorPoint(m.cursor.head) };
           peer.clock = m.clock;
           broadcast(room, presence(peer), ws);
+        } else if (m.type === 'rename' && validId(m.request)) {
+          const reply = { type: 'replace-result', request: m.request };
+          if (peer.role !== 'owner') { send(ws, { ...reply, error: 'readonly' }); return; }
+          if (typeof m.previous !== 'string' || m.previous.length > 100 || typeof m.title !== 'string' || !m.title.trim() || m.title.length > 100 || /[\p{Cc}\p{Bidi_Control}]/u.test(m.title)) {
+            send(ws, { ...reply, error: 'invalid-title' }); return;
+          }
+          const title = m.title.trim();
+          if (!store.rename(room, m.previous, title)) { send(ws, { ...reply, error: 'title-changed' }); return; }
+          broadcast(room, { type: 'title', title });
+          send(ws, reply);
+        } else if (m.type === 'replace-range' && validId(m.request)) {
+          const reply = { type: 'replace-result', request: m.request };
+          if (peer.role === 'read') { send(ws, { ...reply, error: 'readonly' }); return; }
+          if (typeof m.original !== 'string' || typeof m.replacement !== 'string' || m.original.length > 100000 || m.replacement.length > 200000) {
+            send(ws, { ...reply, error: 'range-limit' }); return;
+          }
+          try {
+            const diff = store.replaceRange(room, { original: m.original, from: cursorPoint(m.from), to: cursorPoint(m.to) }, m.replacement);
+            if (!diff) { send(ws, { ...reply, error: 'conflict' }); return; }
+            broadcast(room, { type: 'update', data: Buffer.from(diff).toString('base64'), author: peer.client, request: m.request });
+            send(ws, reply);
+          } catch (error) {
+            send(ws, { ...reply, error: error instanceof DocumentLimitError ? error.reason : 'conflict' });
+          }
+        } else if ((m.type === 'attachment-get' || m.type === 'attachment-put') && validId(m.request)) {
+          const result = { type: 'attachment-result', request: m.request };
+          if (!validAttachmentPath(m.path)) { send(ws, { ...result, error: 'invalid' }); return; }
+          if (m.type === 'attachment-get') {
+            const bytes = store.attachment(room, m.path);
+            send(ws, bytes ? { ...result, data: Buffer.from(bytes).toString('base64') } : { ...result, error: 'missing' });
+          } else {
+            if (peer.role === 'read') { send(ws, { ...result, error: 'readonly' }); return; }
+            const error = store.putAttachment(room, m.path, m.data);
+            if (!error) broadcast(room, { type: 'attachments', attachments: store.attachments(room) });
+            send(ws, { ...result, error });
+          }
         } else if (m.type === 'invite' && peer.role === 'owner' && ['issue', 'revoke'].includes(m.action) && ['read', 'edit'].includes(m.role)) {
           store.changeInvitation(room, m.role, m.action === 'issue');
           for (const [other, member] of rooms.get(room)) if (member.role === m.role) deny(other);
           broadcast(room, { type: 'invites', invites: store.invitations(room) }, null, true);
         } else { deny(ws); }
-      } catch {
+      } catch (error) {
         // Keep user text, credentials and filesystem details out of diagnostics.
-        send(ws, { type: 'rejected' });
+        send(ws, { type: 'rejected', reason: error instanceof DocumentLimitError ? error.reason : undefined });
         ws.close(4400, 'Request rejected');
       }
     });

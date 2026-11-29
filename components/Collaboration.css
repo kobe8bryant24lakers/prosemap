@@ -54,6 +54,35 @@
 .collab-recovery { border-top: 1px solid var(--line); padding-top: 12px; }
 .collab-recovery summary { cursor: pointer; font-weight: 600; }
 .collab-recovery p { margin-top: 8px; }
+.shared-file-options summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+.shared-file-options > p, .shared-reference-files { margin-block: 8px; }
+.shared-reference-files { display: grid; gap: 10px; max-height: 220px; overflow: auto; overflow-wrap: anywhere; }
+.shared-file-options input[type=file], .collab-fields input[type=file] { padding: 5px; height: auto; }
+.shared-asset-list { list-style: none; padding: 0; margin: 0; }
+.shared-asset-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-block: 7px; overflow-wrap: anywhere; }
+.shared-asset-list small, .shared-file-preview small, .shared-file-preview img { display: block; }
+.shared-file-preview button { background: transparent; border: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.shared-ai-dialog { width: min(100%, 650px); }
+.shared-ai-source { max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.shared-ai-dialog textarea { width: 100%; min-height: 64px; resize: vertical; padding: 8px; border: 1px solid var(--line-strong); border-radius: 6px; }
+.shared-workspace[hidden] { display: none; }
+.shared-editor-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.shared-editing-area { min-height: 0; flex: 1; display: flex; position: relative; }
+.shared-editing-area .document-outline { width: min(220px, 28vw); flex: none; }
+.shared-editor-options, .shared-view-options { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; }
+.shared-editor-options { padding: 4px 12px; border-bottom: 1px solid var(--line); }
+.shared-editor-options > button, .shared-view-options button { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding-inline: 7px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-size: var(--font-caption); }
+.shared-editor-options button[aria-pressed=true] { color: var(--accent); background: var(--paper-deep); }
+.shared-editor-options .model-switcher { width: auto; max-width: min(220px, 60vw); margin-left: auto; }
+.shared-editor-stats { padding: 3px 12px; font-size: var(--font-caption); color: var(--muted); }
+.shared-panes { min-width: 0; }
+.shared-panes[data-layout=editor], .shared-panes[data-layout=preview] { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.shared-panes[data-layout=editor] .preview-pane, .shared-panes[data-layout=preview] .editor-pane { display: none; }
+.shared-workspace:has(.shared-editor-shell[data-focus=true]) :is(.shared-header,.shared-subbar,.shared-footer) { display: none; }
+@media (max-width: 680px) {
+  .shared-editing-area .document-outline { position: absolute; inset: 0 auto 0 0; width: min(260px, 85vw); z-index: 4; background: var(--white); }
+  .shared-workspace .editor-header { flex-wrap: wrap; }
+}
 @media (max-width: 680px) {
   .shared-header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
   .shared-identity { order: 1; flex-basis: 100%; }
@@ -62,3 +91,6 @@
   .shared-panes .editor-pane { border-bottom: 1px solid var(--line); border-right: 0; }
   .collab-fields, .collab-dialog > header, .collab-dialog footer { padding-inline: 16px; }
 }
+
+.room-title { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 8px; align-items: end; }
+.room-title small { grid-column: 1 / -1; }

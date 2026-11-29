@@ -210,9 +210,11 @@ button:not(:disabled):active { filter: brightness(.96); }
 .markdown-body pre { margin: 22px 0; overflow: auto; padding: 18px 20px; border: 1px solid #343d4b; border-radius: 12px; background: #242933; box-shadow: 0 10px 24px rgb(22 43 33 / 9%); }
 .markdown-body pre code { padding: 0; border: 0; background: transparent; color: #e3e8f0; font-size: var(--font-ui); }
 .markdown-body pre code.language-json { tab-size: 2; }
-.markdown-body table { width: 100%; margin: 22px 0; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: var(--font-ui); }
+.preview-table-scroll { margin: 22px 0; overflow-x: auto; }
+.preview-table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.markdown-body table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: var(--font-ui); }
 .markdown-body th, .markdown-body td { padding: 10px 13px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; }
-.markdown-body th { background: var(--paper-deep); color: var(--ink-soft); font-size: var(--font-ui); font-weight: 750; letter-spacing: .02em; }
+.markdown-body th { background: var(--paper-deep); color: var(--ink-soft); font-size: var(--font-ui); font-weight: 750; letter-spacing: .02em; overflow-wrap: break-word; }
 .markdown-body tr:last-child td { border-bottom: 0; }
 .markdown-body th:last-child, .markdown-body td:last-child { border-right: 0; }
 .preview-empty { height: 100%; min-height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); text-align: center; }
@@ -656,6 +658,7 @@ button:not(:disabled):active { filter: brightness(.96); }
 .focus-mode .editor-surface { width: min(100%, 80ch); margin-inline: auto; font-size: 16px; }
 .focus-mode .cm-editor { font-size: 16px; }
 .focus-mode .cm-scroller { padding-block: clamp(26px, 6vh, 56px) 20vh; line-height: 1.9; }
+:is(.focus-mode, .shared-editor-shell[data-focus=true]) .editor-surface .cm-scroller { overflow-x: hidden; }
 .focus-mode .cm-content { padding-inline: 22px; }
 .focus-mode .cm-gutters { display: none; }
 .focus-mode .cm-activeLine { background: transparent; }

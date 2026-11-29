@@ -65,7 +65,7 @@
 | Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.17.0/ProseMap-Linux-x64-v0.17.0.AppImage) · [DEB 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.17.0/ProseMap-Linux-x64-v0.17.0.deb)。原生 Linux 运行验收尚未完成。 |
 | macOS · Apple Silicon 和 Intel | [下载通用预览版 DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.17.0/ProseMap-macOS-Preview-universal-v0.17.0.dmg)。**ProseMap Preview** 使用临时签名，未经 Apple 公证。模型密钥仅在本次运行有效。[安装说明](docs/guide.md#macos)。 |
 
-**自己托管共享写作服务**可下载 Windows x64 或 Linux x64 的独立服务端，内含 Node 和浏览器编辑器。解压、填写服务地址，运行包内启动脚本即可。[服务端下载与校验文件](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.17.0) · [服务端部署指南](docs/server/README.zh-CN.md)。
+**自己托管共享写作服务**可下载 Windows x64 或 Linux x64 的独立服务端，内含 Node 和浏览器编辑器。解压、填写服务地址，运行包内启动脚本即可。[服务端 v0.17.1 下载与校验文件](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.17.1) · [服务端部署指南](docs/server/README.zh-CN.md)。
 
 应用默认英文，点击 **EN / 中文** 可即时切换简体中文，不会改动文档内容。[版本页面](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.17.0)附有校验文件。移动端尚未实现。
 

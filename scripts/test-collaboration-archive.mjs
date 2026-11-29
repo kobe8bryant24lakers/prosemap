@@ -14,17 +14,22 @@ import WebSocket from 'ws';
 
 const windows = process.platform === 'win32';
 const platform = windows ? 'windows-x64' : 'linux-x64';
-const version = JSON.parse(await readFile(new URL('../package.json', import.meta.url))).version;
+const version = (await readFile(new URL('../collaboration/VERSION', import.meta.url), 'utf8')).trim();
 const filename = 'ProseMap-Server-' + (windows ? 'Windows' : 'Linux') + '-x64-v' + version + (windows ? '.zip' : '.tar.gz');
 const archive = resolve('artifacts/server', filename);
 const manifest = await readFile(resolve('artifacts/server', 'SHA256SUMS-server-' + platform + '.txt'), 'utf8');
 assert.equal(manifest.trim(), createHash('sha256').update(await readFile(archive)).digest('hex') + '  ' + filename);
+const previousVersion = '0.17.0';
+const previousArchive = resolve('artifacts/server-baseline', filename.replace('-v' + version, '-v' + previousVersion));
+const previousSha = windows ? 'b94c1dea661b1ec4c1c84ebf13d09c78b5c31bf8e8a58a5b1b8936aa90e80bc9'
+  : 'c5130fc2bea195983187ff04aab999ca4e0fe2c5ac56bee451bc350438f7a34b';
+assert.equal(createHash('sha256').update(await readFile(previousArchive)).digest('hex'), previousSha);
 const tmp = await mkdtemp(join(tmpdir(), 'ProseMap synthetic 合成 '));
 const syntheticHome = join(tmp, 'synthetic account');
 const data = join(syntheticHome, '.prosemap', 'collaboration', 'remote');
 let active, browser;
 
-async function extract(folder) {
+async function extract(folder, file = archive, release = version) {
   const dest = join(tmp, folder);
   await mkdir(dest);
   if (windows) {
@@ -32,12 +37,12 @@ async function extract(folder) {
     const psHome = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0');
     execFileSync(join(psHome, 'powershell.exe'), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
       'Expand-Archive -LiteralPath $env:PROSEMAP_TEST_ZIP -DestinationPath $env:PROSEMAP_TEST_DEST -ErrorAction Stop'], {
-      env: { ...process.env, PSModulePath: join(psHome, 'Modules'), PROSEMAP_TEST_ZIP: archive, PROSEMAP_TEST_DEST: dest },
+      env: { ...process.env, PSModulePath: join(psHome, 'Modules'), PROSEMAP_TEST_ZIP: file, PROSEMAP_TEST_DEST: dest },
     });
   } else {
-    execFileSync('tar', ['-xf', archive, '-C', dest]);
+    execFileSync('tar', ['-xf', file, '-C', dest]);
   }
-  const pack = join(dest, 'ProseMap-Server-v' + version);
+  const pack = join(dest, 'ProseMap-Server-v' + release);
   const node = join(pack, 'runtime', windows ? 'node.exe' : 'node');
   assert.equal(execFileSync(node, ['-p', 'process.version+" "+process.platform+" "+process.arch'], { encoding: 'utf8' }).trim(),
     'v22.23.5 ' + process.platform + ' x64');
@@ -55,7 +60,9 @@ async function freePort() {
 }
 
 async function start(pack, config, defaultData = false) {
-  await writeFile(join(pack, 'server.json'), JSON.stringify(config));
+  const configPath = join(pack, 'server.json');
+  if (config) await writeFile(configPath, JSON.stringify(config));
+  else config = JSON.parse(await readFile(configPath, 'utf8'));
   const env = { ...process.env, HOME: syntheticHome, USERPROFILE: syntheticHome };
   if (defaultData) delete env.PROSEMAP_DATA_DIR;
   else env.PROSEMAP_DATA_DIR = data;
@@ -104,6 +111,7 @@ const editor = page => page.locator('.shared-workspace .cm-content');
 const markdown = page => editor(page).evaluate(el => el.cmTile.root.view.state.doc.toString());
 async function joinEditor(page, invitation) {
   await page.goto(invitation);
+  await expect(page.getByRole('button', { name: 'Join session', exact: true })).toBeDisabled();
   await page.getByRole('checkbox', { name: /HTTP sends the document/ }).check();
   await page.getByRole('button', { name: 'Join session', exact: true }).click();
   await expect(editor(page)).toBeVisible();
@@ -114,20 +122,73 @@ async function typeAtEnd(page, text) {
   await page.keyboard.insertText(text);
 }
 
+async function share(owner, origin, key, body) {
+  await owner.goto(origin);
+  await owner.getByRole('button', { name: 'Settings', exact: true }).click();
+  await owner.getByRole('button', { name: 'Configure remote servers' }).click();
+  const settings = owner.getByRole('dialog', { name: 'Remote collaboration servers' });
+  await settings.getByLabel('Service address (HTTP or HTTPS)').fill(origin);
+  await expect(settings.getByText('ProseMap service online')).toBeVisible();
+  await settings.getByRole('button', { name: 'Save as default server' }).click();
+  await owner.getByRole('button', { name: 'Close model settings' }).click();
+  await owner.locator('.cm-content').fill(body);
+  await owner.getByRole('button', { name: 'Share this document' }).click();
+  await owner.getByLabel('Creation key').fill(key);
+  await expect(owner.getByRole('button', { name: 'Create shared copy' })).toBeDisabled();
+  await owner.getByRole('checkbox', { name: /HTTP sends the document/ }).check();
+  await owner.getByRole('button', { name: 'Create shared copy' }).click();
+  await owner.getByRole('button', { name: 'Manage invitations' }).click();
+  await owner.getByRole('button', { name: 'Create edit invitation' }).click();
+  const edit = await owner.getByRole('textbox', { name: 'Edit invitation', exact: true }).inputValue();
+  await owner.getByRole('button', { name: 'Create view invitation' }).click();
+  const read = await owner.getByRole('textbox', { name: 'View invitation', exact: true }).inputValue();
+  for (const link of [edit, read]) assert.equal(new URL(link).origin, origin);
+  await owner.getByRole('button', { name: 'Close', exact: true }).click();
+  return { edit, read };
+}
+
+async function verifyListener(host, port) {
+  let listeners;
+  if (windows) {
+    const table = execFileSync('netstat.exe', ['-ano'], { encoding: 'utf8' });
+    listeners = table.split(/\r?\n/).map(line => line.trim().split(/\s+/))
+      .filter(([protocol, local, , state]) => protocol === 'TCP' && local.endsWith(':' + port) && state === 'LISTENING')
+      .map(([, local]) => local.slice(0, local.lastIndexOf(':')));
+  } else {
+    const tables = await Promise.all(['tcp', 'tcp6'].map(name => readFile('/proc/net/' + name, 'utf8')));
+    listeners = tables.flatMap(table => table.trim().split('\n').slice(1))
+      .map(line => line.trim().split(/\s+/))
+      .filter(([, local, , state]) => state === '0A' && parseInt(local.split(':')[1], 16) === port)
+      .map(([, local]) => Buffer.from(local.split(':')[0], 'hex').reverse().join('.'));
+  }
+  assert.deepEqual(listeners, [host], 'Only the configured IPv4 interface may listen on the test port');
+}
+
 try {
+  const previous = await extract('previous release', previousArchive, previousVersion);
   const first = await extract('first install');
   const upgraded = await extract('second install');
   const port = await freePort();
-  const origin = 'http://127.0.0.1:' + port;
-  const config = { publicUrl: origin };
+  const local = 'http://127.0.0.1:' + port;
+  const origin = 'http://203.0.113.10:8787';
+  const advertisedHost = new URL(origin).host;
+  const config = { publicUrl: origin, listenHost: '192.168.1.100', listenPort: 8787, trustedHttp: true };
+  const privateAddress = 'http://' + config.listenHost + ':' + config.listenPort;
+  // Route the documentation address inside Chromium to the synthetic interface only.
+  const browserOptions = {
+    proxy: { server: privateAddress, bypass: new URL(origin).hostname },
+    args: ['--host-resolver-rules=MAP ' + advertisedHost + ' ' + new URL(privateAddress).host + ', EXCLUDE 127.0.0.1, MAP * ~NOTFOUND'],
+  };
   const packagedNode = join(first, 'runtime', windows ? 'node.exe' : 'node');
   const openDirectory = join(tmp, 'synthetic broad access');
+  await mkdir(syntheticHome);
   await mkdir(openDirectory);
   if (windows) execFileSync('icacls', [openDirectory, '/grant', '*S-1-1-0:(OI)(CI)RX'], { stdio: 'ignore' });
   else await chmod(openDirectory, 0o755);
-  const outsideEnv = { ...process.env };
+  const outsideEnv = { ...process.env, HOME: syntheticHome, USERPROFILE: syntheticHome };
   delete outsideEnv.PROSEMAP_DATA_DIR;
-  for (const invalid of [{ publicUrl: 'http://example.org:8787' }, { publicUrl: origin, listenHost: '0.0.0.0' },
+  for (const invalid of [{ publicUrl: 'http://example.org:8787' }, { ...config, trustedHttp: false },
+    { publicUrl: origin, trustedHttp: true }, { ...config, listenHost: '0.0.0.0' },
     { ...config, dataDir: first }, { ...config, dataDir: openDirectory }]) {
     const path = join(tmp, 'invalid config.json');
     await writeFile(path, JSON.stringify(invalid));
@@ -135,28 +196,57 @@ try {
       error => error.status === 1);
   }
   assert.deepEqual(await readdir(openDirectory), []);
-  await mkdir(syntheticHome);
-  await start(first, config, true);
+  await assert.rejects(stat(data), { code: 'ENOENT' });
+  const defaultOrigin = 'http://127.0.0.1:8787';
+  await start(previous, undefined, true);
   const key = (await readFile(join(data, 'create.key'), 'utf8')).trim();
   const keyTime = (await stat(join(data, 'create.key'))).mtimeMs;
+  browser = await chromium.launch();
+  const priorOwner = await browser.newPage();
+  const priorLinks = await share(priorOwner, defaultOrigin, key, '# Synthetic v0.17.0 document');
+  await typeAtEnd(priorOwner, ' Saved before upgrade.');
+  await expect(priorOwner.getByText('Saved to server', { exact: true })).toBeVisible();
+  const priorText = await markdown(priorOwner);
+  assert.ok(priorText.includes('Saved before upgrade.'));
+  await browser.close();
+  browser = undefined;
+  await stop();
+
+  await start(first, undefined, true);
+  await verifyListener('127.0.0.1', 8787);
+  assert.equal(await status(defaultOrigin), 200);
+  await probe('ws://127.0.0.1:8787/sync');
+  assert.ok((await readFile(join(data, 'create.key'), 'utf8')).trim() === key, 'The previous creation key must survive upgrade');
+  assert.equal((await stat(join(data, 'create.key'))).mtimeMs, keyTime);
+  browser = await chromium.launch();
+  const writer = await browser.newPage(), reader = await browser.newPage();
+  await joinEditor(writer, priorLinks.edit);
+  await joinEditor(reader, priorLinks.read);
+  await expect(editor(writer)).toHaveAttribute('aria-readonly', 'false');
+  await expect(editor(reader)).toHaveAttribute('aria-readonly', 'true');
+  await expect.poll(() => markdown(reader)).toBe(priorText);
+  await typeAtEnd(writer, ' Saved after upgrade.');
+  await expect.poll(() => markdown(reader)).toBe(priorText + ' Saved after upgrade.');
+  await browser.close();
+  browser = undefined;
+  await stop();
+  console.log('PASS previous public archive to new default launcher: original SQLite text, creation key, edit and read-only invitations.');
+
+  await start(first, config);
+  await verifyListener(config.listenHost, config.listenPort);
+  await assert.rejects(status(defaultOrigin), { code: 'ECONNREFUSED' });
   assert.match(key, /^[A-Za-z0-9_-]{43}$/);
   if (!windows) {
     for (const item of [data, join(data, 'create.key'), join(data, 'rooms.sqlite')]) assert.equal((await stat(item)).mode & 0o077, 0);
   }
-  assert.equal(await status(origin + '/'), 200);
-  await probe(origin.replace('http:', 'ws:') + '/sync');
-  browser = await chromium.launch();
+  assert.equal(await status(privateAddress), 404);
+  const publicHeaders = { headers: { host: advertisedHost } };
+  assert.equal(await status(privateAddress, publicHeaders), 200);
+  await probe(privateAddress.replace('http:', 'ws:') + '/sync', publicHeaders);
+  browser = await chromium.launch(browserOptions);
   const owner = await browser.newPage(), guest = await browser.newPage();
-  await owner.goto(origin);
-  await owner.locator('.cm-content').fill('# Synthetic package check\n\nShared synthetic paragraph.');
-  await owner.getByRole('button', { name: 'Share this document' }).click();
-  await owner.getByLabel('Creation key').fill(key);
-  await owner.getByRole('checkbox', { name: /HTTP sends the document/ }).check();
-  await owner.getByRole('button', { name: 'Create shared copy' }).click();
-  await owner.getByRole('button', { name: 'Manage invitations' }).click();
-  await owner.getByRole('button', { name: 'Create edit invitation' }).click();
-  const invitation = await owner.getByRole('textbox', { name: 'Edit invitation', exact: true }).inputValue();
-  await owner.getByRole('button', { name: 'Close', exact: true }).click();
+  const { edit: invitation } = await share(owner, origin, key, '# Synthetic package check\n\nShared synthetic paragraph.');
+  assert.equal(await owner.evaluate(() => window.isSecureContext), false);
   await joinEditor(guest, invitation);
   await expect(owner.getByText('2 online', { exact: true })).toBeVisible();
   await Promise.all([typeAtEnd(owner, ' Synthetic author edit.'), typeAtEnd(guest, ' 合成来宾编辑。')]);
@@ -175,14 +265,14 @@ try {
   await start(upgraded, config);
   assert.ok((await readFile(join(data, 'create.key'), 'utf8')).trim() === key, 'Creation key changed across restart');
   assert.equal((await stat(join(data, 'create.key'))).mtimeMs, keyTime);
-  browser = await chromium.launch();
+  browser = await chromium.launch(browserOptions);
   const restored = await browser.newPage();
   await joinEditor(restored, invitation);
   await expect.poll(() => markdown(restored)).toBe(saved);
   await browser.close();
   browser = undefined;
   await stop();
-  console.log('PASS extracted launcher, browser and WebSocket, two writers, persisted invitation and edits after replacement.');
+  console.log('PASS advertised http://203.0.113.10:8787 invitation, OS listener only on 192.168.1.100:8787, HTTP consent, two writers and restart.');
 
   const certFile = join(tmp, 'synthetic cert.pem'), keyFile = join(tmp, 'synthetic key.pem');
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
@@ -194,8 +284,8 @@ try {
   await stop();
   await start(upgraded, { publicUrl: 'https://collab.example.org', listenPort: port });
   const headers = { host: 'collab.example.org', 'x-forwarded-proto': 'https' };
-  assert.equal(await status(origin, { headers }), 200);
-  assert.equal(await status(origin, { headers: { host: 'collab.example.org' } }), 404);
+  assert.equal(await status(local, { headers }), 200);
+  assert.equal(await status(local, { headers: { host: 'collab.example.org' } }), 404);
   await probe('ws://127.0.0.1:' + port + '/sync', { headers });
   console.log('PASS direct HTTPS/WSS and loopback HTTPS reverse-proxy upstream.');
 } catch (error) {

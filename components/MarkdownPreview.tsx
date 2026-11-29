@@ -9,7 +9,8 @@ import { isDesktopRuntime } from '@/lib/ai-client';
 import { previewHeadingIds, isExternalPreviewLink, isRelativeFileLink } from '@/lib/preview-links';
 import { openRelativeFile } from '@/lib/local-desktop';
 import CodeBlock from './CodeBlock';
-import { FileText } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileText } from 'lucide-react';
+import { previewSections } from '@/lib/large-markdown-preview';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
@@ -33,7 +34,7 @@ const PreviewImg = ({ src, alt, title }: ImgHTMLAttributes<HTMLImageElement>) =>
   return <PreviewImage src={typeof src === 'string' ? src : undefined} alt={alt} title={title} documentPath={documentPath} />;
 };
 
-const PreviewContext = createContext<MarkdownPreviewProps>({ markdown: '' });
+const PreviewContext = createContext<MarkdownPreviewProps & { offset: number }>({ markdown: '', offset: 0 });
 
 const PreviewPre: Components['pre'] = ({ children, node }) => {
   const sourceLine = node?.properties.dataSourceLine;
@@ -49,7 +50,7 @@ const PreviewPre: Components['pre'] = ({ children, node }) => {
 };
 
 const PreviewCode: Components['code'] = ({ className, children, node, ...props }) => {
-  const { markdown, onEditMermaid, shared } = useContext(PreviewContext);
+  const { markdown, onEditMermaid, shared, offset } = useContext(PreviewContext);
   const language = /language-([^\s]+)/.exec(className ?? '')?.[1]?.toLowerCase();
   const value = String(children).replace(/\n$/, '');
   if (language === 'mermaid') {
@@ -59,8 +60,8 @@ const PreviewCode: Components['code'] = ({ className, children, node, ...props }
     }
     const from = node?.position?.start.offset;
     const to = node?.position?.end.offset;
-    const target = typeof from === 'number' && typeof to === 'number'
-      ? createMermaidTarget(markdown, from, to, value)
+    const target = onEditMermaid && typeof from === 'number' && typeof to === 'number'
+      ? createMermaidTarget(markdown, offset + from, offset + to, value)
       : null;
     return (
       <MermaidDiagram
@@ -78,7 +79,12 @@ const PreviewCode: Components['code'] = ({ className, children, node, ...props }
 function MarkdownPreview({ markdown, documentPath, onEditMermaid, shared }: MarkdownPreviewProps) {
   useLocale();
   const [linkError, setLinkError] = useState('');
-  const context = useMemo(() => ({ markdown, documentPath, onEditMermaid, shared }), [markdown, documentPath, onEditMermaid, shared]);
+  const sections = useMemo(() => previewSections(markdown), [markdown]);
+  const [selected, setSelected] = useState(0);
+  const page = Math.min(selected, sections.length - 1);
+  const { offset, linesBefore } = sections[page];
+  const visible = markdown.slice(offset, sections[page + 1]?.offset);
+  const context = useMemo(() => ({ markdown, documentPath, onEditMermaid, shared, offset }), [markdown, documentPath, onEditMermaid, shared, offset]);
   if (!markdown.trim()) {
     return (
       <div className="preview-empty">
@@ -142,8 +148,12 @@ function MarkdownPreview({ markdown, documentPath, onEditMermaid, shared }: Mark
   };
 
   return (
-    <PreviewContext.Provider value={context}><article className="markdown-body">
-      <>{linkError && <div className="preview-link-error" role="alert">{uiMessage(linkError)}</div>}<ReactMarkdown remarkPlugins={[remarkGfm, relativeFileLinks, previewLineBreaks]} skipHtml={shared} rehypePlugins={shared ? [previewHtmlSanitize, previewHeadingIds, previewSourceLines] : [rehypeRaw, previewHtmlSanitize, previewHeadingIds, previewSourceLines]} components={components}>{markdown}</ReactMarkdown></>
+    <PreviewContext.Provider value={context}>{sections.length > 1 && <nav className="preview-pagination" aria-label={t('分段预览')}>
+      <button className="icon-button" disabled={page === 0} aria-label={t('上一段预览')} onClick={() => setSelected(page - 1)}><ChevronLeft size={16}/></button>
+      <span>{t('分段预览 {0} / {1}', page + 1, sections.length)}</span>
+      <button className="icon-button" disabled={page === sections.length - 1} aria-label={t('下一段预览')} onClick={() => setSelected(page + 1)}><ChevronRight size={16}/></button>
+    </nav>}<article className="markdown-body">
+      <>{linkError && <div className="preview-link-error" role="alert">{uiMessage(linkError)}</div>}<ReactMarkdown remarkPlugins={[remarkGfm, relativeFileLinks, previewLineBreaks]} skipHtml={shared} rehypePlugins={[...(shared ? [] : [rehypeRaw]), previewHtmlSanitize, [previewHeadingIds, linesBefore], [previewSourceLines, linesBefore]]} components={components}>{visible}</ReactMarkdown></>
     </article></PreviewContext.Provider>
   );
 }

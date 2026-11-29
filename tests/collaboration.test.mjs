@@ -10,6 +10,8 @@ import { get } from 'node:http';
 import { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { startService } from '../collaboration/service.mjs';
+import { RoomStore } from '../collaboration/store.mjs';
+import { maxSharedStateBytes, maxSharedTextBytes } from '../lib/collaboration-limits.ts';
 import { standaloneEndpoint } from '../collaboration/standalone-endpoint.mjs';
 import { normalizeDisplayName } from '../lib/collaboration-display-name.ts';
 import { isLocalAddress, parseSessionLink, serviceOrigin, sessionUrl, socketUrl } from '../lib/collaboration-address.ts';
@@ -21,6 +23,31 @@ test('optional cursor names normalize Unicode and bound the displayed text', () 
   for (const invalid of ['界'.repeat(33), 'Demo\u202eName', '\u200d', {}, undefined]) {
     assert.equal(normalizeDisplayName(invalid), undefined);
   }
+});
+
+test('the durable text and Yjs history limits reject overflow atomically', () => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-limits-'));
+  const store = new RoomStore(root);
+  const doc = new Y.Doc();
+  try {
+    const room = randomBytes(16).toString('hex');
+    const base = { key: store.createKey, room, token: randomBytes(32).toString('base64url'), title: 'Synthetic escaped text' };
+    // Escaped JSON for this legal UTF-8 body would exceed the message limit.
+    const body = '\u0001'.repeat(maxSharedTextBytes - 7) + '界📖';
+    assert.equal(Buffer.byteLength(body), maxSharedTextBytes);
+    assert.throws(() => store.create({ ...base, markdown: body + '!' }), { reason: 'text-limit' });
+    assert.equal(store.snapshot(room), undefined);
+    assert.ok(store.create({ ...base, markdown: body }));
+    Y.applyUpdate(doc, store.snapshot(room).state);
+    assert.equal(doc.getText('markdown').toString() === body, true);
+    const vector = Y.encodeStateVector(doc);
+    doc.getText('markdown').insert(0, '!');
+    assert.throws(() => store.apply(room, Y.encodeStateAsUpdate(doc, vector)), { reason: 'text-limit' });
+    assert.throws(() => store.apply(room, new Uint8Array(maxSharedStateBytes + 1)), { reason: 'history-limit' });
+    const restored = new Y.Doc();
+    try { Y.applyUpdate(restored, store.snapshot(room).state); assert.equal(restored.getText('markdown').toString() === body, true); }
+    finally { restored.destroy(); }
+  } finally { doc.destroy(); store.db.close(); rmSync(root, { recursive: true, force: true }); }
 });
 
 test('remote invitations preserve the chosen transport and LAN plaintext requires a private address and synthetic mode', () => {
@@ -139,11 +166,35 @@ async function verifyRoomPermissions(t, mode, externalOrigin) {
   }
   const probe = await socket();
   probe.send({ type: 'probe' });
-  assert.deepEqual(await probe.next('service'), { type: 'service', service: 'prosemap-collaboration', protocol: 1, mode });
+  assert.deepEqual(await probe.next('service'), { type: 'service', service: 'prosemap-collaboration', protocol: 1, mode, maxTextBytes: 10 * 1024 * 1024 });
   await (await create(a, service.createKey, {})).next('denied');
   await (await create(a, service.createKey, wrongConsent)).next('denied');
   await (await create(a, 'synthetic-invalid-credential')).next('denied');
   await joinRoom(a, 'denied');
+  if (externalOrigin) {
+    const large = creds();
+    const bytes = Buffer.alloc(maxSharedTextBytes, 1);
+    bytes.write('合成\n');
+    const prepare = { type: 'prepare-create', mode, ...consent, key: service.createKey };
+    const unauthorized = await socket();
+    unauthorized.send({ ...prepare, key: 'synthetic-invalid' });
+    await unauthorized.next('denied');
+    for (const over of [true, false]) {
+      const upload = await socket();
+      upload.send(prepare);
+      await upload.next('upload-ready');
+      const data = over ? Buffer.concat([bytes, Buffer.from('!')]) : bytes;
+      upload.send({ type: 'create', mode, ...consent, ...large, title: 'Synthetic escaped UTF-8', markdownUtf8: data.toString('base64') });
+      if (over) assert.equal((await upload.next('rejected')).reason, 'text-limit');
+      else await upload.next('created');
+    }
+    const [, reply] = await joinRoom(large);
+    const doc = new Y.Doc();
+    try {
+      Y.applyUpdate(doc, Buffer.from(reply.state, 'base64'));
+      assert.ok(Buffer.from(doc.getText('markdown').toString()).equals(bytes));
+    } finally { doc.destroy(); }
+  }
   for (const room of [a, b]) await (await create(room)).next('created');
   await joinRoom(a, 'denied', wrongConsent);
   const [owner, initial] = await joinRoom({ ...a, displayName: '  合成房主  ' });

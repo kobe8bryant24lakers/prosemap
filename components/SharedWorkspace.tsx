@@ -20,7 +20,11 @@ import ConfirmDialog from './ConfirmDialog';
 
 const statusText = (s: SessionState) => {
   if (s.status === 'denied') return t('此邀请已失效或没有访问权限。');
-  if (s.status === 'rejected') return t('服务器未接受更改，请导出当前正文。');
+  if (s.status === 'rejected') {
+    if (s.rejection === 'text-limit') return t('更改超出服务的 {0} MiB 正文上限。请导出当前正文。', (s.maxTextBytes ?? 0) / 1048576);
+    if (s.rejection === 'history-limit') return t('协作历史已达上限。请导出正文并创建新的共享副本。');
+    return t('服务器未接受更改，请导出当前正文。');
+  }
   if (s.status === 'connecting') return t('正在连接协作服务…');
   if (s.status === 'offline') return s.dirty ? t('等待重连，有修改待同步') : t('连接中断，正在重连…');
   return s.dirty ? t('正在同步…') : t('已保存到服务器');

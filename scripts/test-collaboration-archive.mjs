@@ -95,7 +95,12 @@ async function probe(url, options) {
     const message = once(ws, 'message');
     ws.send(JSON.stringify({ type: 'probe' }));
     const [raw] = await message;
-    assert.deepEqual(JSON.parse(raw.toString()), { type: 'service', service: 'prosemap-collaboration', protocol: 1, mode: 'remote' });
+    const service = JSON.parse(raw.toString());
+    assert.equal(service.service, 'prosemap-collaboration');
+    assert.equal(service.type, 'service');
+    assert.equal(service.protocol, 1);
+    assert.equal(service.mode, 'remote');
+    if (service.maxTextBytes !== undefined) assert.equal(service.maxTextBytes, 10 * 1024 * 1024);
   } finally { ws.close(); }
 }
 

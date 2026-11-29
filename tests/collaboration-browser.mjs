@@ -69,7 +69,7 @@ function startTestProxy(binary, root, service, tlsFiles = []) {
   };
 }
 
-async function openCopy(page, server, mode, appOrigin = server.origin, { configured, alternate, displayName } = {}) {
+async function openCopy(page, server, mode, appOrigin = server.origin, { configured, alternate, displayName, documentFile } = {}) {
   let connections = 0;
   const frames = [];
   const connected = ws => {
@@ -81,8 +81,17 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   if (mode === 'lan' && !isLoopbackOrigin(server.origin)) {
     assert.equal(await page.evaluate(() => window.isSecureContext), false);
   }
-  await page.getByRole('textbox', { name: 'Document name' }).fill('Synthetic shared draft');
-  await page.locator('.cm-content').fill(synthetic);
+  if (documentFile) {
+    await page.evaluate(text => {
+      const files = new DataTransfer();
+      files.items.add(new File([text], 'Synthetic large draft.md', { type: 'text/markdown' }));
+      document.querySelector('.app-shell').dispatchEvent(new DragEvent('drop', { dataTransfer: files, bubbles: true, cancelable: true }));
+    }, documentFile);
+    await expect(page.getByRole('textbox', { name: 'Document name' })).toHaveValue(/Synthetic large draft/);
+  } else {
+    await page.getByRole('textbox', { name: 'Document name' }).fill('Synthetic shared draft');
+    await page.locator('.cm-content').fill(synthetic);
+  }
   assert.equal(connections, 0);
   await page.getByRole('button', { name: 'Share this document' }).click();
   if (configured) {
@@ -121,7 +130,7 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   assert.ok(frames.every(m => Object.keys(m).length === 1 && m.type === 'probe'));
   page.off('websocket', connected);
   await page.getByRole('button', { name: 'Create shared copy' }).click();
-  await expect(page.getByText('Saved to server', { exact: true })).toBeVisible();
+  await expect(page.getByText('Saved to server', { exact: true })).toBeVisible({ timeout: documentFile ? 60000 : 5000 });
   await page.getByRole('button', { name: 'Manage invitations' }).click();
   if (mode === 'lan') await capture(page, 'invitations');
   const links = {};
@@ -302,6 +311,59 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await expect(writer.getByText('This invitation is invalid, expired or revoked.')).toBeVisible();
   await writer.getByRole('button', { name: 'Leave session' }).click();
   await expect(writer.locator('.cm-content')).toHaveText('# Synthetic private guest draft');
+});
+
+test('a 10 MiB UTF-8 file shares, converges, reconnects and restores from disk', { timeout: 240000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-large-'));
+  const service = await serverProcess('remote', root, { host: '127.0.0.1' });
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const author = await browser.newPage(), guest = await browser.newPage();
+  const max = 10 * 1024 * 1024;
+  const start = '# Synthetic large shared draft\n\nAlpha paragraph.\n\nBravo paragraph.\n\n![Synthetic figure](images/figure.png)\n\n';
+  const block = ('合成资料 Synthetic text. '.repeat(80) + '\n\n');
+  const available = max - Buffer.byteLength(start);
+  const fixture = start + block.repeat(Math.floor(available / Buffer.byteLength(block))) + 'x'.repeat(available % Buffer.byteLength(block));
+  assert.equal(Buffer.byteLength(fixture), max);
+  const links = await openCopy(author, service, 'remote', service.origin, { documentFile: fixture });
+  await enter(guest, links.edit);
+  await expect(guest.getByText('2 online', { exact: true })).toBeVisible({ timeout: 60000 });
+  // Replace equal-length text in each paragraph so neither intermediate state exceeds the limit.
+  async function replaceInitial(page, line, text) {
+    await content(page).locator('.cm-line').nth(line).click();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.insertText(text);
+  }
+  await Promise.all([replaceInitial(author, 2, 'X'), replaceInitial(guest, 4, 'Y')]);
+  const saved = fixture.replace('Alpha paragraph.', 'Xlpha paragraph.').replace('Bravo paragraph.', 'Yravo paragraph.');
+  async function digest(page) {
+    return content(page).evaluate(async el => {
+      const bytes = new TextEncoder().encode(el.cmTile.root.view.state.doc.toString());
+      const hash = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+    });
+  }
+  const hash = text => createHash('sha256').update(text).digest('hex');
+  for (const p of [author, guest]) await expect.poll(() => digest(p), { timeout: 45000 }).toBe(hash(saved));
+  await service.stop();
+  await expect(guest.getByText('Disconnected · Reconnecting…')).toBeVisible();
+  await replaceInitial(guest, 4, 'Z');
+  await service.start();
+  const restored = saved.replace('Yravo paragraph.', 'Zravo paragraph.');
+  for (const p of [author, guest]) await expect.poll(() => digest(p), { timeout: 45000 }).toBe(hash(restored));
+  const reader = await browser.newPage();
+  await enter(reader, links.read);
+  await expect.poll(() => digest(reader), { timeout: 45000 }).toBe(hash(restored));
+  await content(guest).focus();
+  await guest.keyboard.insertText('!');
+  await expect(guest.getByText(/exceeds the service’s 10 MiB text limit/)).toBeVisible({ timeout: 30000 });
+  assert.equal(await digest(reader), hash(restored));
+  const download = reader.waitForEvent('download');
+  await reader.getByRole('button', { name: 'Export .md' }).click();
+  assert.equal(hash(readFileSync(await (await download).path())), hash(restored));
 });
 
 test('production clients converge, reconnect, export and isolate LAN and independent TLS services', { timeout: 150000 }, async t => {

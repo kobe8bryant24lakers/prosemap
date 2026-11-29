@@ -106,13 +106,12 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
       if (joining) { enter({ link: parseSessionLink(linkInput), displayName }); return; }
       if (!current || !key.trim()) throw new Error('请输入服务创建密钥。');
       const { title, markdown } = current;
-      if (new TextEncoder().encode(markdown).length > 2 * 1024 * 1024) throw new Error('共享正文不能超过 2 MB。');
       const link = attempt.current?.origin === origin && attempt.current.mode === mode ? attempt.current : newRoomLink(mode, origin);
       attempt.current = link;
       const controller = new AbortController();
       pending.current = controller;
       setBusy(true);
-      await createSharedCopy(link, key.trim(), title, markdown, controller.signal);
+      await createSharedCopy(link, key.trim(), title, markdown, controller.signal, check.maxTextBytes);
       if (!controller.signal.aborted) {
         rememberSharedService(mode, origin);
         enter({ link, displayName });

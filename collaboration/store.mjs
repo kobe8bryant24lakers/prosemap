@@ -3,9 +3,11 @@ import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import * as Y from 'yjs';
+import { maxSharedStateBytes, maxSharedTextBytes } from '../lib/collaboration-limits.ts';
 
-export const MAX_TEXT = 2 * 1024 * 1024;
-export const MAX_STATE = 8 * 1024 * 1024;
+export class DocumentLimitError extends Error {
+  constructor(reason) { super(reason); this.reason = reason; }
+}
 const hash = value => createHash('sha256').update(value).digest();
 const secret = () => randomBytes(32).toString('base64url');
 const roles = ['edit', 'read'];
@@ -32,10 +34,15 @@ export class RoomStore {
     return createHmac('sha256', this.master).update(JSON.stringify(parts)).digest('base64url');
   }
 
+  acceptsCreationKey(key) {
+    return typeof key === 'string' && timingSafeEqual(hash(key), hash(this.createKey));
+  }
+
   create({ key, room, token, title, markdown }) {
-    if (typeof key !== 'string' || !timingSafeEqual(hash(key), hash(this.createKey))) return false;
+    if (!this.acceptsCreationKey(key)) return false;
     if (!/^[0-9a-f]{32}$/.test(room) || !/^[A-Za-z0-9_-]{43}$/.test(token)
-      || typeof title !== 'string' || title.length > 100 || typeof markdown !== 'string' || Buffer.byteLength(markdown) > MAX_TEXT) return false;
+      || typeof title !== 'string' || title.length > 100 || typeof markdown !== 'string') return false;
+    if (Buffer.byteLength(markdown) > maxSharedTextBytes) throw new DocumentLimitError('text-limit');
     const existing = this.db.prepare('SELECT owner FROM rooms WHERE id=?').get(room);
     if (existing) return timingSafeEqual(existing.owner, hash(token));
     const doc = new Y.Doc();
@@ -78,17 +85,17 @@ export class RoomStore {
 
   // Validate in a disposable document. Only publish/ack after the durable write.
   apply(room, bytes) {
-    if (bytes.length > MAX_STATE) return false;
+    if (bytes.length > maxSharedStateBytes) throw new DocumentLimitError('history-limit');
     const doc = new Y.Doc();
     try {
       const body = doc.getText('markdown');
       Y.applyUpdate(doc, this.snapshot(room).state);
       Y.applyUpdate(doc, bytes);
-      if (doc.store.pendingStructs || doc.store.pendingDs || doc.share.size !== 1 || Object.keys(body.getAttributes()).length || body.length > MAX_TEXT
-        || body.toDelta().some(op => typeof op.insert !== 'string' || op.attributes || op.insert.includes('\r'))
-        || Buffer.byteLength(body.toString()) > MAX_TEXT) return false;
+      if (doc.store.pendingStructs || doc.store.pendingDs || doc.share.size !== 1 || Object.keys(body.getAttributes()).length
+        || body.toDelta().some(op => typeof op.insert !== 'string' || op.attributes || op.insert.includes('\r'))) return false;
+      if (body.length > maxSharedTextBytes || Buffer.byteLength(body.toString()) > maxSharedTextBytes) throw new DocumentLimitError('text-limit');
       const state = Y.encodeStateAsUpdate(doc);
-      if (state.length > MAX_STATE) return false;
+      if (state.length > maxSharedStateBytes) throw new DocumentLimitError('history-limit');
       this.db.prepare('UPDATE rooms SET state=? WHERE id=?').run(state, room);
       return true;
     } finally { doc.destroy(); }

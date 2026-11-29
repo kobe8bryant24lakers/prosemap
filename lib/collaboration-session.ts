@@ -3,18 +3,21 @@ import { fromBase64, toBase64, toBase64UrlEncoded, toHexString } from 'lib0/buff
 import * as encoding from 'lib0/encoding';
 import { Awareness, applyAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import { collaborationProtocol, collaborationService, socketUrl, type SessionLink, type ServiceMode } from './collaboration-address.ts';
+import { legacyTextBytes, maxReplyBytes, maxSharedTextBytes, serviceTextLimit, transferTimeout } from './collaboration-limits.ts';
+import { t } from './i18n.ts';
 
 export type Role = 'owner' | 'edit' | 'read';
 type Invite = { token: string; expires: number };
 export type Invites = Record<'edit' | 'read', Invite | null>;
 type User = { name: string; color: string };
 type ServerMessage =
-  | { type: 'service'; service: string; protocol: number; mode: ServiceMode }
-  | { type: 'ready'; role: Role; title: string; state: string; vector: string; user: User; invites?: Invites }
+  | { type: 'service'; service: string; protocol: number; mode: ServiceMode; maxTextBytes?: number }
+  | { type: 'ready'; role: Role; title: string; state: string; vector: string; user: User; invites?: Invites; maxTextBytes?: number }
   | { type: 'presence'; client: number; clock: number; user: User; cursor: unknown }
   | { type: 'gone'; client: number } | { type: 'invites'; invites: Invites }
   | { type: 'update'; data: string } | { type: 'ack'; seq: number }
-  | { type: 'created' | 'denied' | 'rejected' | 'pong' };
+  | { type: 'rejected'; reason?: 'text-limit' | 'history-limit' }
+  | { type: 'created' | 'denied' | 'upload-ready' | 'pong' };
 type Wire = { send: (message: object) => Promise<void>; close: () => void };
 
 async function connectWire(origin: string, receive: (m: ServerMessage) => void, closed: (code?: number) => void): Promise<Wire> {
@@ -24,7 +27,7 @@ async function connectWire(origin: string, receive: (m: ServerMessage) => void, 
   };
   if ('__TAURI_INTERNALS__' in window) {
     const { default: NativeSocket } = await import('@tauri-apps/plugin-websocket');
-    const socket = await NativeSocket.connect(url);
+    const socket = await NativeSocket.connect(url, { maxMessageSize: maxReplyBytes, maxFrameSize: 16 * 1024 * 1024 });
     const stop = socket.addListener(m => {
       if (m.type === 'Text') parse(m.data);
       else if (m.type === 'Close') closed(m.data?.code);
@@ -52,7 +55,7 @@ function transportConsent({ origin, mode }: SessionLink) {
   return mode === 'lan' ? { synthetic: true } : { allowPlaintext: true };
 }
 
-function requestOnce(origin: string, message: object, signal: AbortSignal, timeout: number) {
+function requestOnce(origin: string, message: object, signal: AbortSignal, timeout: number, upload?: () => object) {
   return new Promise<ServerMessage>((resolve, reject) => {
     let wire: Wire | undefined;
     let done = false;
@@ -68,7 +71,13 @@ function requestOnce(origin: string, message: object, signal: AbortSignal, timeo
     const timer = setTimeout(cancel, timeout);
     signal.addEventListener('abort', cancel, { once: true });
     if (signal.aborted) { cancel(); return; }
-    void connectWire(origin, finish, cancel).then(async socket => {
+    void connectWire(origin, reply => {
+      if (reply.type === 'upload-ready' && upload && wire) {
+        const payload = upload();
+        upload = undefined;
+        void wire.send(payload).catch(cancel);
+      } else finish(reply);
+    }, cancel).then(async socket => {
       if (done) { socket.close(); return; }
       wire = socket;
       await wire.send(message);
@@ -80,20 +89,38 @@ export async function probeService(origin: string, mode: ServiceMode, signal: Ab
   try {
     const reply = await requestOnce(origin, { type: 'probe' }, signal, 3500);
     // First-stage servers reply "denied" to unknown pre-authentication messages.
-    if (reply.type === 'denied') return 'legacy' as const;
-    if (reply.type !== 'service' || reply.service !== collaborationService || reply.protocol !== collaborationProtocol) return 'incompatible' as const;
-    return reply.mode === mode ? 'online' as const : 'wrong-mode' as const;
-  } catch { return 'offline' as const; }
+    if (reply.type === 'denied') return { status: 'legacy' } as const;
+    if (reply.type !== 'service' || reply.service !== collaborationService || reply.protocol !== collaborationProtocol) return { status: 'incompatible' } as const;
+    return { status: reply.mode === mode ? 'online' : 'wrong-mode', maxTextBytes: serviceTextLimit(reply.maxTextBytes) } as const;
+  } catch { return { status: 'offline' } as const; }
 }
 
-export async function createSharedCopy(link: SessionLink, key: string, title: string, markdown: string, signal: AbortSignal) {
-  const reply = await requestOnce(link.origin, { type: 'create', mode: link.mode, room: link.room, token: link.token,
-    key, title, markdown, ...transportConsent(link) }, signal, 12000);
-  if (reply.type !== 'created') throw new Error('创建失败，请检查服务模式、创建密钥及正文大小（最多 2 MB）。');
+function encodeBase64(bytes: Uint8Array) {
+  // Multiples of three can be joined without padding between chunks. Bound
+  // intermediate strings in browsers when serializing a large offline update.
+  const chunkSize = 48 * 1024;
+  if (bytes.length <= chunkSize) return toBase64(bytes);
+  const parts = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) parts.push(toBase64(bytes.subarray(i, i + chunkSize)));
+  return parts.join('');
+}
+
+export async function createSharedCopy(link: SessionLink, key: string, title: string, markdown: string, signal: AbortSignal, limit: number) {
+  const bytes = new TextEncoder().encode(markdown);
+  if (bytes.length > maxSharedTextBytes) throw new Error(t('共享正文不能超过 10 MiB（UTF-8）。'));
+  if (bytes.length > limit) throw new Error(t('此服务的正文上限为 2 MiB。请更新协作服务后重试。'));
+  const access = { mode: link.mode, ...transportConsent(link) };
+  const copy = { type: 'create', ...access, room: link.room, token: link.token, title };
+  const reply = bytes.length > legacyTextBytes
+    ? await requestOnce(link.origin, { type: 'prepare-create', key, ...access }, signal, transferTimeout, () => ({ ...copy, markdownUtf8: encodeBase64(bytes) }))
+    : await requestOnce(link.origin, { ...copy, key, markdown }, signal, 12000);
+  if (reply.type === 'rejected' && reply.reason === 'text-limit') throw new Error(t('共享正文不能超过 10 MiB（UTF-8）。'));
+  if (reply.type !== 'created') throw new Error(t('创建失败，请检查服务模式和创建密钥。'));
 }
 
 export type SessionStatus = 'connecting' | 'online' | 'offline' | 'denied' | 'rejected';
-export type SessionState = { status: SessionStatus; role?: Role; title: string; dirty: boolean; people: number; invites: Invites };
+export type SessionState = { status: SessionStatus; role?: Role; title: string; dirty: boolean; people: number; invites: Invites;
+  maxTextBytes?: number; rejection?: 'text-limit' | 'history-limit' };
 const network = Symbol('network');
 
 export class SharedSession {
@@ -144,17 +171,22 @@ export class SharedSession {
     const data = this.queue.length === 1 ? this.queue[0] : Y.mergeUpdates(this.queue);
     this.queue = [];
     this.inFlight = ++this.seq;
-    this.send({ type: 'update', seq: this.inFlight, data: toBase64(data) });
+    this.send({ type: 'update', seq: this.inFlight, data: encodeBase64(data) });
   }
 
   private receive(m: ServerMessage) {
     switch (m.type) {
       case 'denied': this.disconnected(4403); break;
-      case 'rejected': this.disconnected(4400); break;
+      case 'rejected': {
+        const limit = this.state.maxTextBytes ?? legacyTextBytes;
+        const rejection = m.reason ?? (this.state.dirty && new TextEncoder().encode(this.body.toString()).length > limit ? 'text-limit' : undefined);
+        this.set({ rejection });
+        this.disconnected(4400); break;
+      }
       case 'ready': {
         Y.applyUpdate(this.doc, fromBase64(m.state), network);
         this.retry = 0;
-        this.set({ status: 'online', role: m.role, title: m.title, invites: m.invites ?? { edit: null, read: null } });
+        this.set({ status: 'online', role: m.role, title: m.title, maxTextBytes: serviceTextLimit(m.maxTextBytes), invites: m.invites ?? { edit: null, read: null } });
         this.awareness.setLocalStateField('user', m.user);
         if (this.state.dirty && m.role !== 'read') {
           this.queue.push(Y.encodeStateAsUpdate(this.doc, fromBase64(m.vector)));
@@ -191,7 +223,7 @@ export class SharedSession {
     this.set({ status: this.state.role ? 'offline' : 'connecting' });
     let lastSeen = Date.now();
     this.heartbeat = setInterval(() => {
-      if (Date.now() - lastSeen > (this.state.status === 'online' ? 35000 : 12000)) this.disconnected();
+      if (Date.now() - lastSeen > (this.state.status === 'online' ? 35000 : this.wire ? transferTimeout : 12000)) this.disconnected();
       else if (this.state.status === 'online') this.send({ type: 'ping' });
     }, 5000);
     void connectWire(this.link.origin, m => {

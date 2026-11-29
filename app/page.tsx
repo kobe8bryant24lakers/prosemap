@@ -1,6 +1,7 @@
 'use client';
 
 import { initialDocument } from '@/lib/localized-content';
+import { maxSharedTextBytes } from '@/lib/collaboration-limits';
 import { documentLineEndings, normalizeDocumentText, serializeDocument } from '@/lib/document-line-endings';
 import { minimalDocumentChanges } from '@/lib/document-changes';
 import { t, uiMessage, setLocale } from '@/lib/i18n';
@@ -1174,8 +1175,8 @@ function Home() {
       showToast('error', t("请选择 .md、.markdown 或 .txt 文件"));
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      showToast('error', t("文件不能超过 2 MB"));
+    if (file.size > maxSharedTextBytes) {
+      showToast('error', t("导入的 Markdown 文件不能超过 10 MiB。"));
       return;
     }
     const requestId = ++documentOpenRequestRef.current;
@@ -1650,7 +1651,7 @@ function Home() {
         ) : null}
       </section>
 
-      {dragging ? <div className="drop-overlay"><span><FileDown size={28} /></span><strong>{t("松开即可导入 Markdown")}</strong><p>{t("支持 .md、.markdown 与 .txt，最大 2 MB")}</p></div> : null}
+      {dragging ? <div className="drop-overlay"><span><FileDown size={28} /></span><strong>{t("松开即可导入 Markdown")}</strong><p>{t("支持 .md、.markdown 与 .txt，最大 10 MiB")}</p></div> : null}
       {mermaidWorkbench ? (
         <MermaidWorkbench
           key={mermaidWorkbench.id}

@@ -28,9 +28,11 @@ async function extract(folder) {
   const dest = join(tmp, folder);
   await mkdir(dest);
   if (windows) {
-    execFileSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+    // Use Windows PowerShell's inbox modules even when the runner starts Node from PowerShell 7.
+    const psHome = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0');
+    execFileSync(join(psHome, 'powershell.exe'), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
       'Expand-Archive -LiteralPath $env:PROSEMAP_TEST_ZIP -DestinationPath $env:PROSEMAP_TEST_DEST -ErrorAction Stop'], {
-      env: { ...process.env, PROSEMAP_TEST_ZIP: archive, PROSEMAP_TEST_DEST: dest },
+      env: { ...process.env, PSModulePath: join(psHome, 'Modules'), PROSEMAP_TEST_ZIP: archive, PROSEMAP_TEST_DEST: dest },
     });
   } else {
     execFileSync('tar', ['-xf', archive, '-C', dest]);

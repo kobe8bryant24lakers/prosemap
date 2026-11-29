@@ -22,10 +22,11 @@ function privateDataDirectory(path) {
     throw new Error('Choose a dedicated private data directory outside the extracted package.');
   }
   if (process.platform === 'win32') {
-    const shell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const psHome = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0');
     const script = readFileSync(join(root, 'app', 'private-data.ps1'), 'utf8');
-    const result = spawnSync(shell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
-      env: { ...process.env, PROSEMAP_PRIVATE_DIRECTORY: target }, stdio: ['ignore', 'ignore', 'inherit'],
+    const result = spawnSync(join(psHome, 'powershell.exe'), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
+      env: { ...process.env, PSModulePath: join(psHome, 'Modules'), PROSEMAP_PRIVATE_DIRECTORY: target },
+      stdio: ['ignore', 'ignore', 'inherit'],
     });
     if (result.error || result.status !== 0) throw new Error('Cannot establish a private NTFS data directory.');
   } else {

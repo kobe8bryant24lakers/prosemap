@@ -12,6 +12,7 @@ on:
       - 'vite.config.ts'
       - 'lib/**'
       - 'components/**'
+      - 'app/**'
       - 'desktop/**'
   push:
     tags: ['server-v*']

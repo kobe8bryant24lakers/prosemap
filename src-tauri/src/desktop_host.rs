@@ -222,11 +222,24 @@ pub async fn desktop_host(
         }
     }
     let helper = current.as_mut().ok_or("host-closed")?;
-    let result = timeout(Duration::from_secs(30), helper.request(&request))
+    // A cold Windows helper also verifies the room store's NTFS permissions.
+    let deadline = if cfg!(windows)
+        && matches!(
+            request,
+            HostRequest::Start { .. } | HostRequest::Create { .. }
+        ) {
+        Duration::from_secs(90)
+    } else {
+        Duration::from_secs(30)
+    };
+    let result = timeout(deadline, helper.request(&request))
         .await
-        .unwrap_or_else(|_| Err("host-closed".into()));
+        .unwrap_or_else(|_| Err("host-timeout".into()));
     if matches!(request, HostRequest::Stop)
-        || result.as_ref().err().is_some_and(|e| e == "host-closed")
+        || matches!(
+            result.as_ref().err().map(String::as_str),
+            Some("host-closed" | "host-timeout")
+        )
     {
         if let Some(helper) = current.take() {
             helper.finish().await;

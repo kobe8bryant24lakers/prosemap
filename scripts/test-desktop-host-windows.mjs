@@ -31,6 +31,17 @@ async function launch() {
   devtools = await chromium.connectOverCDP(endpoint);
   const context = devtools.contexts()[0];
   const page = context.pages()[0] ?? await context.waitForEvent('page');
+  page.on('response', async response => {
+    if (new URL(response.url()).pathname !== '/desktop_host' || response.headers()['tauri-response'] !== 'error') return;
+    const cause = await response.json().catch(() => '');
+    if (['storage','network','host-closed','host-timeout','start-failed','host-package','room','request'].includes(cause)) {
+      console.error('Desktop host command returned:', cause);
+    }
+  });
+  // Opening the file supplied on the command line completes after the toolbar mounts.
+  await expect(page.getByRole('textbox',{name:'Document name',exact:true})).toHaveValue('Synthetic LAN',{timeout:30000});
+  const localDocument = page.locator('.app-shell .cm-content:visible, .app-shell .markdown-body:visible');
+  await expect(localDocument.filter({hasText:'Synthetic owner text.'}).first()).toBeVisible();
   await page.getByRole('button', {name:'Share this document',exact:true}).click();
   await page.getByRole('button', {name:'Host on this device (LAN)',exact:true}).click();
   await expect(page.getByText('Local host is stopped',{exact:true})).toBeVisible();
@@ -44,16 +55,22 @@ async function launch() {
   return page;
 }
 async function closeNative() {
-  if (!native || native.exitCode !== null) return;
+  if (!native || native.exitCode !== null || native.signalCode !== null) return;
   const ended = once(native,'exit');
-  native.kill();
+  const page = devtools?.contexts()[0]?.pages()[0];
+  if (page) {
+    // Let Tauri release WebView2 and its private profile before the next launch.
+    void page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|destroy',{label:'main'})).catch(() => {});
+    await Promise.race([ended, delay(6000,undefined,{ref:false})]);
+  }
+  if (native.exitCode === null && native.signalCode === null) native.kill();
   await ended;
   await devtools?.close().catch(() => {});
 }
 async function waitForOwnerInvitations(page) {
   const dialog = page.getByRole('dialog',{name:'Manage invitations'});
   try {
-    await dialog.getByRole('textbox',{name:'Edit invitation',exact:true}).waitFor({timeout:40000});
+    await dialog.getByRole('textbox',{name:'Edit invitation',exact:true}).waitFor({timeout:105000});
   } catch (error) {
     const state = await page.evaluate(async () => {
       const host = await window.__TAURI_INTERNALS__.invoke('desktop_host',{request:{action:'status'}});
@@ -69,8 +86,10 @@ async function waitForOwnerInvitations(page) {
 }
 try {
   let page = await launch();
+  const opening = Date.now();
   await page.getByRole('button',{name:'Host and share this document'}).click();
   const dialog = await waitForOwnerInvitations(page);
+  console.log('Desktop share to invitations:', Date.now() - opening, 'ms');
   const edit = await dialog.getByRole('textbox',{name:'Edit invitation',exact:true}).inputValue();
   const read = await dialog.getByRole('textbox',{name:'View invitation',exact:true}).inputValue();
   assert.equal(new URL(edit).hostname, address);
@@ -85,6 +104,9 @@ try {
   }
   const writer = await joinGuest(edit), viewer = await joinGuest(read);
   await expect(viewer.getByText('Read only',{exact:true})).toBeVisible();
+  for (const peer of [page,writer,viewer]) {
+    await expect(peer.locator('.shared-workspace .markdown-body')).toContainText('Synthetic owner text.');
+  }
   const body = writer.getByRole('textbox',{name:'Shared Markdown source'});
   await body.press('Control+End');
   await body.press('End');
@@ -96,8 +118,12 @@ try {
   await expect(viewer.getByText(/Disconnected.*Reconnecting/)).toBeVisible();
   await closeNative();
   page = await launch();
+  const restoring = Date.now();
   await page.getByRole('button',{name:'Start and restore rooms'}).click();
-  await page.getByRole('button',{name:/Open room.*Synthetic LAN/}).click();
+  const savedRoom = page.getByRole('button',{name:'Open room “Synthetic LAN”',exact:true});
+  await expect(savedRoom).toBeVisible({timeout:105000});
+  console.log('Desktop restart to saved room:', Date.now() - restoring, 'ms');
+  await savedRoom.click();
   await page.getByRole('dialog',{name:'Manage invitations'}).getByRole('button',{name:'Close',exact:true}).click();
   await expect(page.locator('.shared-workspace .markdown-body')).toContainText('Synthetic Windows guest edit.');
   await expect(viewer.getByText('Saved to server',{exact:true})).toBeVisible({timeout:20000});
@@ -106,8 +132,5 @@ try {
 } finally {
   await guests?.close();
   await closeNative();
-  for (let attempt = 0; attempt < 4; attempt++) {
-    try { await rm(directory,{recursive:true,force:true}); break; }
-    catch (error) { if (attempt === 3) throw error; await delay(500); }
-  }
+  await rm(directory,{recursive:true,force:true,maxRetries:14,retryDelay:150});
 }

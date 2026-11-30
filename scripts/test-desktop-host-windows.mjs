@@ -55,9 +55,15 @@ async function launch() {
   return page;
 }
 async function closeNative() {
-  if (!native || native.exitCode !== null) return;
+  if (!native || native.exitCode !== null || native.signalCode !== null) return;
   const ended = once(native,'exit');
-  native.kill();
+  const page = devtools?.contexts()[0]?.pages()[0];
+  if (page) {
+    // Let Tauri release WebView2 and its private profile before the next launch.
+    void page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|destroy',{label:'main'})).catch(() => {});
+    await Promise.race([ended, delay(6000,undefined,{ref:false})]);
+  }
+  if (native.exitCode === null && native.signalCode === null) native.kill();
   await ended;
   await devtools?.close().catch(() => {});
 }
@@ -126,8 +132,5 @@ try {
 } finally {
   await guests?.close();
   await closeNative();
-  for (let attempt = 0; attempt < 4; attempt++) {
-    try { await rm(directory,{recursive:true,force:true}); break; }
-    catch (error) { if (attempt === 3) throw error; await delay(500); }
-  }
+  await rm(directory,{recursive:true,force:true,maxRetries:14,retryDelay:150});
 }

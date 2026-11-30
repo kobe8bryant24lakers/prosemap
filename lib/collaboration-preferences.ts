@@ -28,18 +28,13 @@ export function configureRemoteService(address: string, action: 'prefer' | 'remo
   return servers;
 }
 
-export function preferredMode(): ServiceMode {
-  try {
-    const saved = localStorage.getItem(modeKey);
-    if (saved === 'lan' || saved === 'remote') return saved;
-  } catch { /* Use the current app origin. */ }
-  if (remoteServices().length) return 'remote';
-  if (!('__TAURI_INTERNALS__' in window)) {
-    const hostedMode = document.querySelector<HTMLMetaElement>('meta[name="prosemap-service-mode"]')?.content;
-    if (hostedMode === 'remote' || hostedMode === 'lan') return hostedMode;
-    if (location.protocol === 'https:') return 'remote';
+export function shareServiceMode(address: string): ServiceMode {
+  // A legacy LAN server's own browser editor still uses its original protocol and consent.
+  if (!('__TAURI_INTERNALS__' in window) && document.querySelector<HTMLMetaElement>('meta[name="prosemap-service-mode"]')?.content === 'lan') {
+    try { if (serviceOrigin(address, 'lan') === location.origin) return 'lan'; }
+    catch { /* The remote form validates other addresses. */ }
   }
-  return 'lan';
+  return 'remote';
 }
 
 export function savedAddress(mode: ServiceMode) {

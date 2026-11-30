@@ -36,6 +36,7 @@ export async function desktopHost(request: Request) {
       network: '没有可用的局域网地址。请连接可信的 Wi-Fi 或以太网后刷新。',
       room: '无法打开本机房间，请刷新房间列表。',
       storage: '无法访问本机协作数据，请检查当前账户的数据目录权限。',
+      'rooms-in-use': '本机房间数据正被占用。如果另一个 ProseMap 正在使用这些房间，请先退出那个应用，再重试。',
       'already-running': '本机服务已在另一网络运行。请先停止服务，再切换网络。',
       'text-limit': '共享正文不能超过 10 MiB（UTF-8）。',
     };

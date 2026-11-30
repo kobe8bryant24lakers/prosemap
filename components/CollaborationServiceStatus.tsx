@@ -7,7 +7,7 @@ const messages = {
   online: 'ProseMap 服务在线',
   offline: '无法连接。请检查服务是否已启动、地址和网络。',
   'mixed-content': '此 HTTPS 页面无法连接 HTTP 服务。请使用 ProseMap 桌面端，或打开该服务的 HTTP 页面。',
-  'wrong-mode': '服务位置不匹配。请检查局域网或远程模式。',
+  'wrong-mode': '服务模式不匹配。请核对服务器地址，或通过完整邀请链接加入。',
   incompatible: '此地址未提供兼容的 ProseMap 协作服务。',
   legacy: '此服务未提供状态检测，可继续尝试现有共享或邀请。',
 };

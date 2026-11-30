@@ -90,6 +90,10 @@ try {
   assert.equal(new URL(link.origin).hostname, host);
   assert.ok((await command(create)).value.token === link.token, 'Retry must reuse the original owner');
   assert.equal((await command({ action:'status' })).value.rooms.length, 1);
+  const other = execFileSync(node, ['--no-warnings', entry, data], {
+    encoding: 'utf8', input: JSON.stringify({action:'start', address, consent:true}) + '\n',
+  });
+  assert.equal(JSON.parse(other).error, 'rooms-in-use');
   assert.equal(existsSync(join(data, 'create.key')), false);
   assert.equal((await fetch(link.origin)).status, 200);
   const probe = (await connect(link.origin, {type:'probe'})).reply;
@@ -129,8 +133,16 @@ try {
   assert.equal((await result(restored.ws, {type:'attachment-get', request:3, path:file.path}, 'attachment-result')).data, file.data);
   assert.equal((await command({action:'stop'})).value.running, false);
   await assert.rejects(fetch(link.origin));
+  assert.equal((await command({action:'start', address, consent:true})).value.rooms.length, 1);
+  const anotherRoom = randomBytes(16).toString('hex');
+  const another = await command({...create, room:anotherRoom, title:'Synthetic second room'});
+  assert.equal(another.value.room, anotherRoom);
+  assert.equal((await command({action:'status'})).value.rooms.length, 2);
+  assert.equal((await command({action:'open', room})).value.token, link.token);
+  const original = await connect(link.origin, joinRoom(owner.invites.read.token, 5));
+  assert.equal((await result(original.ws, {type:'attachment-get', request:4, path:file.path}, 'attachment-result')).data, file.data);
   assert.equal(JSON.parse(await readFile(join(data,'host-address.json'))).origin, link.origin);
-  console.log('PASS packaged desktop host: consent, private interface, port collision, retry, reader/editor permissions, saved text and attachment, quit and reopen.');
+  console.log('PASS packaged desktop host: consent, private interface, port collision, data in use, retry, edit/read permissions, stop and restore, reopen and create a second room while keeping the first room and its attachment.');
 } finally {
   clearTimeout(deadline);
   for (const ws of sockets) ws.terminate();

@@ -32,6 +32,7 @@ export async function desktopHost(request: Request) {
   } catch (cause) {
     const messages: Record<string,string> = {
       'host-package': '安装包缺少本机协作组件，请重新安装完整桌面版。',
+      'host-timeout': '本机协作服务响应超时。请稍后重试，已保存的房间可从“启动并恢复房间”打开。',
       network: '没有可用的局域网地址。请连接可信的 Wi-Fi 或以太网后刷新。',
       room: '无法打开本机房间，请刷新房间列表。',
       storage: '无法访问本机协作数据，请检查当前账户的数据目录权限。',

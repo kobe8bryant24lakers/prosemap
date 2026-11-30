@@ -157,6 +157,7 @@ export const english: Record<string, string> = {
   "原网络已断开。请刷新网络并重新启动。": "The selected network disconnected. Refresh the networks and start hosting again.",
   "服务地址已变化，请重新复制邀请。": "The host address changed. Copy and share the updated invitations.",
   "安装包缺少本机协作组件，请重新安装完整桌面版。": "The local hosting component is unavailable. Reinstall the complete desktop application.",
+  "本机协作服务响应超时。请稍后重试，已保存的房间可从“启动并恢复房间”打开。": "The local host timed out. Try again shortly. Choose “Start and restore rooms” to open a saved room.",
   "没有可用的局域网地址。请连接可信的 Wi-Fi 或以太网后刷新。": "No usable LAN address. Connect to trusted Wi-Fi or Ethernet and refresh.",
   "无法打开本机房间，请刷新房间列表。": "Could not open the local room. Refresh the room list.",
   "无法访问本机协作数据，请检查当前账户的数据目录权限。": "Could not access local collaboration data. Check permissions for the current account.",

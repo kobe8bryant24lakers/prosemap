@@ -31,6 +31,10 @@ async function launch() {
   devtools = await chromium.connectOverCDP(endpoint);
   const context = devtools.contexts()[0];
   const page = context.pages()[0] ?? await context.waitForEvent('page');
+  // Opening the file supplied on the command line completes after the toolbar mounts.
+  await expect(page.getByRole('textbox',{name:'Document name',exact:true})).toHaveValue('Synthetic LAN',{timeout:30000});
+  const localDocument = page.locator('.app-shell .cm-content:visible, .app-shell .markdown-body:visible');
+  await expect(localDocument.filter({hasText:'Synthetic owner text.'}).first()).toBeVisible();
   await page.getByRole('button', {name:'Share this document',exact:true}).click();
   await page.getByRole('button', {name:'Host on this device (LAN)',exact:true}).click();
   await expect(page.getByText('Local host is stopped',{exact:true})).toBeVisible();
@@ -85,6 +89,9 @@ try {
   }
   const writer = await joinGuest(edit), viewer = await joinGuest(read);
   await expect(viewer.getByText('Read only',{exact:true})).toBeVisible();
+  for (const peer of [page,writer,viewer]) {
+    await expect(peer.locator('.shared-workspace .markdown-body')).toContainText('Synthetic owner text.');
+  }
   const body = writer.getByRole('textbox',{name:'Shared Markdown source'});
   await body.press('Control+End');
   await body.press('End');
@@ -97,7 +104,9 @@ try {
   await closeNative();
   page = await launch();
   await page.getByRole('button',{name:'Start and restore rooms'}).click();
-  await page.getByRole('button',{name:/Open room.*Synthetic LAN/}).click();
+  const savedRoom = page.getByRole('button',{name:'Open room “Synthetic LAN”',exact:true});
+  await expect(savedRoom).toBeVisible({timeout:30000});
+  await savedRoom.click();
   await page.getByRole('dialog',{name:'Manage invitations'}).getByRole('button',{name:'Close',exact:true}).click();
   await expect(page.locator('.shared-workspace .markdown-body')).toContainText('Synthetic Windows guest edit.');
   await expect(viewer.getByText('Saved to server',{exact:true})).toBeVisible({timeout:20000});

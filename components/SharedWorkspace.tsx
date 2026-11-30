@@ -10,6 +10,7 @@ import { SharedSession, type SessionState } from '@/lib/collaboration-session';
 import ConfirmDialog from './ConfirmDialog';
 import { AttachmentDialog } from './SharedAttachments';
 import SharedAttachmentViewer from './SharedAttachmentViewer';
+import SharedZipExport from './SharedZipExport';
 import { SharedFiles } from '@/lib/shared-files-context';
 import { newAttachmentPath, maxAttachmentBytes, maxRoomAttachments, maxRoomAttachmentBytes, type SelectedAttachment } from '@/lib/collaboration-attachments';
 import { captureSharedRange, type SharedRange } from '@/lib/shared-range';
@@ -219,6 +220,7 @@ export default function SharedWorkspace({ link, displayName, selectedFiles, onCl
         <span>{link.mode === 'lan' ? t('局域网服务') : t('远程服务器')} · {new URL(link.origin).host}</span></div>
       <select className="language-switcher" aria-label={t('界面语言')} value={locale} onChange={e => setLocale(e.target.value === 'zh-CN' ? 'zh-CN' : 'en')}><option value="en">EN</option><option value="zh-CN">中文</option></select>
       {showDocument && <button className="header-button" onClick={() => void download()}><FileDown size={15}/>{t('导出 .md')}</button>}
+      {showDocument && session && <SharedZipExport key={session.doc.clientID} session={session} busyUploading={Boolean(pendingFiles.length || addingFile || sharingPaste)} notice={setNotice}/>}
       {showDocument && state?.attachments && <button className="header-button" onClick={() => setFileDialog({})}><Paperclip size={15}/>{t('共享附件')}</button>}
       {showDocument && state?.role === 'owner' && <button className="header-primary" onClick={() => setInviting(true)}><UserRoundPlus size={15}/>{t('管理邀请')}</button>}
     </header>

@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WebSocket } from 'ws';
+import { unzipSync } from 'fflate';
 import * as Y from 'yjs';
 import { isLocalAddress, isLoopbackOrigin, parseSessionLink, sessionUrl, socketUrl } from '../lib/collaboration-address.ts';
 import { chromium, webkit, expect } from '@playwright/test';
@@ -920,6 +921,61 @@ function syntheticPdf() {
   return Buffer.from(text + 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
 }
 
+test('a read guest exports the Markdown and shared files as one ZIP, with explicit incomplete-file handling', { timeout: 90000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-zip-'));
+  const service = await serverProcess('remote', root);
+  await service.start();
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  const owner = await browser.newPage(), reader = await browser.newPage();
+  const path = '资料/阶段 一/合成 报告.pdf', name = '合成 报告.pdf', pdf = syntheticPdf();
+  const draft = '# Synthetic export\n\nPaste here.\n\n[Synthetic PDF](<' + path + '>)\n\n[Unshared](unshared.txt)';
+  const links = await openCopy(owner, service, 'remote', service.origin, { documentFile: draft });
+  await owner.locator('.shared-file-missing').filter({ hasText: 'Synthetic PDF' }).getByRole('button', { name: 'Choose file to share' }).click();
+  await owner.getByLabel('Choose file for ' + path).setInputFiles({ name, mimeType: 'application/pdf', buffer: pdf });
+  await expect(owner.getByRole('dialog', { name: 'Shared attachments', exact: true })).toHaveCount(0);
+  await pasteClipboardPng(owner, content(owner).locator('.cm-line').filter({ hasText: 'Paste here.' }), readFileSync('tests/fixtures/assets/中文 图标.png'));
+  await owner.getByRole('alertdialog', { name: 'Share clipboard images?' }).getByRole('button', { name: 'Share images' }).click();
+  await expect(owner.locator('.shared-file-preview img')).toBeVisible();
+  let interrupt = true;
+  await reader.routeWebSocket('**/sync', wire => {
+    const upstream = wire.connectToServer();
+    wire.onMessage(message => {
+      const m = JSON.parse(message);
+      if (interrupt && m.type === 'attachment-get' && m.path === path) {
+        interrupt = false;
+        wire.send(JSON.stringify({ type: 'attachment-result', request: m.request, error: 'missing' }));
+      } else upstream.send(message);
+    });
+  });
+  await enter(reader, links.read);
+  const button = reader.getByRole('button', { name: 'Export ZIP', exact: true });
+  const warning = reader.getByRole('alertdialog', { name: 'Some referenced files have not been shared' });
+  const outputs = [];
+  reader.on('download', file => outputs.push(file));
+  await button.click();
+  await expect(warning).toContainText('unshared.txt');
+  await warning.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(outputs.length, 0);
+  await button.click();
+  await warning.getByRole('button', { name: 'Export available files' }).click();
+  await expect(reader.getByRole('status').filter({ hasText: 'ZIP export failed' })).toContainText(path);
+  assert.equal(outputs.length, 0);
+  await button.click();
+  const [archive] = await Promise.all([reader.waitForEvent('download'), warning.getByRole('button', { name: 'Export available files' }).click()]);
+  assert.match(archive.suggestedFilename(), /-shared\.zip$/);
+  const files = unzipSync(readFileSync(await archive.path()));
+  const markdown = archive.suggestedFilename().replace(/\.zip$/, '.md');
+  const body = await source(reader);
+  const image = decodeURIComponent(body.match(/!\[[^\]]*\]\((attachments\/[^)]+)\)/)[1]);
+  assert.deepEqual(Object.keys(files).sort(), [markdown, path, image].sort());
+  assert.equal(Buffer.from(files[markdown]).toString(), body);
+  assert.deepEqual(Buffer.from(files[path]), pdf);
+  await reader.getByRole('button', { name: 'Shared attachments', exact: true }).click();
+  const [original] = await Promise.all([reader.waitForEvent('download'), reader.getByRole('button', { name: 'Download attachment ' + image }).click()]);
+  assert.deepEqual(Buffer.from(files[image]), readFileSync(await original.path()));
+});
+
 test('invited writers attach files from the picker and readers open them from the Markdown', { timeout: 120000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-open-attachments-'));
   const service = await serverProcess('remote', root); await service.start();
@@ -1121,6 +1177,8 @@ test('a current client joining the v0.17.1 package explains unavailable attachme
   const links = await openCopy(owner, old, 'remote', current.origin, { documentFile:'Synthetic paragraph.\n\n![Synthetic](images/example.png)' });
   await joinInApp(writer, current.origin, links.edit);
   await expect(writer.locator('.shared-file-missing')).toContainText('This service version does not support attachments.');
+  await expect(writer.getByRole('button', { name:'Export ZIP', exact:true })).toBeDisabled();
+  await expect(writer.getByRole('button', { name:'Export .md', exact:true })).toBeEnabled();
   await expect(writer.getByRole('button', { name:'Shared attachments', exact:true })).toHaveCount(0);
   await expect(writer.getByRole('button', { name:'Choose file to share' })).toHaveCount(0);
   await content(writer).locator('.cm-line').first().click(); await writer.keyboard.insertText('Legacy compatible');

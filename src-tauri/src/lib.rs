@@ -133,6 +133,7 @@ pub fn run() {
             files::save_pasted_image,
             files::save_local_markdown,
             files::export_shared_markdown,
+            files::export_shared_zip,
             files::export_shared_attachment,
             files::read_launch_target,
             secure_config::save_model_profiles,

@@ -316,7 +316,9 @@ export class SharedSession {
   private async fetchAttachment(asset: SharedAttachment) {
     const data = await this.requestAttachment({ type: 'attachment-get', path: asset.path });
     if (!data || data.length !== Math.ceil(asset.size / 3) * 4 || asset.size > maxAttachmentBytes) throw new Error(t('附件格式或路径无效。'));
-    return new Blob([new Uint8Array(fromBase64(data))], { type: asset.mime });
+    const bytes = new Uint8Array(fromBase64(data));
+    if (bytes.byteLength !== asset.size) throw new Error(t('附件格式或路径无效。'));
+    return new Blob([bytes], { type: asset.mime });
   }
 
   async downloadAttachment(asset: SharedAttachment) {
@@ -331,6 +333,20 @@ export class SharedSession {
     const a = document.createElement('a');
     a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  captureArchive() {
+    const epoch = this.epoch;
+    const assertReadable = () => {
+      if (epoch !== this.epoch || this.state.status !== 'online' || !this.state.role || !this.state.attachments) {
+        throw new Error(t('请连接支持附件的协作服务。'));
+      }
+    };
+    assertReadable();
+    return {
+      title: this.state.title, markdown: this.body.toString(), attachments: [...this.state.attachments!],
+      assertReadable, read: (asset: SharedAttachment) => this.getAttachment(asset),
+    };
   }
 
   async replaceRange(target: SharedRange, replacement: string) {

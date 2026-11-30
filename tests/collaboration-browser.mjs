@@ -103,8 +103,9 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   }
   assert.equal(connections, 0);
   await page.getByRole('button', { name: 'Share this document' }).click();
+  await expect(page.getByRole('option', {name: 'Local network', exact: true})).toHaveCount(0);
+  await expect(page.getByRole('tab', {name: 'Host on this device (LAN)'})).toHaveCount(0);
   if (configured) {
-    await expect(page.getByLabel('Service location')).toHaveValue(mode);
     await expect(page.getByLabel('Service address')).toHaveValue(server.origin);
     if (alternate) {
       const chooser = page.getByLabel('Configured servers');
@@ -115,7 +116,6 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
       await chooser.selectOption(server.origin);
     }
   } else {
-    await page.getByLabel('Service location').selectOption(mode);
     await page.getByLabel('Service address').fill(server.origin);
   }
   await expect(page.getByText('ProseMap service online')).toBeVisible();
@@ -135,7 +135,6 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   await page.getByLabel('Creation key').fill(server.key);
   if (server.origin.startsWith('http:')) {
     await expect(page.getByRole('button', { name: 'Create shared copy' })).toBeDisabled();
-    if (mode === 'lan' && isLoopbackOrigin(server.origin)) await expect(page.getByText(/To invite other devices, enter the host/)).toBeVisible();
     if (mode === 'lan') await capture(page, 'create');
     await page.getByRole('checkbox', { name: mode === 'lan' ? /synthetic test content/ : /HTTP sends the document and access credentials/ }).check();
   } else await expect(page.getByRole('checkbox')).toHaveCount(0);
@@ -245,6 +244,80 @@ async function capture(page, name) {
     mask: [page.locator('.collab-copy input:visible, .collab-dialog input[type=password]:visible'), page.getByRole('textbox', { name: 'Invitation link', exact: true })] });
 }
 
+test('desktop sharing switches destinations inside one dialog and keeps remote input', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-share-tabs-'));
+  const service = await serverProcess('remote', root);
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); await service.stop(); rmSync(root, {recursive:true, force:true}); });
+  await service.start();
+  const page = await browser.newPage({viewport:{width:390, height:780}});
+  await page.goto(service.origin);
+  await page.getByRole('button', {name:'Share this document', exact:true}).waitFor();
+  await page.evaluate(() => {
+    localStorage.setItem('prosemap.collab.mode', 'lan');
+    localStorage.setItem('prosemap.collab.servers', JSON.stringify(['https://saved.example.invalid']));
+    window.hostActions = [];
+    window.__TAURI_INTERNALS__ = {
+      transformCallback: () => 1,
+      invoke: async (command, args) => {
+        if (command !== 'desktop_host') throw Error('Synthetic transport unavailable');
+        const action = args.request.action;
+        window.hostActions.push(action);
+        if (action === 'networks') return [{name:'Synthetic Wi-Fi',address:'192.168.23.8'}, {name:'Synthetic Ethernet',address:'192.168.24.8'}];
+        if (action === 'status') return {running:false,origin:'',rooms:[]};
+        throw Error('Unexpected host action');
+      },
+    };
+  });
+  const share = page.getByRole('button', {name:'Share this document', exact:true});
+  await share.click();
+  const dialog = page.getByRole('dialog', {name:'Document collaboration'});
+  const original = await dialog.elementHandle();
+  const local = dialog.getByRole('tab', {name:'Host on this device (LAN)'});
+  const remote = dialog.getByRole('tab', {name:'Remote server'});
+  await expect(dialog.getByRole('tab')).toHaveCount(2);
+  await expect(remote).toHaveAttribute('aria-selected','true');
+  await expect(dialog.getByLabel('Service address')).toHaveValue('https://saved.example.invalid');
+  await dialog.getByLabel('Service address').fill('https://edited.example.invalid');
+  await dialog.getByLabel('Creation key').fill('synthetic-unsent-value');
+  await dialog.getByLabel('Display name (optional)').fill('Synthetic writer');
+  await capture(page, 'share-tabs-remote');
+  await remote.press('Home');
+  await expect(local).toBeFocused();
+  const network = dialog.getByLabel('Network to share on');
+  await expect(network).toHaveValue('192.168.23.8');
+  assert.ok(await dialog.locator('footer:visible').evaluate(footer => {
+    const {left,right} = footer.getBoundingClientRect();
+    return [...footer.querySelectorAll('button')].every(button => {
+      const bounds = button.getBoundingClientRect();
+      return bounds.left >= left && bounds.right <= right;
+    });
+  }), 'Every host action fits inside the dialog');
+  await capture(page, 'share-tabs-local');
+  const trust = dialog.getByRole('checkbox',{name:/I trust this LAN/});
+  await trust.check();
+  await network.selectOption('192.168.24.8');
+  await expect(trust).not.toBeChecked();
+  await expect(dialog.getByRole('button',{name:'Host and share this document'})).toBeDisabled();
+  await local.press('ArrowRight');
+  await expect(remote).toBeFocused();
+  await expect(dialog.getByLabel('Service address')).toHaveValue('https://edited.example.invalid');
+  await expect(dialog.getByLabel('Creation key')).toHaveValue('synthetic-unsent-value');
+  await expect(dialog.getByLabel('Display name (optional)')).toHaveValue('Synthetic writer');
+  await local.click();
+  await expect(network).toHaveValue('192.168.24.8');
+  await dialog.getByRole('button',{name:'Join with an invitation'}).click();
+  await expect(dialog.getByLabel('Invitation link')).toBeFocused();
+  await dialog.getByRole('button',{name:'Back',exact:true}).click();
+  await expect(local).toHaveAttribute('aria-selected','true');
+  assert.ok(await original.evaluate(el => el.isConnected && document.querySelectorAll('[role="dialog"]').length === 1));
+  assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  assert.ok((await page.evaluate(() => window.hostActions)).every(action => ['networks','status'].includes(action)));
+  await page.keyboard.press('Escape');
+  await expect(share).toBeFocused();
+  await original.dispose();
+});
+
 test('remote HTTP works from settings and invitations and merges edits after a service restart', { timeout: 90000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-http-'));
   const caddy = process.env.PROSEMAP_TEST_CADDY;
@@ -282,7 +355,6 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await reader.goto(remote.origin);
   if (!isLoopbackOrigin(remote.origin)) assert.equal(await reader.evaluate(() => window.isSecureContext), false);
   await reader.getByRole('button', { name: 'Share this document' }).click();
-  await expect(reader.getByLabel('Service location')).toHaveValue('remote');
   await expect(reader.getByLabel('Service address')).toHaveValue(remote.origin);
   await enter(reader, links.read, readerName);
   await expect(content(reader)).toHaveAttribute('contenteditable', 'false');

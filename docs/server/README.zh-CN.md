@@ -2,22 +2,22 @@
 
 [English](README.md)
 
-下载 Windows x64 的 ZIP 或 Linux x64 的 tar.gz，以及同页的 `SHA256SUMS-server.txt`。Windows 在 PowerShell 运行 `Get-FileHash .\ProseMap-Server-Windows-x64-v0.19.1.zip`，与清单的 Windows 行对照。Linux 将两个文件放在同一目录，运行 `sha256sum --ignore-missing -c SHA256SUMS-server.txt`。核对后完整解压到新目录。包里已包含 Node.js 22.23.5、服务端运行依赖、浏览器编辑器和许可文件，目标服务器无需安装 npm 或构建前端。Linux 使用支持该 Node 版本的 x86-64 glibc 发行版，例如 Ubuntu 22.04 或更新版。[服务端发布页与下载](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.19.1)。
+下载 Windows x64 的 ZIP 或 Linux x64 的 tar.gz，以及同页的 `SHA256SUMS-server.txt`。Windows 在 PowerShell 运行 `Get-FileHash .\ProseMap-Server-Windows-x64-v0.19.2.zip`，与清单的 Windows 行对照。Linux 将两个文件放在同一目录，运行 `sha256sum --ignore-missing -c SHA256SUMS-server.txt`。核对后完整解压到新目录。包里已包含 Node.js 22.23.5、服务端运行依赖、浏览器编辑器和许可文件，目标服务器无需安装 npm 或构建前端。Linux 使用支持该 Node 版本的 x86-64 glibc 发行版，例如 Ubuntu 22.04 或更新版。[服务端发布页与下载](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.19.2)。
 
 ## 启动和加入
 
 Windows 可右击 ZIP 选择「全部解压缩」，也可在 PowerShell 中执行以下命令。
 
 ```powershell
-Expand-Archive -LiteralPath .\ProseMap-Server-Windows-x64-v0.19.1.zip -DestinationPath .
-cd .\ProseMap-Server-v0.19.1
+Expand-Archive -LiteralPath .\ProseMap-Server-Windows-x64-v0.19.2.zip -DestinationPath .
+cd .\ProseMap-Server-v0.19.2
 ```
 
 Linux 在保存压缩包的目录运行以下命令。
 
 ```sh
-tar -xzf ProseMap-Server-Linux-x64-v0.19.1.tar.gz
-cd ProseMap-Server-v0.19.1
+tar -xzf ProseMap-Server-Linux-x64-v0.19.2.tar.gz
+cd ProseMap-Server-v0.19.2
 ```
 
 1. 打开包内的 `server.json`。默认 `publicUrl` 为 `http://127.0.0.1:8787`，仅本机可访问。
@@ -42,7 +42,7 @@ cd ProseMap-Server-v0.19.1
 
 这种配置要求 `trustedHttp` 为布尔值 `true`，且必须显式指定回环或私网 `listenHost`。分享者和每位来宾仍需确认使用明文 HTTP。能观察链路的人可以读取正文、创建密钥和邀请凭据。公网地址应优先使用 HTTPS/WSS。仅在端到端可信的链路上启用明文。
 
-在 server-v0.19.1 上，来宾重新打开邀请后即可点 **导出 ZIP**，把正文和共享附件一同保存。桌面版 v0.19.1 也可从支持附件的旧服务导出 ZIP。升级请先停服并备份完整数据目录，保留原账户、地址和配置。[本版说明](../releases/server-v0.19.1.md)。
+在 server-v0.19.2 上，来宾重新打开邀请后即可点 **导出 ZIP**，把正文和共享附件一同保存。桌面版 v0.19.2 也可从支持附件的旧服务导出 ZIP。升级请先停服并备份完整数据目录，保留原账户、地址和配置。[本版说明](../releases/server-v0.19.2.md)。
 
 ## HTTPS 和后台运行
 

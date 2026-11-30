@@ -23,12 +23,15 @@
 .collab-server-list .collab-server-address { flex: 1; min-width: 0; background: none; border: 0; text-align: start; color: var(--ink); overflow-wrap: anywhere; padding: 6px 0; }
 .collab-server-list .collab-server-address:hover { color: var(--accent); text-decoration: underline; }
 .collab-settings-backdrop { z-index: 80; }
-.collab-switch { display: flex; gap: 3px; padding: 3px; background: var(--paper-deep); border-radius: 8px; }
+.collab-header-actions { display: flex; align-items: center; gap: 12px; }
+.collab-switch { display: flex; gap: 3px; margin: 16px 22px 0; padding: 3px; background: var(--paper-deep); border-radius: 8px; }
 .collab-switch button { flex: 1; padding: 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); }
-.collab-switch button[aria-pressed=true] { background: var(--white); border-color: var(--line); color: var(--ink); font-weight: 650; }
+.collab-switch button[aria-selected=true] { background: var(--white); border-color: var(--line); color: var(--ink); font-weight: 650; }
 .collab-fields .collab-consent { grid-template-columns: auto 1fr; align-items: start; gap: 8px; padding: 10px; background: var(--paper); border-radius: 6px; font-weight: 400; }
 .collab-consent input { accent-color: var(--accent); margin-top: 4px; }
 .collab-dialog footer { justify-content: flex-end; border-top: 1px solid var(--line); border-bottom: 0; }
+.collab-host-actions { flex-wrap: wrap; }
+.collab-host-actions .header-primary { flex-grow: 1; }
 .collab-dialog .header-primary, .shared-workspace .header-primary { width: auto; padding-inline: 12px; }
 .collab-error { color: var(--red); }
 .shared-workspace { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: var(--white); outline: none; }
@@ -90,6 +93,7 @@
   .shared-panes { grid-template-columns: 1fr; grid-template-rows: minmax(0,1fr) minmax(0,1fr); }
   .shared-panes .editor-pane { border-bottom: 1px solid var(--line); border-right: 0; }
   .collab-fields, .collab-dialog > header, .collab-dialog footer { padding-inline: 16px; }
+  .collab-switch { margin-inline: 16px; }
 }
 
 .room-title { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 8px; align-items: end; }

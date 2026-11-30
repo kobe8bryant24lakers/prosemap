@@ -130,7 +130,11 @@ if (process.argv[2] === '--networks') {
         process.stdout.write(JSON.stringify({ value }) + '\n');
       } catch (error) {
         const known = ['consent','network','storage','room','already-running'];
-        const reason = known.includes(error.message) ? error.message : error.reason === 'text-limit' ? 'text-limit' : 'start-failed';
+        // SQLite extended result codes retain BUSY (5) or LOCKED (6) in the low byte.
+        let reason = 'start-failed';
+        if (error.code === 'ERR_SQLITE_ERROR' && [5, 6].includes(error.errcode & 0xff)) reason = 'rooms-in-use';
+        else if (known.includes(error.message)) reason = error.message;
+        else if (error.reason === 'text-limit') reason = 'text-limit';
         process.stdout.write(JSON.stringify({ error: reason }) + '\n');
       }
     }

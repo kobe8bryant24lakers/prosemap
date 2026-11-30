@@ -34,7 +34,7 @@ async function launch() {
   page.on('response', async response => {
     if (new URL(response.url()).pathname !== '/desktop_host' || response.headers()['tauri-response'] !== 'error') return;
     const cause = await response.json().catch(() => '');
-    if (['storage','network','host-closed','host-timeout','start-failed','host-package','room','request'].includes(cause)) {
+    if (['storage','rooms-in-use','network','host-closed','host-timeout','start-failed','host-package','room','request'].includes(cause)) {
       console.error('Desktop host command returned:', cause);
     }
   });
@@ -43,7 +43,16 @@ async function launch() {
   const localDocument = page.locator('.app-shell .cm-content:visible, .app-shell .markdown-body:visible');
   await expect(localDocument.filter({hasText:'Synthetic owner text.'}).first()).toBeVisible();
   await page.getByRole('button', {name:'Share this document',exact:true}).click();
-  await page.getByRole('button', {name:'Host on this device (LAN)',exact:true}).click();
+  const dialog = page.getByRole('dialog', {name:'Document collaboration'});
+  const firstDialog = await dialog.elementHandle();
+  const local = dialog.getByRole('tab', {name:'Host on this device (LAN)',exact:true});
+  const remote = dialog.getByRole('tab', {name:'Remote server',exact:true});
+  await expect(dialog.getByRole('tab')).toHaveCount(2);
+  await remote.click();
+  await expect(dialog.getByLabel('Service address')).toBeVisible();
+  await local.click();
+  assert.ok(await firstDialog.evaluate(el => el.isConnected && el === document.querySelector('[role="dialog"]')));
+  await firstDialog.dispose();
   await expect(page.getByText('Local host is stopped',{exact:true})).toBeVisible();
   await expect.poll(async () => {
     const error = await page.getByRole('alert').allTextContents();

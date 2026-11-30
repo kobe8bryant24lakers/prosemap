@@ -6,11 +6,11 @@
 
 **本地优先的 Markdown 与 Mermaid 桌面工作区。** 你可以独自写，也可以邀请同事一起改稿，把想法画成可编辑的图，并逐项审阅 AI 的修改建议。
 
-[浏览产品页](https://kobe8bryant24lakers.github.io/prosemap/zh/) · [下载 v0.19.1](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.19.1) · [使用指南（英文）](docs/guide.md)
+[浏览产品页](https://kobe8bryant24lakers.github.io/prosemap/zh/) · [下载 v0.19.2](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.19.2) · [使用指南（英文）](docs/guide.md)
 
 ## 一起写同一段 Markdown
 
-在桌面版点 **共享此文档 → 本机开房（局域网）**，确认信任当前网络，再点 **开房并共享此文档**。把编辑或只读邀请发给同事，对方可以直接用浏览器打开，或在 ProseMap 中点 **加入**。也可以继续用已有的协作服务器。房间成员点 **导出 ZIP** 即可把 Markdown、粘贴的图片和共享附件一起带走，离线打开。
+在桌面版点 **共享此文档**。在同一个窗口选 **本机开房（局域网）**，确认信任当前网络后开房，也可以切到 **远程服务器** 使用已有服务。把编辑或只读邀请发给同事，对方可以用浏览器打开，或在 ProseMap 中点 **加入**。房间成员点 **导出 ZIP** 即可把 Markdown、粘贴的图片和共享附件一起带走，离线打开。
 
 两人可以同时改同一段话，看到彼此的光标和实时预览。断线时保持窗口打开，重连后会合并待同步的修改。原稿保存在本机。悬停光标可看到对方填写的姓名。写作时可粘贴截图或上传附件，只读成员也可点击正文里的图片或 PDF 查看。你们还能一起改 Mermaid 图，在桌面端预览并应用针对所选段落的 AI 建议。[共享写作与服务配置](docs/collaboration.zh-CN.md)。
 
@@ -59,15 +59,15 @@
 2. **打开 Markdown 文件或文件夹。** 试试分栏预览、专注模式和 Mermaid 图表。本地编辑与渲染无需配置 AI。
 3. **需要帮手时，再连接模型。** 在设置中添加 OpenAI 兼容 Chat Completions 或 Anthropic Messages 连接，可保存多组配置并随时切换。
 
-| 桌面平台 | v0.19.1 客户端下载 |
+| 桌面平台 | v0.19.2 客户端下载 |
 | --- | --- |
-| Windows 10/11 x64 | [EXE 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.1/ProseMap-Windows-x64-v0.19.1-setup.exe) · [MSI 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.1/ProseMap-Windows-x64-v0.19.1.msi)。当前为未签名预览包。 |
-| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.1/ProseMap-Linux-x64-v0.19.1.AppImage) · [DEB 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.1/ProseMap-Linux-x64-v0.19.1.deb)。原生 Linux 运行验收尚未完成。 |
-| macOS · Apple Silicon 和 Intel | [下载通用预览版 DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.1/ProseMap-macOS-Preview-universal-v0.19.1.dmg)。**ProseMap Preview** 使用临时签名，未经 Apple 公证。模型密钥仅在本次运行有效。[安装说明](docs/guide.md#macos)。 |
+| Windows 10/11 x64 | [EXE 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.2/ProseMap-Windows-x64-v0.19.2-setup.exe) · [MSI 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.2/ProseMap-Windows-x64-v0.19.2.msi)。当前为未签名预览包。 |
+| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.2/ProseMap-Linux-x64-v0.19.2.AppImage) · [DEB 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.2/ProseMap-Linux-x64-v0.19.2.deb)。原生 Linux 运行验收尚未完成。 |
+| macOS · Apple Silicon 和 Intel | [下载通用预览版 DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.2/ProseMap-macOS-Preview-universal-v0.19.2.dmg)。**ProseMap Preview** 使用临时签名，未经 Apple 公证。模型密钥仅在本次运行有效。[安装说明](docs/guide.md#macos)。 |
 
-**自己托管共享写作服务**可下载 Windows x64 或 Linux x64 的独立服务端，内含 Node 和浏览器编辑器。解压、填写服务地址，运行包内启动脚本即可。[服务端 v0.19.1 下载与校验文件](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.19.1) · [服务端部署指南](docs/server/README.zh-CN.md)。
+**自己托管共享写作服务**可下载 Windows x64 或 Linux x64 的独立服务端，内含 Node 和浏览器编辑器。解压、填写服务地址，运行包内启动脚本即可。[服务端 v0.19.2 下载与校验文件](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.19.2) · [服务端部署指南](docs/server/README.zh-CN.md)。
 
-应用默认英文，点击 **EN / 中文** 可即时切换简体中文，不会改动文档内容。[版本页面](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.19.1)附有校验文件。移动端尚未实现。
+应用默认英文，点击 **EN / 中文** 可即时切换简体中文，不会改动文档内容。[版本页面](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.19.2)附有校验文件。移动端尚未实现。
 
 ## 文件在本地，模型由你选，修改由你定
 
@@ -80,7 +80,7 @@
 
 ## 当前版本
 
-桌面安装包自带局域网协作服务和浏览器编辑器。Windows 和 Linux 独立服务包也提供浏览器 ZIP 导出。已在一台 Mac mini 上用打包应用、浏览器编辑来宾和只读来宾验证开房、同步和重启恢复。macOS 应用、Chromium 和 WebKit 导出的 ZIP 均保留正文、PNG 和 PDF 原件。[v0.19.1 验证范围](docs/releases/v0.19.1.md) · [上一版 20 人协作性能实测](docs/releases/v0.18.2.md)。
+本机页签可选择网卡、确认信任网络和恢复房间。切回远程页签时，已填的内容仍在。Mac 桌面客户端已实测恢复 v0.19.1 房间，以及在本机停服后使用独立服务器。浏览器来宾用原邀请重新加入，取回的附件与原件字节一致。[v0.19.2 验证范围](docs/releases/v0.19.2.md) · [20 人协作性能实测](docs/releases/v0.18.2.md)。
 
 ## 本地开发
 

@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ProseMap",
-  "version": "0.18.2",
+  "version": "0.19.0",
   "identifier": "com.prosemap.editor",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run desktop:host:stage",
     "frontendDist": "../dist"
   },
   "app": {
@@ -34,6 +34,7 @@
   },
   "bundle": {
     "active": true,
+    "resources": { "host-resources/": "collaboration-host/" },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

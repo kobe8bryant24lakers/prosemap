@@ -6,11 +6,11 @@
 
 **本地优先的 Markdown 与 Mermaid 桌面工作区。** 你可以独自写，也可以邀请同事一起改稿，把想法画成可编辑的图，并逐项审阅 AI 的修改建议。
 
-[浏览产品页](https://kobe8bryant24lakers.github.io/prosemap/zh/) · [下载 v0.18.2](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.18.2) · [使用指南（英文）](docs/guide.md)
+[浏览产品页](https://kobe8bryant24lakers.github.io/prosemap/zh/) · [下载 v0.19.0](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.19.0) · [使用指南（英文）](docs/guide.md)
 
 ## 一起写同一段 Markdown
 
-点击 **共享此文档**，在局域网或远程服务器上创建正文副本，发出编辑或只读邀请。同事在自己的 ProseMap 点 **加入**，粘贴链接就能打开这份文档。
+在桌面版点 **共享此文档 → 本机开房（局域网）**，确认信任当前网络，再点 **开房并共享此文档**。把编辑或只读邀请发给同事，对方可以直接用浏览器打开，或在 ProseMap 中点 **加入**。也可以继续用已有的协作服务器。房间成员点 **导出 ZIP** 即可把 Markdown、粘贴的图片和共享附件一起带走，离线打开。
 
 两人可以同时改同一段话，看到彼此的光标和实时预览。断线时保持窗口打开，重连后会合并待同步的修改。原稿保存在本机。悬停光标可看到对方填写的姓名。写作时可粘贴截图或上传附件，只读成员也可点击正文里的图片或 PDF 查看。你们还能一起改 Mermaid 图，在桌面端预览并应用针对所选段落的 AI 建议。[共享写作与服务配置](docs/collaboration.zh-CN.md)。
 
@@ -59,15 +59,15 @@
 2. **打开 Markdown 文件或文件夹。** 试试分栏预览、专注模式和 Mermaid 图表。本地编辑与渲染无需配置 AI。
 3. **需要帮手时，再连接模型。** 在设置中添加 OpenAI 兼容 Chat Completions 或 Anthropic Messages 连接，可保存多组配置并随时切换。
 
-| 桌面平台 | v0.18.2 客户端下载 |
+| 桌面平台 | v0.19.0 客户端下载 |
 | --- | --- |
-| Windows 10/11 x64 | [EXE 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.2/ProseMap-Windows-x64-v0.18.2-setup.exe) · [MSI 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.2/ProseMap-Windows-x64-v0.18.2.msi)。当前为未签名预览包。 |
-| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.2/ProseMap-Linux-x64-v0.18.2.AppImage) · [DEB 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.2/ProseMap-Linux-x64-v0.18.2.deb)。原生 Linux 运行验收尚未完成。 |
-| macOS · Apple Silicon 和 Intel | [下载通用预览版 DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.2/ProseMap-macOS-Preview-universal-v0.18.2.dmg)。**ProseMap Preview** 使用临时签名，未经 Apple 公证。模型密钥仅在本次运行有效。[安装说明](docs/guide.md#macos)。 |
+| Windows 10/11 x64 | [EXE 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.0/ProseMap-Windows-x64-v0.19.0-setup.exe) · [MSI 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.0/ProseMap-Windows-x64-v0.19.0.msi)。当前为未签名预览包。 |
+| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.0/ProseMap-Linux-x64-v0.19.0.AppImage) · [DEB 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.0/ProseMap-Linux-x64-v0.19.0.deb)。原生 Linux 运行验收尚未完成。 |
+| macOS · Apple Silicon 和 Intel | [下载通用预览版 DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.0/ProseMap-macOS-Preview-universal-v0.19.0.dmg)。**ProseMap Preview** 使用临时签名，未经 Apple 公证。模型密钥仅在本次运行有效。[安装说明](docs/guide.md#macos)。 |
 
-**自己托管共享写作服务**可下载 Windows x64 或 Linux x64 的独立服务端，内含 Node 和浏览器编辑器。解压、填写服务地址，运行包内启动脚本即可。[服务端 v0.18.2 下载与校验文件](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.18.2) · [服务端部署指南](docs/server/README.zh-CN.md)。
+**自己托管共享写作服务**可下载 Windows x64 或 Linux x64 的独立服务端，内含 Node 和浏览器编辑器。解压、填写服务地址，运行包内启动脚本即可。[服务端 v0.19.0 下载与校验文件](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.19.0) · [服务端部署指南](docs/server/README.zh-CN.md)。
 
-应用默认英文，点击 **EN / 中文** 可即时切换简体中文，不会改动文档内容。[版本页面](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.18.2)附有校验文件。移动端尚未实现。
+应用默认英文，点击 **EN / 中文** 可即时切换简体中文，不会改动文档内容。[版本页面](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.19.0)附有校验文件。移动端尚未实现。
 
 ## 文件在本地，模型由你选，修改由你定
 
@@ -80,9 +80,7 @@
 
 ## 当前版本
 
-大文档共享写作现在会分段渲染预览。同一台 Mac 上的 20 个 Chromium 会话同时编辑一份 2 MiB 合成文档，修改出现在其他成员预览中的 P95 从 v0.18.1 的 47.85 秒降至发行候选包的 1.64 秒。20 份正文和导出的 Markdown 均与预期一致。[v0.18.2 实测与升级说明](docs/releases/v0.18.2.md)。
-
-当前为**桌面预览版**。Apple Silicon 原生开发版和独立浏览器会话已用合成文档和本地模拟模型验证共享写作。Windows、Linux 安装版协作、跨物理网络使用及真实模型输出质量仍待验证。[版本说明](docs/releases/v0.18.2.md)、[原生验收矩阵](docs/v0.11.0-deep-acceptance.md)与[覆盖审计](docs/v0.11.0-acceptance-audit.md)保留了部分完成、工具受限及不支持的案例状态。
+桌面安装包自带局域网协作服务和浏览器编辑器。Windows 和 Linux 独立服务包也提供浏览器 ZIP 导出。已在一台 Mac mini 上用打包应用、浏览器编辑来宾和只读来宾验证开房、同步和重启恢复。macOS 应用、Chromium 和 WebKit 导出的 ZIP 均保留正文、PNG 和 PDF 原件。[v0.19.0 验证范围](docs/releases/v0.19.0.md) · [上一版 20 人协作性能实测](docs/releases/v0.18.2.md)。
 
 ## 本地开发
 

@@ -1,6 +1,7 @@
 mod ai;
 mod collaboration;
 mod context;
+mod desktop_host;
 mod endpoint;
 mod files;
 mod links;
@@ -50,6 +51,10 @@ fn install_guarded_quit_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
 }
 
 fn handle_run_event(app_handle: &tauri::AppHandle, event: tauri::RunEvent) {
+    if matches!(event, tauri::RunEvent::Exit) {
+        tauri::async_runtime::block_on(app_handle.state::<desktop_host::DesktopHost>().shutdown());
+        return;
+    }
     // Route runtime exit requests through the guarded window-close path.
     // Once the main window has closed, let the subsequent exit finish normally.
     if let tauri::RunEvent::ExitRequested {
@@ -98,6 +103,7 @@ pub fn run() {
         .plugin(tauri_plugin_websocket::init())
         .manage(AiState::default())
         .manage(AiContextState::default())
+        .manage(desktop_host::DesktopHost::default())
         .manage(FileAccessState::with_pending(initial_target))
         .setup(|app| {
             #[cfg(target_os = "macos")]
@@ -118,6 +124,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             ai::stream_ai,
             collaboration::discover_collaboration_services,
+            desktop_host::desktop_host,
             links::open_external_url,
             ai::cancel_ai,
             files::pick_markdown_file,
@@ -133,6 +140,7 @@ pub fn run() {
             files::save_pasted_image,
             files::save_local_markdown,
             files::export_shared_markdown,
+            files::export_shared_zip,
             files::export_shared_attachment,
             files::read_launch_target,
             secure_config::save_model_profiles,

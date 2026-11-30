@@ -13,8 +13,8 @@ type Invite = { token: string; expires: number };
 export type Invites = Record<'edit' | 'read', Invite | null>;
 type User = { name: string; color: string };
 type ServerMessage =
-  | { type: 'service'; service: string; protocol: number; mode: ServiceMode; maxTextBytes?: number; attachments?: boolean }
-  | { type: 'ready'; role: Role; title: string; state: string; vector: string; user: User; invites?: Invites; maxTextBytes?: number; attachments?: SharedAttachment[]; rename?: boolean; guardedEdits?: boolean }
+  | { type: 'service'; service: string; protocol: number; mode: ServiceMode; maxTextBytes?: number; attachments?: boolean; desktopHost?: boolean }
+  | { type: 'ready'; role: Role; desktopHost?: boolean; title: string; state: string; vector: string; user: User; invites?: Invites; maxTextBytes?: number; attachments?: SharedAttachment[]; rename?: boolean; guardedEdits?: boolean }
   | { type: 'title'; title: string }
   | { type: 'replace-result'; request: number; error?: string }
   | { type: 'attachments'; attachments: SharedAttachment[] }
@@ -97,7 +97,7 @@ export async function probeService(origin: string, mode: ServiceMode, signal: Ab
     // First-stage servers reply "denied" to unknown pre-authentication messages.
     if (reply.type === 'denied') return { status: 'legacy' } as const;
     if (reply.type !== 'service' || reply.service !== collaborationService || reply.protocol !== collaborationProtocol) return { status: 'incompatible' } as const;
-    return { status: reply.mode === mode ? 'online' : 'wrong-mode', maxTextBytes: serviceTextLimit(reply.maxTextBytes), attachments: reply.attachments === true } as const;
+    return { status: reply.mode === mode ? 'online' : 'wrong-mode', maxTextBytes: serviceTextLimit(reply.maxTextBytes), attachments: reply.attachments === true, desktopHost: reply.desktopHost === true } as const;
   } catch { return { status: 'offline' } as const; }
 }
 
@@ -126,7 +126,7 @@ export async function createSharedCopy(link: SessionLink, key: string, title: st
 
 export type SessionStatus = 'connecting' | 'online' | 'offline' | 'denied' | 'rejected';
 export type SessionState = { status: SessionStatus; role?: Role; title: string; dirty: boolean; people: number; invites: Invites;
-  maxTextBytes?: number; rejection?: 'text-limit' | 'history-limit'; attachments?: SharedAttachment[]; rename?: boolean; guardedEdits?: boolean };
+  maxTextBytes?: number; rejection?: 'text-limit' | 'history-limit'; attachments?: SharedAttachment[]; rename?: boolean; guardedEdits?: boolean; desktopHost?: boolean };
 const network = Symbol('network');
 
 export class SharedSession {
@@ -201,7 +201,7 @@ export class SharedSession {
       case 'ready': {
         Y.applyUpdate(this.doc, fromBase64(m.state), network);
         this.retry = 0;
-        this.set({ status: 'online', role: m.role, title: m.title, rename: m.rename === true, maxTextBytes: serviceTextLimit(m.maxTextBytes), guardedEdits: m.guardedEdits === true, attachments: m.attachments, invites: m.invites ?? { edit: null, read: null } });
+        this.set({ status: 'online', role: m.role, title: m.title, desktopHost: m.desktopHost === true, rename: m.rename === true, maxTextBytes: serviceTextLimit(m.maxTextBytes), guardedEdits: m.guardedEdits === true, attachments: m.attachments, invites: m.invites ?? { edit: null, read: null } });
         this.awareness.setLocalStateField('user', m.user);
         if (this.state.dirty && m.role !== 'read') {
           this.queue.push(Y.encodeStateAsUpdate(this.doc, fromBase64(m.vector)));
@@ -316,7 +316,9 @@ export class SharedSession {
   private async fetchAttachment(asset: SharedAttachment) {
     const data = await this.requestAttachment({ type: 'attachment-get', path: asset.path });
     if (!data || data.length !== Math.ceil(asset.size / 3) * 4 || asset.size > maxAttachmentBytes) throw new Error(t('附件格式或路径无效。'));
-    return new Blob([new Uint8Array(fromBase64(data))], { type: asset.mime });
+    const bytes = new Uint8Array(fromBase64(data));
+    if (bytes.byteLength !== asset.size) throw new Error(t('附件格式或路径无效。'));
+    return new Blob([bytes], { type: asset.mime });
   }
 
   async downloadAttachment(asset: SharedAttachment) {
@@ -331,6 +333,20 @@ export class SharedSession {
     const a = document.createElement('a');
     a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  captureArchive() {
+    const epoch = this.epoch;
+    const assertReadable = () => {
+      if (epoch !== this.epoch || this.state.status !== 'online' || !this.state.role || !this.state.attachments) {
+        throw new Error(t('请连接支持附件的协作服务。'));
+      }
+    };
+    assertReadable();
+    return {
+      title: this.state.title, markdown: this.body.toString(), attachments: [...this.state.attachments!],
+      assertReadable, read: (asset: SharedAttachment) => this.getAttachment(asset),
+    };
   }
 
   async replaceRange(target: SharedRange, replacement: string) {

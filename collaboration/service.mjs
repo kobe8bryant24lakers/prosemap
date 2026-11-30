@@ -20,7 +20,7 @@ function cursorPoint(p) {
   return { tname: 'markdown', assoc: p.assoc ?? 0, item: p.item ? { client: p.item.client, clock: p.item.clock } : null };
 }
 
-export function startService({ mode, host, port, origin, tls, demo = false, dataDir, dist, inviteLifetime }) {
+export function startService({ mode, host, port, origin, tls, demo = false, dataDir, dist, inviteLifetime, localHost }) {
   if (!['lan', 'remote'].includes(mode) || !isLocalAddress(host)) throw new Error('Bind to loopback or a private IP address.');
   origin = serviceOrigin(origin, mode);
   const cleartext = origin.startsWith('http:');
@@ -28,8 +28,9 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
   if (cleartext && tls) throw new Error('An HTTP public URL cannot use --cert and --key. Use an HTTPS public URL for TLS.');
   if (cleartext && mode === 'lan' && !demo) throw new Error('Plain HTTP in LAN mode requires --synthetic-demo.');
   if (tlsAtProxy && !['127.0.0.1', '::1'].includes(host)) throw new Error('The TLS reverse-proxy upstream must bind to loopback.');
-  const publicHost = new URL(origin).host;
-  const allowed = req => req.headers.host === publicHost && (!tlsAtProxy || req.headers['x-forwarded-proto'] === 'https');
+  let publicHost = new URL(origin).host;
+  const allowed = req => req.headers.host === publicHost && (!localHost || localHost.acceptPeer(req.socket.remoteAddress))
+    && (!tlsAtProxy || req.headers['x-forwarded-proto'] === 'https');
   // Serve a closed list of regular frontend build files, never a requested disk path.
   const files = new Map([['/', join(dist, 'index.html')]]);
   const editorPage = readFileSync(files.get('/'), 'utf8')
@@ -51,8 +52,15 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
     else createReadStream(file).on('error', () => res.destroy()).pipe(res);
   };
   const server = tls ? httpsServer(tls, handler) : httpServer(handler);
+  if (localHost) server.once('listening', () => {
+    const url = new URL(origin);
+    url.port = String(server.address().port);
+    origin = url.origin;
+    publicHost = url.host;
+  });
   const connections = new Set();
   server.on('connection', socket => {
+    if (localHost && !localHost.acceptPeer(socket.remoteAddress)) { socket.destroy(); return; }
     connections.add(socket);
     socket.once('close', () => connections.delete(socket));
   });
@@ -108,11 +116,12 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
         if (!peer) {
           if (uploading && m.type !== 'create') { deny(ws); return; }
           if (m.type === 'probe') {
-            send(ws, { type: 'service', service: collaborationService, protocol: collaborationProtocol, mode, maxTextBytes: maxSharedTextBytes, attachments: true });
+            send(ws, { type: 'service', service: collaborationService, protocol: collaborationProtocol, mode, maxTextBytes: maxSharedTextBytes, attachments: true, ...(localHost && { desktopHost: true }) });
             ws.close(1000);
             return;
           }
           if (m.mode !== mode || (cleartext && (mode === 'lan' ? m.synthetic : m.allowPlaintext) !== true)) { deny(ws); return; }
+          if (localHost && m.type !== 'join') { deny(ws); return; }
           if (m.type === 'prepare-create') {
             if (!store.acceptsCreationKey(m.key)) { deny(ws); return; }
             uploading = true;
@@ -150,7 +159,7 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
           members.set(ws, peer);
           rooms.set(m.room, members);
           const { title, state } = store.snapshot(m.room);
-          send(ws, { type: 'ready', role, title, rename: true, guardedEdits: true, maxTextBytes: maxSharedTextBytes, attachments: store.attachments(m.room), state: Buffer.from(state).toString('base64'),
+          send(ws, { type: 'ready', role, title, rename: true, guardedEdits: true, ...(localHost && { desktopHost: true }), maxTextBytes: maxSharedTextBytes, attachments: store.attachments(m.room), state: Buffer.from(state).toString('base64'),
             vector: Buffer.from(Y.encodeStateVectorFromUpdate(state)).toString('base64'), user,
             invites: role === 'owner' ? store.invitations(m.room) : undefined });
           for (const other of members.values()) {
@@ -249,5 +258,5 @@ export function startService({ mode, host, port, origin, tls, demo = false, data
     for (const socket of connections) socket.destroy();
     return stopping;
   }
-  return { server, createKey: store.createKey, close };
+  return { server, createKey: store.createKey, close, get origin() { return origin; }, ...(localHost && { hostStore: store }) };
 }

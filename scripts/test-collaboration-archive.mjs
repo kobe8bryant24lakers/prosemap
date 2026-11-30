@@ -1,5 +1,6 @@
 // Run on the target OS. All documents, invitations, keys and certificates are disposable.
 import assert from 'node:assert/strict';
+import { unzipSync } from 'fflate';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
@@ -256,6 +257,23 @@ try {
   await writer.getByRole('alertdialog', { name: 'Share clipboard images?' }).getByRole('button', { name: 'Share images' }).click();
   const picture = reader.locator('.shared-workspace .markdown-body .shared-file-preview img');
   await expect.poll(() => picture.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await reader.getByRole('button', { name: 'Shared attachments', exact: true }).click();
+  const originalImage = reader.waitForEvent('download');
+  await attachments.getByRole('button', { name: /^Download attachment .*\.png$/i }).click();
+  const storedPng = await readFile(await (await originalImage).path());
+  await attachments.getByRole('button', { name: 'Close', exact: true }).click();
+  const zipDownload = reader.waitForEvent('download');
+  await reader.getByRole('button', { name: 'Export ZIP', exact: true }).click();
+  const files = unzipSync(new Uint8Array(await readFile(await (await zipDownload).path())));
+  const names = Object.keys(files);
+  assert.equal(names.length, 3);
+  const exported = Buffer.from(files[names.find(name => /^[^/]+\.md$/.test(name))]).toString('utf8');
+  assert.equal(exported, await markdown(reader));
+  for (const [extension, bytes] of [['.pdf', pdf], ['.png', storedPng]]) {
+    const path = names.find(name => name.startsWith('attachments/') && name.endsWith(extension));
+    assert.ok(path && exported.includes(path.split('/').map(encodeURIComponent).join('/')));
+    assert.deepEqual(Buffer.from(files[path]), bytes);
+  }
   await browser.close();
   browser = undefined;
   await stop();

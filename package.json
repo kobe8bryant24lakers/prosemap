@@ -1,6 +1,6 @@
 {
   "name": "prosemap",
-  "version": "0.18.2",
+  "version": "0.19.0",
   "description": "A local-first AI Markdown and Mermaid editor for macOS, Windows and Linux.",
   "license": "MIT",
   "repository": "https://github.com/kobe8bryant24lakers/prosemap",
@@ -21,9 +21,11 @@
     "test:fixtures": "node --experimental-strip-types scripts/fixture-generate.mjs --check && node --experimental-strip-types scripts/fixture-verify.mjs",
     "typecheck": "tsc --noEmit --pretty false",
     "desktop:dev": "tauri dev --features dev-credentials --config src-tauri/tauri.dev.conf.json",
+    "desktop:host:stage": "node scripts/build-collaboration-server.mjs --desktop",
     "desktop:build": "node scripts/desktop-build.mjs",
     "desktop:build:windows": "tauri build --bundles nsis msi",
     "desktop:build:linux": "tauri build --bundles deb,appimage",
+    "postdesktop:build:linux": "node scripts/verify-linux-desktop.mjs",
     "macos:signing:check": "node scripts/macos-signing.mjs check",
     "macos:signing:verify": "node scripts/macos-signing.mjs verify",
     "desktop:build:dev": "node scripts/desktop-build-dev.mjs"
@@ -45,6 +47,7 @@
     "dayjs": "^1.11.21",
     "diff": "^9.0.0",
     "dompurify": "^3.4.18",
+    "fflate": "0.8.3",
     "lib0": "^0.2.120",
     "lucide-react": "^1.33.0",
     "mermaid": "^11.17.0",

@@ -58,7 +58,10 @@ fn command(app: &AppHandle) -> Result<Command, String> {
     if !node.is_file() || !entry.is_file() {
         return Err("host-package".into());
     }
+    // Tauri resolves bundle resources to verbatim Windows paths. Pass the ESM
+    // entry point relative to its package so Node can construct a file URL.
     let mut cmd = Command::new(node);
+    cmd.current_dir(dunce::simplified(&root));
     cmd.env_clear();
     for key in [
         "HOME",
@@ -75,7 +78,7 @@ fn command(app: &AppHandle) -> Result<Command, String> {
         }
     }
     cmd.arg("--no-warnings")
-        .arg(entry)
+        .arg("app/server.mjs")
         .stderr(Stdio::null())
         .kill_on_drop(true);
     #[cfg(windows)]

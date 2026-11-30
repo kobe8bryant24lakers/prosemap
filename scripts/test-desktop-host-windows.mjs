@@ -34,6 +34,11 @@ async function launch() {
   await page.getByRole('button', {name:'Share this document',exact:true}).click();
   await page.getByRole('button', {name:'Host on this device (LAN)',exact:true}).click();
   await expect(page.getByText('Local host is stopped',{exact:true})).toBeVisible();
+  await expect.poll(async () => {
+    const error = await page.getByRole('alert').allTextContents();
+    if (error.length) throw new Error('Desktop host discovery: ' + error.join(' '));
+    return page.getByLabel('Network to share on').locator('option').count();
+  }, {timeout:15000}).toBeGreaterThan(0);
   await page.getByLabel('Network to share on').selectOption(address);
   await page.getByRole('checkbox',{name:/I trust this LAN/}).check();
   return page;

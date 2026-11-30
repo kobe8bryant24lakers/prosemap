@@ -77,6 +77,33 @@ fn command(app: &AppHandle) -> Result<Command, String> {
             cmd.env(key, value);
         }
     }
+    #[cfg(windows)]
+    {
+        // Windows PowerShell establishes the private NTFS ACL for the room store.
+        // Supply its OS/profile environment without inheriting arbitrary launch options.
+        for key in [
+            "SystemDrive",
+            "ComSpec",
+            "ProgramData",
+            "ProgramFiles",
+            "ProgramFiles(x86)",
+            "ProgramW6432",
+            "APPDATA",
+            "USERNAME",
+            "USERDOMAIN",
+            "COMPUTERNAME",
+        ] {
+            if let Some(value) = std::env::var_os(key) {
+                cmd.env(key, value);
+            }
+        }
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            let root = PathBuf::from(root);
+            let path =
+                std::env::join_paths([root.join("System32"), root]).map_err(|_| "host-package")?;
+            cmd.env("PATH", path);
+        }
+    }
     cmd.arg("--no-warnings")
         .arg("app/server.mjs")
         .stderr(Stdio::null())
@@ -89,7 +116,7 @@ fn command(app: &AppHandle) -> Result<Command, String> {
 impl Helper {
     fn spawn(mut command: Command, directory: PathBuf) -> Result<Self, String> {
         let mut child = command
-            .arg(directory)
+            .arg(dunce::simplified(&directory))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -183,11 +210,9 @@ pub async fn desktop_host(
         match &request {
             HostRequest::Start { consent: true, .. }
             | HostRequest::Create { consent: true, .. } => {
-                let directory = app
-                    .path()
-                    .app_local_data_dir()
-                    .map_err(|_| "storage")?
-                    .join("collaboration-host");
+                let parent = app.path().app_local_data_dir().map_err(|_| "storage")?;
+                std::fs::create_dir_all(&parent).map_err(|_| "storage")?;
+                let directory = parent.join("collaboration-host");
                 *current = Some(Helper::spawn(command(&app)?, directory)?);
             }
             HostRequest::Status | HostRequest::Stop => {

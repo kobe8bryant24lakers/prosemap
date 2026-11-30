@@ -20,6 +20,7 @@ export function privateDataDirectory(path, root) {
     const result = spawnSync(join(psHome, 'powershell.exe'), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
       env: { ...process.env, PSModulePath: join(psHome, 'Modules'), PROSEMAP_PRIVATE_DIRECTORY: target },
       stdio: ['ignore', 'ignore', 'inherit'],
+      windowsHide: true,
     });
     if (result.error || result.status !== 0) throw new Error('Cannot establish a private NTFS data directory.');
   } else {

@@ -50,10 +50,27 @@ async function closeNative() {
   await ended;
   await devtools?.close().catch(() => {});
 }
+async function waitForOwnerInvitations(page) {
+  const dialog = page.getByRole('dialog',{name:'Manage invitations'});
+  try {
+    await dialog.getByRole('textbox',{name:'Edit invitation',exact:true}).waitFor({timeout:40000});
+  } catch (error) {
+    const state = await page.evaluate(async () => {
+      const host = await window.__TAURI_INTERNALS__.invoke('desktop_host',{request:{action:'status'}});
+      return {running:host.running, savedRooms:host.rooms.length};
+    }).catch(() => ({statusUnavailable:true}));
+    // These fixed, localized messages identify which stage failed. Never print
+    // document contents, URLs, text fields, invitations or owner credentials.
+    const notices = await page.locator('.collab-error, .shared-empty [role="status"], .shared-subbar [role="status"]').allTextContents();
+    console.error('Native host after sharing:', state, notices);
+    throw error;
+  }
+  return dialog;
+}
 try {
   let page = await launch();
   await page.getByRole('button',{name:'Host and share this document'}).click();
-  const dialog = page.getByRole('dialog',{name:'Manage invitations'});
+  const dialog = await waitForOwnerInvitations(page);
   const edit = await dialog.getByRole('textbox',{name:'Edit invitation',exact:true}).inputValue();
   const read = await dialog.getByRole('textbox',{name:'View invitation',exact:true}).inputValue();
   assert.equal(new URL(edit).hostname, address);

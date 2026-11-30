@@ -31,6 +31,13 @@ async function launch() {
   devtools = await chromium.connectOverCDP(endpoint);
   const context = devtools.contexts()[0];
   const page = context.pages()[0] ?? await context.waitForEvent('page');
+  page.on('response', async response => {
+    if (new URL(response.url()).pathname !== '/desktop_host' || response.headers()['tauri-response'] !== 'error') return;
+    const cause = await response.json().catch(() => '');
+    if (['storage','network','host-closed','start-failed','host-package','room','request'].includes(cause)) {
+      console.error('Desktop host command returned:', cause);
+    }
+  });
   // Opening the file supplied on the command line completes after the toolbar mounts.
   await expect(page.getByRole('textbox',{name:'Document name',exact:true})).toHaveValue('Synthetic LAN',{timeout:30000});
   const localDocument = page.locator('.app-shell .cm-content:visible, .app-shell .markdown-body:visible');
@@ -67,6 +74,17 @@ async function waitForOwnerInvitations(page) {
     // document contents, URLs, text fields, invitations or owner credentials.
     const notices = await page.locator('.collab-error, .shared-empty [role="status"], .shared-subbar [role="status"]').allTextContents();
     console.error('Native host after sharing:', state, notices);
+    if (state.running === false) {
+      const retry = await page.evaluate(async address => {
+        try {
+          const result = await window.__TAURI_INTERNALS__.invoke('desktop_host',{request:{action:'start',address,consent:true}});
+          return result.running ? 'started' : 'stopped';
+        } catch (cause) {
+          return ['storage','network','host-closed','start-failed','host-package'].includes(String(cause)) ? String(cause) : 'other';
+        }
+      }, address);
+      console.error('Isolated fixture startup retry:', retry);
+    }
     throw error;
   }
   return dialog;

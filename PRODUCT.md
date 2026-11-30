@@ -30,8 +30,8 @@ make those workflows clear and invite people to try the tool.
   Changes require acceptance; AI requests send content to the configured provider.
 - OpenAI-compatible and Anthropic endpoints and multiple model profiles are supported.
 - English and Simplified Chinese are available in the application.
-- v0.18.2 is a desktop preview. Sharing creates a Markdown copy on an explicitly
-  started LAN or remote service. Writers can identify cursors by name, attach selected
+- v0.19.0 is a desktop preview. Sharing creates a Markdown copy on an explicitly
+  started desktop LAN host or standalone service. Members can export Markdown and shared attachments together as a ZIP. Writers can identify cursors by name, attach selected
   files, paste screenshots, edit Mermaid diagrams and review AI edits to a passage.
   Readers can view shared images, PDFs and UTF-8 text in the document. Desktop formats and remaining
   native acceptance cases are recorded in the release notes.
@@ -39,7 +39,7 @@ make those workflows clear and invite people to try the tool.
 
 ## Evidence on Hand
 
-- [Release notes](docs/releases/v0.18.2.md) record current behavior and validation limits.
+- [Release notes](docs/releases/v0.19.0.md) record current behavior and validation limits.
 - [User guide](docs/guide.md) describes workflows and detailed constraints.
 - [Application design](DESIGN.md) records the existing neutral and blue interface.
 - Product screenshots use the actual frontend with explicitly synthetic documents

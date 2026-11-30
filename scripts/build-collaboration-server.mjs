@@ -1,18 +1,24 @@
-import { copyFile, mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rolldown } from 'rolldown';
 import { build } from 'vite';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const stage = join(root, 'artifacts/server-stage');
-await rm(stage, { recursive: true, force: true });
+const desktop = process.argv.includes('--desktop');
+const stage = join(root, desktop ? 'src-tauri/host-resources' : 'artifacts/server-stage');
+if (desktop) {
+  for (const dir of ['app', 'dist', 'runtime', 'licenses']) await rm(join(stage, dir), { recursive: true, force: true });
+} else await rm(stage, { recursive: true, force: true });
 for (const dir of ['app', 'licenses', 'examples']) await mkdir(join(stage, dir), { recursive: true });
-await build({ build: { outDir: join(stage, 'dist'), license: { fileName: 'third-party-licenses.json' } } });
+const front = join(desktop ? root : stage, 'dist');
+await build({ build: { outDir: front, license: { fileName: 'third-party-licenses.json' } } });
+if (desktop) await cp(front, join(stage, 'dist'), { recursive: true });
 await rename(join(stage, 'dist/third-party-licenses.json'), join(stage, 'licenses/frontend.json'));
 
 const bundle = await rolldown({
-  input: join(root, 'collaboration/standalone.mjs'), platform: 'node',
+  input: join(root, desktop ? 'collaboration/desktop-host.mjs' : 'collaboration/standalone.mjs'), platform: 'node',
   transform: { define: { 'process.env.WS_NO_BUFFER_UTIL': '"1"', 'process.env.WS_NO_UTF_8_VALIDATE': '"1"' } },
   external: ['bufferutil', 'utf-8-validate'],
   onwarn(warning, warn) {
@@ -38,7 +44,9 @@ try {
   await bundle.close();
 }
 
-const files = {
+const files = desktop ? {
+  'LICENSE': 'LICENSE', 'deploy/collaboration/standalone/private-data.ps1': 'app/private-data.ps1',
+} : {
   'LICENSE': 'LICENSE',
   'docs/server/README.md': 'README.md',
   'docs/server/README.zh-CN.md': 'README.zh-CN.md',
@@ -53,4 +61,11 @@ for (const [source, target] of Object.entries(files)) {
   const dest = join(stage, target);
   await mkdir(dirname(dest), { recursive: true });
   await copyFile(join(root, source), dest);
+}
+if (desktop) {
+  const target = process.env.TAURI_ENV_PLATFORM ?? process.platform;
+  const platform = { win32: 'windows-x64', windows: 'windows-x64', linux: 'linux-x64', macos: 'darwin', darwin: 'darwin' }[target];
+  if (!platform) throw new Error('No desktop collaboration runtime for ' + target);
+  execFileSync(process.platform === 'win32' ? 'python' : 'python3',
+    [join(root, 'scripts/package-collaboration-server.py'), platform, '--desktop-resources', stage], { stdio: 'inherit' });
 }

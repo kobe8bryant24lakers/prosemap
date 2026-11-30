@@ -7,7 +7,20 @@ For an introduction and downloads, see the [README](../README.md).
 
 **Share this document** checks the selected service and creates a separate Markdown copy when you confirm. The original file stays open locally. Guests can choose **Join** in their own ProseMap app, paste the invitation and select **Join session**. The invitation chooses the destination and grants edit or view access. It also works in a browser.
 
-Build the frontend with `npm ci` and `npm run build`. For a synthetic LAN test, start `npm run collab:serve -- --mode lan --host 192.168.1.10 --synthetic-demo` on the host, substituting its actual private IP. Enter `http://192.168.1.10:8787` and the host’s private `create.key` in the sharing form. Plaintext LAN is limited to synthetic content. TLS is available with `--cert` and `--key`.
+### Host on this device (LAN)
+
+1. Open your document in the desktop app. Choose **Share this document → Host on this device (LAN)**. ProseMap selects a private network address. If several appear, choose the Wi-Fi or Ethernet network your guests use.
+2. Review the HTTP notice and confirm that you trust this network. Nearby observers of unencrypted traffic can read text, attachments and invitation credentials. Use a trusted HTTPS collaboration server for sensitive content or untrusted networks. Choose the attachments you want to share, then select **Host and share this document**.
+3. Copy an **Edit invitation** or **View invitation** from **Manage invitations**. Guests open the complete link in their browser or paste it into **Join** in ProseMap. Share only the appropriate guest link. The owner recovery link grants owner access.
+4. Wait for **Saved to server** before stopping. Leaving the document keeps the host running. **Hosting on LAN** reopens the host controls. **Stop local host** disconnects guests from all rooms on the device. To resume after stopping or quitting, choose **Start and restore rooms**, then open the saved room. Reuse unexpired invitations if the address and port are the same.
+
+The installer includes the runtime and browser editor. Ordinary local editing starts with the listener off. Hosting binds the selected private address and checks each incoming peer against that interface's subnet. The app prefers its previous port, initially 8787, and picks a free port if necessary. When the address changes, copy updated invitations. If Wi-Fi changes or the selected interface disappears, refresh the network list and start again. Sleep interrupts sync. An open guest window reconnects when the same host is reachable. Guest Wi-Fi isolation or an existing firewall rule can prevent another device from reaching it. ProseMap leaves firewall, router and certificate settings to the administrator.
+
+Room creation is local to the host app. Saved rooms, shared attachments and private credentials live in the app's per-user local data directory under `collaboration-host`. For a backup, stop hosting and copy that entire folder privately. For a portable copy of one document, choose **Export ZIP**. An existing LAN or remote server remains available in the original sharing form.
+
+### Connect to an independently managed service
+
+Build the frontend with `npm ci` and `npm run build`. For a synthetic LAN test, start `npm run collab:serve -- --mode lan --host 192.168.1.10 --synthetic-demo` on the host, substituting its actual private IP. Enter `http://192.168.1.10:8787` and the host’s private `create.key` in the sharing form. This command-line LAN demo is limited to synthetic content. TLS is available with `--cert` and `--key`.
 
 When sharing or joining, enter an optional **Display name** of up to 32 Unicode code points. Other participants see it when they hover over your cursor. The name lasts for the session, including reconnects. Invitations still determine permissions. An updated service and sharing or joining client enable names. An empty name or an older service uses the temporary ID.
 

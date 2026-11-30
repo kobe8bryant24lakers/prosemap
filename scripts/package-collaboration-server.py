@@ -16,6 +16,8 @@ NODE_VERSION = "22.23.5"
 RUNTIMES = {
     "linux-x64": ("linux-x64.tar.xz", "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8"),
     "windows-x64": ("win-x64.zip", "4a191082e9706866830379d577d2cc8a50c776fcd9436a8d061b063ed0d9a0e3"),
+    "darwin-arm64": ("darwin-arm64.tar.gz", "e7131995759b61a0170b646010d2ad35a5d37b4cb0d471f3e8317eac6f742f3d"),
+    "darwin-x64": ("darwin-x64.tar.gz", "c53383238206b9ae4db23c5d8a63645e2e753bec8ab51a49cc81939aa64e9422"),
 }
 
 
@@ -27,11 +29,12 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def runtime_archive(platform):
+def runtime_archive(platform, directory=None):
     suffix, expected = RUNTIMES[platform]
     name = f"node-v{NODE_VERSION}-{suffix}"
-    directory = ARTIFACTS / "server-runtime-cache"
-    directory.mkdir(exist_ok=True)
+    if directory is None:
+        directory = ARTIFACTS / "server-runtime-cache"
+    directory.mkdir(parents=True, exist_ok=True)
     target = directory / name
     if not target.exists() or sha256(target) != expected:
         with tempfile.TemporaryDirectory(dir=directory) as staging:
@@ -93,7 +96,36 @@ def assemble(platform):
         print(archive.name, digest)
 
 
+def desktop_runtime(platform, resources):
+    targets = ["darwin-arm64", "darwin-x64"] if platform == "darwin" else [platform]
+    for target in targets:
+        archive = runtime_archive(target, ROOT / "src-tauri" / "target" / "host-runtime-cache")
+        executable = resources / "runtime" / target / ("node.exe" if target == "windows-x64" else "node")
+        executable.parent.mkdir(parents=True, exist_ok=True)
+        license_file = resources / "licenses" / "Node-LICENSE.txt"
+        if target == "windows-x64":
+            prefix = f"node-v{NODE_VERSION}-win-x64/"
+            with zipfile.ZipFile(archive) as package:
+                for source, dest in [("node.exe", executable), ("LICENSE", license_file)]:
+                    with package.open(prefix + source) as src, dest.open("wb") as dst:
+                        shutil.copyfileobj(src, dst)
+        else:
+            prefix = f"node-v{NODE_VERSION}-{target}/"
+            with tarfile.open(archive) as package:
+                for source, dest in [("bin/node", executable), ("LICENSE", license_file)]:
+                    with package.extractfile(prefix + source) as src, dest.open("wb") as dst:
+                        shutil.copyfileobj(src, dst)
+            executable.chmod(0o755)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("platform", choices=RUNTIMES)
-    assemble(parser.parse_args().platform)
+    parser.add_argument("platform", choices=["linux-x64", "windows-x64", "darwin"])
+    parser.add_argument("--desktop-resources", type=Path)
+    args = parser.parse_args()
+    if args.desktop_resources:
+        desktop_runtime(args.platform, args.desktop_resources)
+    elif args.platform == "darwin":
+        parser.error("The standalone server is available for Windows and Linux.")
+    else:
+        assemble(args.platform)

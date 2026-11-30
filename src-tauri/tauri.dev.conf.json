@@ -2,6 +2,9 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ProseMap Development",
   "identifier": "com.prosemap.editor.dev",
+  "build": {
+    "beforeDevCommand": "npm run desktop:host:stage && npm run dev"
+  },
   "bundle": {
     "fileAssociations": []
   },

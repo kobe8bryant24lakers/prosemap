@@ -10,6 +10,7 @@ import { SharedSession, type SessionState } from '@/lib/collaboration-session';
 import ConfirmDialog from './ConfirmDialog';
 import { AttachmentDialog } from './SharedAttachments';
 import SharedAttachmentViewer from './SharedAttachmentViewer';
+import { desktopHost, stopHostMessage } from '@/lib/desktop-host';
 import SharedZipExport from './SharedZipExport';
 import { SharedFiles } from '@/lib/shared-files-context';
 import { newAttachmentPath, maxAttachmentBytes, maxRoomAttachments, maxRoomAttachmentBytes, type SelectedAttachment } from '@/lib/collaboration-attachments';
@@ -88,11 +89,12 @@ function Invitations({ session, state, close }: { session: SharedSession; state:
     </div></section></div>;
 }
 
-export default function SharedWorkspace({ link, displayName, selectedFiles, onClose, onPending, background, onLocalWorkspace }: { link: SessionLink; displayName: string; selectedFiles?: SelectedAttachment[]; onClose: () => void; onPending?: (v: boolean) => void; background: boolean; onLocalWorkspace?: (openFile?: boolean) => void }) {
+export default function SharedWorkspace({ link, displayName, selectedFiles, localHost = false, onClose, onPending, background, onLocalWorkspace }: { link: SessionLink; displayName: string; selectedFiles?: SelectedAttachment[]; localHost?: boolean; onClose: () => void; onPending?: (v: boolean) => void; background: boolean; onLocalWorkspace?: (openFile?: boolean) => void }) {
   const locale = useLocale();
   const [connection, setConnection] = useState<{ session: SharedSession; state: SessionState }>();
   const { session, state } = connection ?? {};
-  const [inviting, setInviting] = useState(false);
+  const [inviting, setInviting] = useState(localHost && !selectedFiles?.length);
+  const [stopHosting, setStopHosting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [fileDialog, setFileDialog] = useState<{ reference?: string } | undefined>(selectedFiles?.length ? {} : undefined);
@@ -217,11 +219,12 @@ export default function SharedWorkspace({ link, displayName, selectedFiles, onCl
       <button type="button" className="header-button" onClick={leave}><ArrowLeft size={15}/>{t('离开会话')}</button>
       {onLocalWorkspace && <button type="button" className="header-button" onClick={() => onLocalWorkspace(false)}>{t('本机工作区')}</button>}
       <div className="shared-identity"><h1>{showDocument && state?.title || t('多人协作编辑会话')}</h1>
-        <span>{link.mode === 'lan' ? t('局域网服务') : t('远程服务器')} · {new URL(link.origin).host}</span></div>
+        <span>{state?.desktopHost || link.mode === 'lan' ? t('局域网服务') : t('远程服务器')} · {new URL(link.origin).host}</span></div>
       <select className="language-switcher" aria-label={t('界面语言')} value={locale} onChange={e => setLocale(e.target.value === 'zh-CN' ? 'zh-CN' : 'en')}><option value="en">EN</option><option value="zh-CN">中文</option></select>
       {showDocument && <button className="header-button" onClick={() => void download()}><FileDown size={15}/>{t('导出 .md')}</button>}
       {showDocument && session && <SharedZipExport key={session.doc.clientID} session={session} busyUploading={Boolean(pendingFiles.length || addingFile || sharingPaste)} notice={setNotice}/>}
       {showDocument && state?.attachments && <button className="header-button" onClick={() => setFileDialog({})}><Paperclip size={15}/>{t('共享附件')}</button>}
+      {localHost && <button type="button" className="header-button" onClick={()=>setStopHosting(true)}>{t('停止本机服务')}</button>}
       {showDocument && state?.role === 'owner' && <button className="header-primary" onClick={() => setInviting(true)}><UserRoundPlus size={15}/>{t('管理邀请')}</button>}
     </header>
     {showDocument && state && session ? <>
@@ -236,6 +239,8 @@ export default function SharedWorkspace({ link, displayName, selectedFiles, onCl
         {notice && <span role="status">{uiMessage(notice)}</span>}</footer>
     </> : <div className="shared-empty"><Users size={27}/><p role="status">{state ? statusText(state) : t('正在连接协作服务…')}</p>
       {state?.status === 'offline' && <button className="header-button" onClick={() => session?.connect()}>{t('立即重连')}</button>}</div>}
+    {stopHosting && <ConfirmDialog title={t('停止本机服务？')} message={t(stopHostMessage)} confirmLabel={t('停止本机服务')}
+      onCancel={()=>setStopHosting(false)} onConfirm={()=>{setStopHosting(false); void desktopHost({action:'stop'}).then(onClose).catch(e=>setNotice(e.message));}}/>}
     {inviting && showDocument && state && session && <Invitations session={session} state={state} close={() => setInviting(false)}/>}
     {fileDialog && showDocument && state?.attachments && session && <AttachmentDialog session={session} reference={fileDialog.reference} openFile={setViewPath}
       pending={pendingFiles} uploading={uploading && state.status === 'online'} uploadError={uploadError}

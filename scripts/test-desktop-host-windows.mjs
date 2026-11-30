@@ -1,0 +1,91 @@
+// Native WebView2 and a separate Chromium guest on a disposable Windows runner.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium, expect } from '@playwright/test';
+if (process.platform !== 'win32' || process.env.PROSEMAP_RUNNER_ENVIRONMENT !== 'github-hosted') {
+  throw new Error('Use a disposable Windows runner with a synthetic adapter');
+}
+const exe = resolve(process.argv[2]), address = process.argv[3];
+const directory = await mkdtemp(join(tmpdir(), 'ProseMap synthetic WebView '));
+const source = join(directory, 'Synthetic LAN.md');
+await writeFile(source, '# Synthetic Windows LAN\n\nSynthetic owner text.\n');
+let native, devtools, guests;
+async function launch() {
+  const reservation = createServer().listen(0,'127.0.0.1');
+  await once(reservation, 'listening');
+  const port = reservation.address().port;
+  await new Promise(done => reservation.close(done));
+  native = spawn(exe, [source], {env: {...process.env, WEBVIEW2_USER_DATA_FOLDER:join(directory,'webview'),
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=' + port + ' --remote-debugging-address=127.0.0.1 --no-proxy-server'}});
+  const endpoint = 'http://127.0.0.1:' + port;
+  await expect.poll(async () => {
+    assert.ok(native.exitCode === null, 'Desktop app exited at startup');
+    try { return (await fetch(endpoint + '/json/version')).ok; } catch { return false; }
+  }, {timeout:45000}).toBe(true);
+  devtools = await chromium.connectOverCDP(endpoint);
+  const context = devtools.contexts()[0];
+  const page = context.pages()[0] ?? await context.waitForEvent('page');
+  await page.getByRole('button', {name:'Share this document',exact:true}).click();
+  await page.getByRole('button', {name:'Host on this device (LAN)',exact:true}).click();
+  await expect(page.getByText('Local host is stopped',{exact:true})).toBeVisible();
+  await page.getByLabel('Network to share on').selectOption(address);
+  await page.getByRole('checkbox',{name:/I trust this LAN/}).check();
+  return page;
+}
+async function closeNative() {
+  if (!native || native.exitCode !== null) return;
+  const ended = once(native,'exit');
+  native.kill();
+  await ended;
+  await devtools?.close().catch(() => {});
+}
+try {
+  let page = await launch();
+  await page.getByRole('button',{name:'Host and share this document'}).click();
+  const dialog = page.getByRole('dialog',{name:'Manage invitations'});
+  const edit = await dialog.getByRole('textbox',{name:'Edit invitation',exact:true}).inputValue();
+  const read = await dialog.getByRole('textbox',{name:'View invitation',exact:true}).inputValue();
+  assert.equal(new URL(edit).hostname, address);
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();
+  guests = await chromium.launch({args:['--no-proxy-server']});
+  async function joinGuest(link) {
+    const guest = await guests.newPage();
+    await guest.goto(link);
+    await guest.getByRole('checkbox',{name:/I trust this LAN/}).check();
+    await guest.getByRole('button',{name:'Join session',exact:true}).click();
+    return guest;
+  }
+  const writer = await joinGuest(edit), viewer = await joinGuest(read);
+  await expect(viewer.getByText('Read only',{exact:true})).toBeVisible();
+  const body = writer.getByRole('textbox',{name:'Shared Markdown source'});
+  await body.press('Control+End');
+  await body.press('End');
+  await writer.keyboard.insertText(' Synthetic Windows guest edit.');
+  for (const peer of [page,viewer]) await expect(peer.locator('.shared-workspace .markdown-body')).toContainText('Synthetic Windows guest edit.');
+  await expect(writer.getByText('Saved to server',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Stop local host',exact:true}).click();
+  await page.getByRole('alertdialog').getByRole('button',{name:'Stop local host',exact:true}).click();
+  await expect(viewer.getByText(/Disconnected.*Reconnecting/)).toBeVisible();
+  await closeNative();
+  page = await launch();
+  await page.getByRole('button',{name:'Start and restore rooms'}).click();
+  await page.getByRole('button',{name:/Open room.*Synthetic LAN/}).click();
+  await page.getByRole('dialog',{name:'Manage invitations'}).getByRole('button',{name:'Close',exact:true}).click();
+  await expect(page.locator('.shared-workspace .markdown-body')).toContainText('Synthetic Windows guest edit.');
+  await expect(viewer.getByText('Saved to server',{exact:true})).toBeVisible({timeout:20000});
+  assert.equal(await page.getByRole('button',{name:'Export ZIP',exact:true}).isEnabled(), true);
+  console.log('PASS native MSI WebView2 hosting UI, edit/read invitations, independent browser edits, stop, application restart and room recovery.');
+} finally {
+  await guests?.close();
+  await closeNative();
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try { await rm(directory,{recursive:true,force:true}); break; }
+    catch (error) { if (attempt === 3) throw error; await delay(500); }
+  }
+}

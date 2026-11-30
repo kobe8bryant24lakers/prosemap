@@ -12,14 +12,16 @@ import { useCollaborationService } from '@/lib/use-collaboration-service';
 import CollaborationServiceStatus from './CollaborationServiceStatus';
 import CollaborationServers from './CollaborationServers';
 import SharedWorkspace from './SharedWorkspace';
+import DesktopHostForm from './DesktopHostForm';
+import { localHostRunning } from '@/lib/desktop-host';
 import { ShareReferencedFiles } from './SharedAttachments';
 import type { SelectedAttachment } from '@/lib/collaboration-attachments';
 import './Collaboration.css';
 
 type Props = { current?: { title: string; markdown: string }; invitation?: string; onClose: () => void; onPending?: (value: boolean) => void; background?: boolean; onLocalWorkspace?: (openFile?: boolean) => void };
-type SessionEntry = { link: SessionLink; displayName: string; selectedFiles?: SelectedAttachment[] };
+type SessionEntry = { link: SessionLink; displayName: string; selectedFiles?: SelectedAttachment[]; localHost?: boolean };
 
-function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { enter: (entry: SessionEntry) => void }) {
+function ConnectionForm({ current, invitation = '', onClose, enter, host }: Props & { host: () => void; enter: (entry: SessionEntry) => void }) {
   useLocale();
   const [joining, setJoining] = useState(!current || Boolean(invitation));
   const [mode, setMode] = useState<ServiceMode>(preferredMode);
@@ -134,12 +136,13 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
       <div className="collab-fields">
         {current && <div className="collab-switch" role="group" aria-label={t('会话操作')}>
           <button type="button" disabled={busy} aria-pressed={!joining} onClick={() => { setJoining(false); setError(''); setPlaintextConfirmed(false); }}>{t('共享此文档')}</button>
+          {'__TAURI_INTERNALS__' in window && <button type="button" disabled={busy} onClick={host}>{t('本机开房（局域网）')}</button>}
           <button type="button" disabled={busy} aria-label={t('通过邀请加入')} aria-pressed={joining} onClick={() => { setJoining(true); setError(''); setPlaintextConfirmed(false); }}>{t('加入会话')}</button>
         </div>}
         {joining ? <>
           <label>{t('邀请链接')}<input ref={inviteField} type="url" required autoComplete="off" spellCheck={false} value={linkInput} aria-describedby="invite-detail" aria-invalid={checkedInvite && Boolean(linkInput) && !destination}
             onBlur={() => setCheckedInvite(true)} onChange={e => { setLinkInput(e.target.value); setCheckedInvite(e.target.value.includes('#session/')); setPlaintextConfirmed(false); }}/></label>
-          {destination ? <p id="invite-detail" className="collab-detail">{destination.mode === 'lan' ? t('局域网服务') : t('远程服务器')} · {destination.origin}</p>
+          {destination ? <p id="invite-detail" className="collab-detail">{check.desktopHost || destination.mode === 'lan' ? t('局域网服务') : t('远程服务器')} · {destination.origin}</p>
             : checkedInvite && linkInput.trim() ? <p id="invite-detail" className="collab-error" role="alert">{uiMessage(inviteError)}</p>
               : <p id="invite-detail" className="collab-summary">{t('粘贴分享者生成的完整邀请链接，在此应用中打开对应文档。')}</p>}
           <CollaborationServiceStatus check={check}/>
@@ -169,7 +172,7 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
         {!joining && current && <ShareReferencedFiles markdown={current.markdown} enabled={check.attachments} busy={busy} selected={selectedFiles} change={setSelectedFiles}/>}
         {cleartext && <label className="collab-consent"><input type="checkbox" checked={plaintextConfirmed} disabled={busy} onChange={e => { touched.current = true; setPlaintextConfirmed(e.target.checked); }}/><span>{targetMode === 'lan'
           ? t('此局域网连接使用明文。我确认只用合成测试内容。')
-          : t('HTTP 会明文传输正文和访问凭据。我同意使用此连接。')}</span></label>}
+          : check.desktopHost ? t('我信任此局域网。同网设备可访问邀请地址；HTTP 明文传输正文、附件和邀请凭据。') : t('HTTP 会明文传输正文和访问凭据。我同意使用此连接。')}</span></label>}
         {error && <p className="collab-error" role="alert">{uiMessage(error)}</p>}
       </div>
       <footer><button type="button" className="secondary-button" disabled={busy} onClick={onClose}>{t('取消')}</button>
@@ -180,6 +183,7 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
 
 export default function CollaborationFlow(props: Props) {
   const [entry, setEntry] = useState<SessionEntry | null>(null);
+  const [hosting, setHosting] = useState(() => Boolean(props.current && localHostRunning()));
   const original = useRef(location.href);
   function enter(next: SessionEntry) {
     if (next.link.origin === location.origin) history.replaceState(null, '', sessionUrl(next.link));
@@ -190,5 +194,5 @@ export default function CollaborationFlow(props: Props) {
     props.onClose();
   }
   return createPortal(entry ? <SharedWorkspace {...entry} onClose={leave} onPending={props.onPending}
-    background={Boolean(props.background)} onLocalWorkspace={props.onLocalWorkspace}/> : <ConnectionForm {...props} enter={enter}/>, document.body);
+    background={Boolean(props.background)} onLocalWorkspace={props.onLocalWorkspace}/> : hosting && props.current ? <DesktopHostForm current={props.current} enter={enter} close={props.onClose} back={()=>setHosting(false)}/> : <ConnectionForm {...props} enter={enter} host={()=>setHosting(true)}/>, document.body);
 }

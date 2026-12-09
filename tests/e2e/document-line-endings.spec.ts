@@ -23,7 +23,7 @@ for (const endings of [['CRLF', ['\r\n']], ['CR', ['\r']], ['mixed', ['\r\n', '\
     expect(await savedSource(page)).toBe(expected);
     await page.getByRole('button', { name: '纯预览', exact: true }).click();
     await expect(page.locator('.preview-pane .mermaid-svg svg')).toHaveCount(2);
-    await page.getByRole('button', { name: '文档编辑', exact: true }).click();
+    await page.getByRole('button', { name: '纯编辑', exact: true }).click();
     await page.getByRole('button', { name: '撤销', exact: true }).click();
     expect(await savedSource(page)).toBe(original);
     await page.getByRole('button', { name: '重做', exact: true }).click();

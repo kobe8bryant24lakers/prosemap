@@ -24,6 +24,9 @@ test('each action has one visible entry at every width', async ({ page }) => {
       expect(await visibleButtons(page, /^(设置|模型设置)$/), `settings entries at ${where}`).toBe(1);
       expect(await visibleButtons(page, /^AI 改写$/), `AI rewrite entries at ${where}`).toBe(view.name === 'preview' ? 1 : 0);
       expect(await visibleButtons(page, /^AI 文字助手$/), `AI assistant entries at ${where}`).toBe(1);
+      expect(await visibleButtons(page, /^本地文件$/), `Files entries at ${where}`).toBe(1);
+      expect(await page.locator('.rail').count(), `rail at ${where}`).toBe(0);
+      expect(await page.locator('.preview-scroll').evaluate(el => el.scrollWidth - el.clientWidth), `preview overflow at ${where}`).toBe(0);
     }
   }
 });
@@ -33,4 +36,13 @@ test('code-block formatting is not drawn with the AI sparkle icon', async ({ pag
   const format = page.getByRole('button', { name: '格式化代码块', exact: true });
   await expect(format.locator('svg')).toHaveCount(1);
   await expect(format.locator('svg.lucide-sparkles')).toHaveCount(0);
+});
+
+test('at phone width the view bar keeps navigation and utilities on one row', async ({ page }) => {
+  await launchDocument(page, draft);
+  await page.setViewportSize({ width: 375, height: 740 });
+  const top = (selector: string) => page.locator(selector).evaluate(el => Math.round(el.getBoundingClientRect().top));
+  // A wrapped row starts about 38px lower; centering differences stay within a few pixels.
+  expect(Math.abs(await top('.view-utilities') - await top('.navigation-controls'))).toBeLessThan(8);
+  await expect(page.getByRole('button', { name: '专注写作', exact: true })).toBeVisible();
 });

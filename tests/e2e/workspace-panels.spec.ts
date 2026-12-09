@@ -5,7 +5,7 @@ const source = '# Synthetic panel acceptance\n\n' + Array.from({ length: 100 }, 
   `## Section ${i + 1}\n\nSynthetic paragraph for independent scrolling.\n\n`).join('');
 
 async function visiblePanels(page: Page) {
-  return page.locator('.workspace > .rail, .workspace > .file-explorer, .workspace > .editor-pane, .workspace > .preview-pane, .workspace > .assistant-panel').evaluateAll(elements =>
+  return page.locator('.workspace > .file-explorer, .workspace > .editor-pane, .workspace > .preview-pane, .workspace > .assistant-panel').evaluateAll(elements =>
     elements.filter(element => getComputedStyle(element).display !== 'none').map(element => {
       const rect = element.getBoundingClientRect();
       return { name: element.className, x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };

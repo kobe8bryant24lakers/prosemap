@@ -1,7 +1,5 @@
 .mermaid-workbench-backdrop { z-index: 49; padding: 16px; }
 
-.rail-button.diagram-workbench-rail { margin-top: -4px; color: var(--muted); }
-.rail-button.diagram-workbench-rail:hover { color: var(--green); }
 .editor-ai-actions .mermaid-workbench-quick { border: 1px solid var(--line); background: #fff; color: var(--muted); }
 .diagram-workbench-chip { height: 28px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; color: var(--muted); font-size: var(--font-ui); font-weight: 750; }
 .diagram-workbench-chip:hover { border-color: var(--accent-line); color: var(--green); }

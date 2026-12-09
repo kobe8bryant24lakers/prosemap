@@ -1167,11 +1167,6 @@ function Home() {
     });
   }
 
-  function returnToDocument() {
-    setViewMode((current) => current === 'preview' ? 'editor' : current);
-    window.requestAnimationFrame(() => editorRef.current?.view?.focus());
-  }
-
   function captureWorkbenchInsertion() {
     workbenchOpenSnapshotRef.current = readEditorSnapshot();
   }
@@ -1449,26 +1444,28 @@ function Home() {
 
       <div className="view-controls" role="group" aria-label={t("编辑器视图")}>
         <div className="navigation-controls">
-        <button type="button" className={`compact-files-toggle ${fileExplorerOpen ? 'active' : ''}`} aria-expanded={fileExplorerOpen} aria-controls="local-files" onClick={() => setNavigationPanel(current => current === 'files' ? null : 'files')}><FolderOpen size={14} aria-hidden="true" /> {t("文件")}</button>
+        <button type="button" className={`files-toggle ${fileExplorerOpen ? 'active' : ''}`} aria-expanded={fileExplorerOpen} aria-controls="local-files" onClick={() => setNavigationPanel(current => current === 'files' ? null : 'files')}><FolderOpen size={14} aria-hidden="true" /> {t("本地文件")}</button>
         <button ref={outlineToggleRef} type="button" className={outlineOpen ? 'active' : ''} aria-expanded={outlineOpen} aria-controls="document-outline" onClick={() => setNavigationPanel(current => current === 'outline' ? null : 'outline')}><ListTree size={14} /> {t("大纲")}</button>
         {!focusMode && assistantToggle}
         </div>
         <div className="view-mode-switch" role="group" aria-label={t("文档布局")}>
-        <button type="button" aria-pressed={viewMode === 'editor'} className={viewMode === 'editor' ? 'active' : ''} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); changeViewMode('editor'); }}><PenLine size={14} />  {t("纯编辑")}</button>
+        <button type="button" aria-pressed={viewMode === 'editor'} className={viewMode === 'editor' ? 'active' : ''} onClick={(event) => {
+          // A pointer return from reading resumes writing at the retained selection.
+          // Keyboard and assistive activation keep focus on the control.
+          const resume = viewMode === 'preview' && event.detail > 0;
+          event.currentTarget.focus({ preventScroll: true }); changeViewMode('editor');
+          if (resume) window.requestAnimationFrame(() => editorRef.current?.view?.focus());
+        }}><PenLine size={14} />  {t("纯编辑")}</button>
         <button type="button" aria-pressed={viewMode === 'preview'} className={viewMode === 'preview' ? 'active' : ''} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); changeViewMode('preview'); }}><Eye size={14} />  {t("纯预览")}</button>
         <button type="button" aria-pressed={viewMode === 'split'} className={viewMode === 'split' ? 'active' : ''} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); changeViewMode('split'); }}><PanelLeft size={14} aria-hidden="true" /><span className="wide-label">{t("左编辑右预览")}</span><span className="compact-label">{t("编辑与预览")}</span></button>
         </div>
         <div className="view-utilities">
-          <button ref={focusToggleRef} type="button" onClick={() => changeFocus(true)}><Scan size={15} aria-hidden="true" />{workspaceView === 'preview' ? t('专注阅读') : t('专注写作')}</button>
+          <button ref={focusToggleRef} type="button" className="focus-toggle" onClick={() => changeFocus(true)} aria-label={workspaceView === 'preview' ? t('专注阅读') : t('专注写作')} title={workspaceView === 'preview' ? t('专注阅读') : t('专注写作')}><Scan size={15} aria-hidden="true" /><span>{workspaceView === 'preview' ? t('专注阅读') : t('专注写作')}</span></button>
           {localPath && <button type="button" className="reload-document" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); void reloadDocument(); }} aria-label={t('重新载入')} title={t("重新读取磁盘文件；未保存的修改会先确认")}><RefreshCw size={14} aria-hidden="true" /> <span>{t("重新载入")}</span></button>}
         </div>
       </div>
 
       <section className={`workspace ${assistantVisible ? 'with-assistant' : ''} ${navigationPanel && !focusMode ? 'with-files' : ''}`}>
-        <nav className="rail" aria-label={t("主要工具")}>
-          <button type="button" className={`rail-button ${viewMode !== 'preview' ? 'active' : ''}`} aria-pressed={viewMode !== 'preview'} onClick={returnToDocument} aria-label={t("文档编辑")} title={t("文档编辑")}><PanelLeft size={18} /></button>
-          <button type="button" className={`rail-button ${fileExplorerOpen ? 'active' : ''}`} aria-expanded={fileExplorerOpen} aria-controls="local-files" onClick={() => setNavigationPanel(current => current === 'files' ? null : 'files')} aria-label={t("本地文件")} title={t("本地文件")}><FolderOpen size={18} /></button>
-        </nav>
 
         {fileExplorerOpen && <FileExplorer key={localWorkspace?.root ?? 'empty'} workspace={localWorkspace} activePath={localPath}
           onOpen={entry => void openWorkspaceFile(entry)} onChooseFolder={() => void openFolder()} onClose={() => setNavigationPanel(null)} />}

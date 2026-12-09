@@ -91,7 +91,9 @@ export default function HeaderMenu({ label, icon, className, items }: Props) {
   }
 
   function onBlur(event: FocusEvent<HTMLDivElement>) {
-    if (open && !root.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
+    // WebKit does not focus a clicked button, so clicking an item blurs the
+    // trigger with no related target. Clicks outside close via pointerdown.
+    if (open && event.relatedTarget && !root.current?.contains(event.relatedTarget as Node)) setOpen(false);
   }
 
   return (

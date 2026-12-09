@@ -4,6 +4,8 @@ export const MERMAID_FULLSCREEN_MIN_ZOOM = 0.5;
 export const MERMAID_FULLSCREEN_MAX_ZOOM = 3;
 export const MERMAID_FULLSCREEN_MIN_FONT_PX = 12;
 export const MERMAID_INLINE_MIN_FONT_PX = 11;
+/** A readable inline diagram grows no taller than this share of the window (vh). */
+export const MERMAID_INLINE_MAX_VIEWPORT_HEIGHT = 60;
 
 /** Fit-relative limits measured from the smallest visible diagram label. */
 export function mermaidFullscreenZoomLimits(fontSizeAtFit: number) {

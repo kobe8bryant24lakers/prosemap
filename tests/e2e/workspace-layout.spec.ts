@@ -83,6 +83,18 @@ test('file and share menus work from the keyboard and close when focus leaves', 
   await expect(page.locator('.share-menu .header-menu-popover').getByRole('button')).toHaveText(['共享此文档', '加入共享文档']);
 });
 
+test('a menu opened from the keyboard still accepts a mouse click on an item', async ({ page }) => {
+  await launchDocument(page, draft);
+  const file = page.getByRole('button', { name: '文件', exact: true });
+  await file.focus();
+  await page.keyboard.press('Enter');
+  const popover = page.locator('.file-menu .header-menu-popover');
+  await expect(popover).toBeVisible();
+  await popover.getByRole('button', { name: '打开文件夹', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__acceptance.calls
+    .some((call: { command: string }) => call.command === 'pick_markdown_folder'))).toBe(true);
+});
+
 test('the document name stays readable at medium widths', async ({ page }) => {
   await launchDocument(page, draft);
   for (const width of [900, 820]) {
@@ -142,4 +154,24 @@ test('wide preview diagrams keep labels readable', async ({ page }) => {
   await page.getByRole('button', { name: '左编辑右预览', exact: true }).click();
   await expect(page.locator('.preview-pane .mermaid-svg svg')).toBeVisible();
   await expect.poll(() => smallestDiagramLabel(page)).toBeGreaterThanOrEqual(10.9);
+});
+
+// Ten synthetic rows of eight nodes: landscape, but tall once labels are readable.
+const tallFlow = ['flowchart LR', ...Array.from({ length: 10 }, (_, row) => Array.from({ length: 7 },
+  (_, step) => `  R${row}S${step}[Synthetic ${row}.${step}] --> R${row}S${step + 1}[Synthetic ${row}.${step + 1}]`).join('\n'))].join('\n');
+
+test('a large landscape diagram stays within the window height', async ({ page }) => {
+  await launchDocument(page, `# Synthetic tall diagram\n\n\`\`\`mermaid\n${tallFlow}\n\`\`\`\n`);
+  await expect(page.locator('.preview-pane .mermaid-svg svg')).toBeVisible();
+  const frame = page.locator('.preview-pane .mermaid-inline-frame');
+  // The readable floor is in effect: the frame is wider than the stage's content box.
+  await expect.poll(async () => {
+    const content = await page.locator('.preview-pane .mermaid-canvas').evaluate(el => {
+      const style = getComputedStyle(el);
+      return el.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+    });
+    return (await frame.boundingBox())!.width - content;
+  }).toBeGreaterThan(0);
+  expect((await frame.boundingBox())!.height).toBeLessThanOrEqual(page.viewportSize()!.height * 0.6 + 1);
+  expect(await page.locator('.preview-scroll').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
 });

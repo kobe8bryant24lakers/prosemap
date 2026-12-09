@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import {
   MERMAID_FULLSCREEN_MAX_ZOOM,
   MERMAID_FULLSCREEN_MIN_ZOOM,
+  MERMAID_INLINE_MAX_VIEWPORT_HEIGHT,
   MERMAID_PREVIEW_MAX_ZOOM,
   MERMAID_PREVIEW_MIN_ZOOM,
   mermaidFullscreenZoomFromWheel,
@@ -622,9 +623,12 @@ function mermaidInlineWidth(render: MermaidRenderState | null, zoom: number, por
   const zoomedNaturalWidth = Math.round(render.intrinsicWidth * zoom * 100) / 100;
   if (!portrait) {
     const width = `min(${zoomedPercent}%, ${zoomedNaturalWidth}px)`;
+    if (!(readableFloor > 0 && render.intrinsicHeight > 0)) return width;
     // A wide diagram's frame may outgrow the column. The stage clips the rest
-    // and drag-to-pan reveals it; the aspect ratio keeps the full height.
-    return readableFloor > 0 ? `max(${width}, ${readableFloor}px)` : width;
+    // and drag-to-pan reveals it; the aspect ratio keeps the full height, so
+    // the floor stops where that height would leave the window.
+    const heightCap = Math.round(MERMAID_INLINE_MAX_VIEWPORT_HEIGHT * render.intrinsicWidth / render.intrinsicHeight * 100) / 100;
+    return `max(${width}, min(${readableFloor}px, ${heightCap}vh))`;
   }
 
   const portraitPercent = Math.round(76 * zoom * 100) / 100;

@@ -6,11 +6,11 @@
 
 **A local-first Markdown and Mermaid desktop workspace.** Write solo or with a coauthor, turn ideas into editable diagrams, and review AI suggestions before applying them.
 
-[Explore the product page](https://kobe8bryant24lakers.github.io/prosemap/) · [Download v0.18.1](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.18.1) · [User guide](docs/guide.md)
+[Explore the product page](https://kobe8bryant24lakers.github.io/prosemap/) · [Download v0.19.2](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.19.2) · [User guide](docs/guide.md)
 
 ## Write together in Markdown
 
-Choose **Share → Share this document** to create a copy on a LAN host or remote server. Send an edit or read-only invitation. Your coauthor chooses **Share → Join shared document** in ProseMap and pastes the link.
+Choose **Share → Share this document** in the desktop app. Choose **Host on this device (LAN)** to share on a trusted network, or **Remote server** to use an existing service. You can switch tabs in the same window. Send an edit or view invitation. Guests open it in a browser or paste it into **Share → Join shared document** in ProseMap. Any room member can **Export ZIP** to take the Markdown, pasted images and shared files offline.
 
 Edit the same paragraph, follow each other’s cursors and see the preview update as you write. Reconnecting merges pending edits from the open window. Your original file stays on your device. Paste a screenshot or attach a file while you write. Readers can open the image or page through a PDF from its Markdown link. You can also edit a Mermaid diagram together or review a desktop AI suggestion for a passage. Hover over a coauthor’s cursor to see their chosen name. [Set up a shared writing session](docs/guide.md#shared-editing-sessions).
 
@@ -59,15 +59,15 @@ The shared writing image shows two real v0.17.0 sessions editing a synthetic doc
 2. **Open a Markdown file or folder.** Use **File → Open file** or **File → Open folder**, then try split view, focus mode, and a Mermaid diagram. Local editing and rendering work without an AI connection.
 3. **Connect a model when you want help.** In Settings, add an OpenAI-compatible Chat Completions or Anthropic Messages connection. Save multiple profiles and switch while you work.
 
-| Desktop platform | v0.18.1 downloads |
+| Desktop platform | v0.19.2 downloads |
 | --- | --- |
-| Windows 10/11 x64 | [EXE installer](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.1/ProseMap-Windows-x64-v0.18.1-setup.exe) · [MSI installer](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.1/ProseMap-Windows-x64-v0.18.1.msi). Unsigned preview packages. |
-| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.1/ProseMap-Linux-x64-v0.18.1.AppImage) · [DEB package](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.1/ProseMap-Linux-x64-v0.18.1.deb). Native Linux runtime acceptance is pending. |
-| macOS · Apple Silicon and Intel | [Download the universal preview DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.18.1/ProseMap-macOS-Preview-universal-v0.18.1.dmg). **ProseMap Preview** uses an ad-hoc signature without Apple notarization. Model credentials last until you quit. [Installation guide](docs/guide.md#macos). |
+| Windows 10/11 x64 | [EXE installer](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.2/ProseMap-Windows-x64-v0.19.2-setup.exe) · [MSI installer](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.2/ProseMap-Windows-x64-v0.19.2.msi). Unsigned preview packages. |
+| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.2/ProseMap-Linux-x64-v0.19.2.AppImage) · [DEB package](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.2/ProseMap-Linux-x64-v0.19.2.deb). Native Linux runtime acceptance is pending. |
+| macOS · Apple Silicon and Intel | [Download the universal preview DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.19.2/ProseMap-macOS-Preview-universal-v0.19.2.dmg). **ProseMap Preview** uses an ad-hoc signature without Apple notarization. Model credentials last until you quit. [Installation guide](docs/guide.md#macos). |
 
-**Hosting shared writing?** The Windows x64 and Linux x64 server archives include Node and the browser editor. Extract the archive, set the service address and run the included launcher. [Server v0.18.1 downloads and checksums](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.18.1) · [Server setup](docs/server/README.md).
+**Hosting shared writing?** The Windows x64 and Linux x64 server archives include Node and the browser editor. Extract the archive, set the service address and run the included launcher. [Server v0.19.2 downloads and checksums](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.19.2) · [Server setup](docs/server/README.md).
 
-The app starts in English; **EN / 中文** switches to Simplified Chinese immediately without changing your document. Checksums are attached to the [release](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.18.1). Mobile apps are not implemented.
+The app starts in English; **EN / 中文** switches to Simplified Chinese immediately without changing your document. Checksums are attached to the [release](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.19.2). Mobile apps are not implemented.
 
 ## Your files. Your model. Your decision.
 
@@ -80,9 +80,7 @@ Model usage, including conversation compression, may incur provider charges. See
 
 ## Current release
 
-**[v0.18.1](docs/releases/v0.18.1.md)** lets owners and invited editors attach files and paste images at the cursor after confirmation. Click an attachment in the Markdown preview to view an image, read a PDF or inspect text. Readers can download the original. Desktop users need the updated app. Browser users get the viewer when the host updates the standalone server and they reopen the invitation.
-
-This is a **desktop preview**. A native Apple Silicon development app and independent browser sessions exercised shared writing with synthetic documents and a local mock model. Installed Windows and Linux collaboration, physical cross-network use, and live-model quality remain unverified. The [release notes](docs/releases/v0.18.1.md), [native acceptance matrix](docs/v0.11.0-deep-acceptance.md), and [coverage audit](docs/v0.11.0-acceptance-audit.md) retain partial, tool-limited, and unsupported cases.
+The local host tab now includes network selection, trusted-network consent and saved rooms. The remote tab keeps your entries while you switch. A Mac desktop client restored a room created by v0.19.1, then used an independent server with the local host stopped. Browser guests reopened the original room with their existing invitations and retrieved the original attachment. [v0.19.2 verification](docs/releases/v0.19.2.md) · [20-writer performance measurements](docs/releases/v0.18.2.md).
 
 ## Develop locally
 

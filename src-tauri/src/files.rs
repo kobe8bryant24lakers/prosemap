@@ -1146,6 +1146,46 @@ pub async fn export_shared_attachment(name: String, data: String) -> Result<bool
 }
 
 #[tauri::command]
+pub async fn export_shared_zip(request: tauri::ipc::Request<'_>) -> Result<bool, String> {
+    // 10 MiB of Markdown, 64 MiB of room files, and bounded UTF-8 ZIP headers.
+    const LIMIT: usize = 75 * 1024 * 1024;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("ZIP 文件无效或过大。".into());
+    };
+    if bytes.len() > LIMIT || !bytes.starts_with(b"PK\x03\x04") {
+        return Err("ZIP 文件无效或过大。".into());
+    }
+    let name = request
+        .headers()
+        .get("x-prosemap-name")
+        .filter(|value| value.len() <= 344)
+        .and_then(|value| STANDARD.decode(value.as_bytes()).ok())
+        .and_then(|value| String::from_utf8(value).ok())
+        .filter(|name| {
+            name.ends_with(".zip")
+                && name.len() <= 255
+                && !name.starts_with('.')
+                && !name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|'])
+                && !name.chars().any(char::is_control)
+        })
+        .unwrap_or_else(|| "document-shared.zip".into());
+    let Some(handle) = rfd::AsyncFileDialog::new()
+        .add_filter("ZIP", &["zip"])
+        .set_file_name(name)
+        .save_file()
+        .await
+    else {
+        return Ok(false);
+    };
+    let destination = handle.path().with_extension("zip");
+    if destination.exists() {
+        return Err("请选择新的文件名，导出不能覆盖已有文件。".into());
+    }
+    write_document_atomically(&destination, bytes, None)?;
+    Ok(true)
+}
+
+#[tauri::command]
 pub async fn export_shared_markdown(name: String, content: String) -> Result<bool, String> {
     if content.len() as u64 > MAX_DOCUMENT_BYTES {
         return Err("Markdown 文件不能超过 16 MB".into());

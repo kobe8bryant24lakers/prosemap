@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { WebSocket } from 'ws';
+import { unzipSync } from 'fflate';
 import * as Y from 'yjs';
 import { isLocalAddress, isLoopbackOrigin, parseSessionLink, sessionUrl, socketUrl } from '../lib/collaboration-address.ts';
 import { chromium, webkit, expect } from '@playwright/test';
@@ -109,8 +110,9 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   }
   assert.equal(connections, 0);
   await shareAction(page, 'Share this document');
+  await expect(page.getByRole('option', {name: 'Local network', exact: true})).toHaveCount(0);
+  await expect(page.getByRole('tab', {name: 'Host on this device (LAN)'})).toHaveCount(0);
   if (configured) {
-    await expect(page.getByLabel('Service location')).toHaveValue(mode);
     await expect(page.getByLabel('Service address')).toHaveValue(server.origin);
     if (alternate) {
       const chooser = page.getByLabel('Configured servers');
@@ -121,7 +123,6 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
       await chooser.selectOption(server.origin);
     }
   } else {
-    await page.getByLabel('Service location').selectOption(mode);
     await page.getByLabel('Service address').fill(server.origin);
   }
   await expect(page.getByText('ProseMap service online')).toBeVisible();
@@ -141,7 +142,6 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   await page.getByLabel('Creation key').fill(server.key);
   if (server.origin.startsWith('http:')) {
     await expect(page.getByRole('button', { name: 'Create shared copy' })).toBeDisabled();
-    if (mode === 'lan' && isLoopbackOrigin(server.origin)) await expect(page.getByText(/To invite other devices, enter the host/)).toBeVisible();
     if (mode === 'lan') await capture(page, 'create');
     await page.getByRole('checkbox', { name: mode === 'lan' ? /synthetic test content/ : /HTTP sends the document and access credentials/ }).check();
   } else await expect(page.getByRole('checkbox')).toHaveCount(0);
@@ -251,6 +251,81 @@ async function capture(page, name) {
     mask: [page.locator('.collab-copy input:visible, .collab-dialog input[type=password]:visible'), page.getByRole('textbox', { name: 'Invitation link', exact: true })] });
 }
 
+test('desktop sharing switches destinations inside one dialog and keeps remote input', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-share-tabs-'));
+  const service = await serverProcess('remote', root);
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); await service.stop(); rmSync(root, {recursive:true, force:true}); });
+  await service.start();
+  const page = await browser.newPage({viewport:{width:390, height:780}});
+  await page.goto(service.origin);
+  await page.locator('.share-menu .header-menu-trigger').waitFor();
+  await page.evaluate(() => {
+    localStorage.setItem('prosemap.collab.mode', 'lan');
+    localStorage.setItem('prosemap.collab.servers', JSON.stringify(['https://saved.example.invalid']));
+    window.hostActions = [];
+    window.__TAURI_INTERNALS__ = {
+      transformCallback: () => 1,
+      invoke: async (command, args) => {
+        if (command !== 'desktop_host') throw Error('Synthetic transport unavailable');
+        const action = args.request.action;
+        window.hostActions.push(action);
+        if (action === 'networks') return [{name:'Synthetic Wi-Fi',address:'192.168.23.8'}, {name:'Synthetic Ethernet',address:'192.168.24.8'}];
+        if (action === 'status') return {running:false,origin:'',rooms:[]};
+        throw Error('Unexpected host action');
+      },
+    };
+  });
+  // The menu returns focus to its trigger, which the dialog restores on close.
+  const share = page.locator('.share-menu .header-menu-trigger');
+  await shareAction(page, 'Share this document');
+  const dialog = page.getByRole('dialog', {name:'Document collaboration'});
+  const original = await dialog.elementHandle();
+  const local = dialog.getByRole('tab', {name:'Host on this device (LAN)'});
+  const remote = dialog.getByRole('tab', {name:'Remote server'});
+  await expect(dialog.getByRole('tab')).toHaveCount(2);
+  await expect(remote).toHaveAttribute('aria-selected','true');
+  await expect(dialog.getByLabel('Service address')).toHaveValue('https://saved.example.invalid');
+  await dialog.getByLabel('Service address').fill('https://edited.example.invalid');
+  await dialog.getByLabel('Creation key').fill('synthetic-unsent-value');
+  await dialog.getByLabel('Display name (optional)').fill('Synthetic writer');
+  await capture(page, 'share-tabs-remote');
+  await remote.press('Home');
+  await expect(local).toBeFocused();
+  const network = dialog.getByLabel('Network to share on');
+  await expect(network).toHaveValue('192.168.23.8');
+  assert.ok(await dialog.locator('footer:visible').evaluate(footer => {
+    const {left,right} = footer.getBoundingClientRect();
+    return [...footer.querySelectorAll('button')].every(button => {
+      const bounds = button.getBoundingClientRect();
+      return bounds.left >= left && bounds.right <= right;
+    });
+  }), 'Every host action fits inside the dialog');
+  await capture(page, 'share-tabs-local');
+  const trust = dialog.getByRole('checkbox',{name:/I trust this LAN/});
+  await trust.check();
+  await network.selectOption('192.168.24.8');
+  await expect(trust).not.toBeChecked();
+  await expect(dialog.getByRole('button',{name:'Host and share this document'})).toBeDisabled();
+  await local.press('ArrowRight');
+  await expect(remote).toBeFocused();
+  await expect(dialog.getByLabel('Service address')).toHaveValue('https://edited.example.invalid');
+  await expect(dialog.getByLabel('Creation key')).toHaveValue('synthetic-unsent-value');
+  await expect(dialog.getByLabel('Display name (optional)')).toHaveValue('Synthetic writer');
+  await local.click();
+  await expect(network).toHaveValue('192.168.24.8');
+  await dialog.getByRole('button',{name:'Join with an invitation'}).click();
+  await expect(dialog.getByLabel('Invitation link')).toBeFocused();
+  await dialog.getByRole('button',{name:'Back',exact:true}).click();
+  await expect(local).toHaveAttribute('aria-selected','true');
+  assert.ok(await original.evaluate(el => el.isConnected && document.querySelectorAll('[role="dialog"]').length === 1));
+  assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  assert.ok((await page.evaluate(() => window.hostActions)).every(action => ['networks','status'].includes(action)));
+  await page.keyboard.press('Escape');
+  await expect(share).toBeFocused();
+  await original.dispose();
+});
+
 test('remote HTTP works from settings and invitations and merges edits after a service restart', { timeout: 90000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-http-'));
   const caddy = process.env.PROSEMAP_TEST_CADDY;
@@ -288,7 +363,6 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await reader.goto(remote.origin);
   if (!isLoopbackOrigin(remote.origin)) assert.equal(await reader.evaluate(() => window.isSecureContext), false);
   await shareAction(reader, 'Share this document');
-  await expect(reader.getByLabel('Service location')).toHaveValue('remote');
   await expect(reader.getByLabel('Service address')).toHaveValue(remote.origin);
   await enter(reader, links.read, readerName);
   await expect(content(reader)).toHaveAttribute('contenteditable', 'false');
@@ -927,6 +1001,61 @@ function syntheticPdf() {
   return Buffer.from(text + 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
 }
 
+test('a read guest exports the Markdown and shared files as one ZIP, with explicit incomplete-file handling', { timeout: 90000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-zip-'));
+  const service = await serverProcess('remote', root);
+  await service.start();
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  const owner = await browser.newPage(), reader = await browser.newPage();
+  const path = '资料/阶段 一/合成 报告.pdf', name = '合成 报告.pdf', pdf = syntheticPdf();
+  const draft = '# Synthetic export\n\nPaste here.\n\n[Synthetic PDF](<' + path + '>)\n\n[Unshared](unshared.txt)';
+  const links = await openCopy(owner, service, 'remote', service.origin, { documentFile: draft });
+  await owner.locator('.shared-file-missing').filter({ hasText: 'Synthetic PDF' }).getByRole('button', { name: 'Choose file to share' }).click();
+  await owner.getByLabel('Choose file for ' + path).setInputFiles({ name, mimeType: 'application/pdf', buffer: pdf });
+  await expect(owner.getByRole('dialog', { name: 'Shared attachments', exact: true })).toHaveCount(0);
+  await pasteClipboardPng(owner, content(owner).locator('.cm-line').filter({ hasText: 'Paste here.' }), readFileSync('tests/fixtures/assets/中文 图标.png'));
+  await owner.getByRole('alertdialog', { name: 'Share clipboard images?' }).getByRole('button', { name: 'Share images' }).click();
+  await expect(owner.locator('.shared-file-preview img')).toBeVisible();
+  let interrupt = true;
+  await reader.routeWebSocket('**/sync', wire => {
+    const upstream = wire.connectToServer();
+    wire.onMessage(message => {
+      const m = JSON.parse(message);
+      if (interrupt && m.type === 'attachment-get' && m.path === path) {
+        interrupt = false;
+        wire.send(JSON.stringify({ type: 'attachment-result', request: m.request, error: 'missing' }));
+      } else upstream.send(message);
+    });
+  });
+  await enter(reader, links.read);
+  const button = reader.getByRole('button', { name: 'Export ZIP', exact: true });
+  const warning = reader.getByRole('alertdialog', { name: 'Some referenced files have not been shared' });
+  const outputs = [];
+  reader.on('download', file => outputs.push(file));
+  await button.click();
+  await expect(warning).toContainText('unshared.txt');
+  await warning.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(outputs.length, 0);
+  await button.click();
+  await warning.getByRole('button', { name: 'Export available files' }).click();
+  await expect(reader.getByRole('status').filter({ hasText: 'ZIP export failed' })).toContainText(path);
+  assert.equal(outputs.length, 0);
+  await button.click();
+  const [archive] = await Promise.all([reader.waitForEvent('download'), warning.getByRole('button', { name: 'Export available files' }).click()]);
+  assert.match(archive.suggestedFilename(), /-shared\.zip$/);
+  const files = unzipSync(readFileSync(await archive.path()));
+  const markdown = archive.suggestedFilename().replace(/\.zip$/, '.md');
+  const body = await source(reader);
+  const image = decodeURIComponent(body.match(/!\[[^\]]*\]\((attachments\/[^)]+)\)/)[1]);
+  assert.deepEqual(Object.keys(files).sort(), [markdown, path, image].sort());
+  assert.equal(Buffer.from(files[markdown]).toString(), body);
+  assert.deepEqual(Buffer.from(files[path]), pdf);
+  await reader.getByRole('button', { name: 'Shared attachments', exact: true }).click();
+  const [original] = await Promise.all([reader.waitForEvent('download'), reader.getByRole('button', { name: 'Download attachment ' + image }).click()]);
+  assert.deepEqual(Buffer.from(files[image]), readFileSync(await original.path()));
+});
+
 test('invited writers attach files from the picker and readers open them from the Markdown', { timeout: 120000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-open-attachments-'));
   const service = await serverProcess('remote', root); await service.start();
@@ -1128,6 +1257,8 @@ test('a current client joining the v0.17.1 package explains unavailable attachme
   const links = await openCopy(owner, old, 'remote', current.origin, { documentFile:'Synthetic paragraph.\n\n![Synthetic](images/example.png)' });
   await joinInApp(writer, current.origin, links.edit);
   await expect(writer.locator('.shared-file-missing')).toContainText('This service version does not support attachments.');
+  await expect(writer.getByRole('button', { name:'Export ZIP', exact:true })).toBeDisabled();
+  await expect(writer.getByRole('button', { name:'Export .md', exact:true })).toBeEnabled();
   await expect(writer.getByRole('button', { name:'Shared attachments', exact:true })).toHaveCount(0);
   await expect(writer.getByRole('button', { name:'Choose file to share' })).toHaveCount(0);
   await content(writer).locator('.cm-line').first().click(); await writer.keyboard.insertText('Legacy compatible');

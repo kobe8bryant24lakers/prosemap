@@ -5,6 +5,7 @@ import { maxSharedTextBytes } from '@/lib/collaboration-limits';
 import { documentLineEndings, normalizeDocumentText, serializeDocument } from '@/lib/document-line-endings';
 import { minimalDocumentChanges } from '@/lib/document-changes';
 import { t, uiMessage, setLocale } from '@/lib/i18n';
+import { desktopHost, localHostRunning, subscribeLocalHost } from '@/lib/desktop-host';
 import { useLocale } from '@/lib/use-locale';
 
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
@@ -41,7 +42,7 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import AssistantPanel from '@/components/AssistantPanel';
 import AiContextPanel from '@/components/AiContextPanel';
 import AiConversation from '@/components/AiConversation';
@@ -215,6 +216,12 @@ function Home() {
   const [mermaidWorkbench, setMermaidWorkbench] = useState<MermaidWorkbenchSession | null>(null);
   const [previewHeading, setPreviewHeading] = useState<{ line: number }>();
   const [roomInBackground, setRoomInBackground] = useState(false);
+  const hostRunning = useSyncExternalStore(subscribeLocalHost, localHostRunning);
+  useEffect(() => {
+    if (!hostRunning) return;
+    const timer = window.setInterval(() => { void desktopHost({ action: 'status' }).catch(() => {}); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [hostRunning]);
   const [sharingDraft, setSharingDraft] = useState<{ title: string; markdown: string } | 'join' | null>(null);
   const [serversOpen, setServersOpen] = useState(false);
   const sharedPendingRef = useRef(false);
@@ -843,22 +850,25 @@ function Home() {
       if (!(await isDesktopRuntime()) || !active) return;
       const { getCurrentWindow } = await import('@tauri-apps/api/window');
       const currentWindow = getCurrentWindow();
+      void desktopHost({ action: 'status' }).catch(() => {});
       const stopListening = await currentWindow.onCloseRequested(async (event) => {
         const documentPending = dirtyRef.current;
         const workbenchPending = workbenchPendingRef.current;
-        if (!documentPending && !workbenchPending && !sharedPendingRef.current) return;
+        const hosting = localHostRunning();
+        if (!documentPending && !workbenchPending && !sharedPendingRef.current && !hosting) return;
         event.preventDefault();
         if (closeConfirmationPendingRef.current) return;
         closeConfirmationPendingRef.current = true;
         try {
-          const confirmed = await askConfirmation({
-            title: t("关闭 ProseMap？"),
-            message: sharedPendingRef.current ? t("共享正文或附件尚未同步。关闭窗口将放弃待同步的内容和本机未保存的草稿。") : documentPending && workbenchPending
+          const unsaved = sharedPendingRef.current ? t("共享正文或附件尚未同步。关闭窗口将放弃待同步的内容和本机未保存的草稿。") : documentPending && workbenchPending
               ? t("当前文档和图表草稿都有尚未保存的修改。关闭后，这些修改将无法恢复。")
               : workbenchPending
                 ? t("当前图表草稿尚未应用到文档。关闭后，这些修改将无法恢复。")
-                : t("当前文档有未保存的修改。关闭后，这些修改将无法恢复。"),
-            confirmLabel: t("放弃并关闭"),
+                : documentPending ? t("当前文档有未保存的修改。关闭后，这些修改将无法恢复。") : '';
+          const confirmed = await askConfirmation({
+            title: t("关闭 ProseMap？"),
+            message: [unsaved, hosting ? t('退出将停止本机协作服务并断开所有来宾。已保存的房间可在下次开房时恢复。') : ''].filter(Boolean).join(' '),
+            confirmLabel: t(unsaved ? "放弃并关闭" : "关闭 ProseMap"),
             cancelLabel: t("继续编辑"),
             destructive: true,
           });
@@ -1436,8 +1446,8 @@ function Home() {
             ...(localPath ? [{ id: 'reload', label: t('重新载入'), icon: <RefreshCw size={15} aria-hidden="true" />, title: t('重新读取磁盘文件；未保存的修改会先确认'), onSelect: () => void reloadDocument() }] : []),
           ]} />
           {roomInBackground ? <button type="button" className="header-button" onClick={() => setRoomInBackground(false)}><Users size={15}/>{t('返回共享文档')}</button>
-            : <HeaderMenu className="share-menu" label={t('共享')} icon={<Users size={15} aria-hidden="true" />} items={[
-              { id: 'share', label: t('共享此文档'), icon: <Users size={15} aria-hidden="true" />,
+            : <HeaderMenu className="share-menu" label={t(hostRunning ? '本机开房中' : '共享')} icon={<Users size={15} aria-hidden="true" />} items={[
+              { id: 'share', label: t(hostRunning ? '管理本机协作服务' : '共享此文档'), icon: <Users size={15} aria-hidden="true" />,
                 onSelect: () => setSharingDraft({ title: safeDocumentName(documentName), markdown: editorRef.current?.view?.state.doc.toString() ?? content }) },
               { id: 'join', label: t('加入共享文档'), icon: <LogIn size={15} aria-hidden="true" />, onSelect: () => setSharingDraft('join') },
             ]} />}

@@ -3102,7 +3102,7 @@ dependencies = [
 
 [[package]]
 name = "prosemap"
-version = "0.18.1"
+version = "0.19.2"
 dependencies = [
  "base64 0.22.1",
  "dunce",
@@ -4465,6 +4465,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-sys 0.61.2",

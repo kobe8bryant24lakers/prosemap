@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument, savedSource } from './helpers';
+import { launchDocument, savedSource, fileAction } from './helpers';
 
 const source = '# Synthetic preview state\n\n[Missing heading](#missing-synthetic-heading)\n\n[Attachment](synthetic-attachment.txt)\n';
 
@@ -18,14 +18,14 @@ for (const action of ['open', 'reload', 'save-as'] as const) {
         state.nextFile = { path: '/acceptance/replacement.md', name: 'replacement.md', content };
         state.disk[state.nextFile.path] = content;
       }, expected);
-      await page.getByRole('button', { name: '打开文件', exact: true }).click();
+      await fileAction(page, '打开文件');
       await expect(page.locator('.preview-pane').getByRole('heading', { name: 'Synthetic replacement', exact: true })).toBeVisible();
     } else if (action === 'reload') {
-      await page.getByRole('button', { name: '重新载入', exact: true }).click();
+      await fileAction(page, '重新载入');
       await expect(page.locator('.toast')).toContainText('已重新载入');
     } else {
       await page.getByRole('textbox', { name: '文档名称', exact: true }).fill('synthetic-copy');
-      await page.getByRole('button', { name: '另存为', exact: true }).click();
+      await fileAction(page, '另存为');
       await expect.poll(() => page.evaluate(() => (window as any).__acceptance.saved.at(-1)?.path)).toBe('/acceptance/synthetic-copy.md');
     }
     await expect(error).toHaveCount(0);
@@ -54,7 +54,7 @@ test('a delayed attachment error cannot appear in a subsequently opened document
     state.nextFile = { path: '/acceptance/current.md', name: 'current.md', content };
     state.disk[state.nextFile.path] = content;
   }, replacement);
-  await page.getByRole('button', { name: '打开文件', exact: true }).click();
+  await fileAction(page, '打开文件');
   await expect(page.locator('.preview-pane').getByRole('heading', { name: 'Synthetic current document', exact: true })).toBeVisible();
   await page.evaluate(() => (window as any).rejectOldAttachment());
   await expect.poll(() => page.evaluate(() => (window as any).oldAttachmentSettled)).toBe(true);

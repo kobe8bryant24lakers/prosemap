@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument, openDiagram, savedSource, mod } from './helpers';
+import { launchDocument, openDiagram, savedSource, mod, fileAction } from './helpers';
 
 const lines = ['# 中文🧭', '', '```mermaid', 'graph LR', '  A[第一幅] --> B[不改]', '```', '', '- 列表', '',
   '  ```mermaid', '  graph LR', '    %% 原注释 --> 保留', '    A[入口]  -->|路线| B([处理])', '  ```', '', '尾文不变'];
@@ -33,7 +33,7 @@ for (const endings of [['CRLF', ['\r\n']], ['CR', ['\r']], ['mixed', ['\r\n', '\
       a.disk['/acceptance/next.md'] = '# 下一份\n\nLF\n';
       a.nextFile = { path: '/acceptance/next.md', name: 'next.md', content: a.disk['/acceptance/next.md'] };
     });
-    await page.getByRole('button', { name: '打开文件', exact: true }).click();
+    await fileAction(page, '打开文件');
     await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('next');
     await page.getByRole('button', { name: '撤销', exact: true }).click();
     expect(await savedSource(page)).toBe('# 下一份\n\nLF\n');
@@ -62,7 +62,7 @@ test('CRLF typed newline, search replacement, undo and external reload preserve 
   await page.getByRole('button', { name: '撤销', exact: true }).click();
   expect(await savedSource(page)).toBe(original);
   await page.evaluate(() => { (window as any).__acceptance.disk['/acceptance/acceptance.md'] = '外部\r\n内容\r\n'; });
-  await page.getByRole('button', { name: '重新载入', exact: true }).click();
+  await fileAction(page, '重新载入');
   await expect(page.locator('.cm-content')).toContainText('外部');
   expect(await savedSource(page)).toBe('外部\r\n内容\r\n');
 });

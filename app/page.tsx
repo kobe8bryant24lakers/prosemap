@@ -51,6 +51,7 @@ import { useDocumentQuestions } from '@/lib/use-document-questions';
 import ConfirmDialog, { type ConfirmationRequest } from '@/components/ConfirmDialog';
 import DiffModal from '@/components/DiffModal';
 import MarkdownPreview from '@/components/MarkdownPreview';
+import HeaderMenu from '@/components/HeaderMenu';
 import MarkdownFormattingToolbar from '@/components/MarkdownFormattingToolbar';
 import DocumentOutline from '@/components/DocumentOutline';
 import FileExplorer from '@/components/FileExplorer';
@@ -1167,6 +1168,11 @@ function Home() {
     });
   }
 
+  function returnToDocument() {
+    setViewMode((current) => current === 'preview' ? 'editor' : current);
+    window.requestAnimationFrame(() => editorRef.current?.view?.focus());
+  }
+
   function captureWorkbenchInsertion() {
     workbenchOpenSnapshotRef.current = readEditorSnapshot();
   }
@@ -1412,7 +1418,7 @@ function Home() {
           <input value={documentName} title={documentName} onChange={(event) => setDocumentName(event.target.value)} aria-label={t("文档名称")} />
           <span className={`saved-state ${isDirty ? 'dirty' : ''}`} role="status" aria-atomic="true">
             {isSaving ? <LoaderCircle size={12} className="is-spinning" aria-hidden="true" /> : isDirty || !localPath ? <Circle size={8} aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
-            {isSaving ? t("正在保存…") : isDirty ? t("未保存") : localPath ? t("已保存到本地") : t("本机内存")}
+            <span className="saved-state-label">{isSaving ? t("正在保存…") : isDirty ? t("未保存") : localPath ? t("已保存到本地") : t("本机内存")}</span>
           </span>
         </div>
 
@@ -1423,18 +1429,18 @@ function Home() {
             <option value="zh-CN" lang="zh-CN">中文</option>
           </select>
           <div className="header-model-switcher"><ModelSwitcher settings={modelProfiles} disabled={modelsLoading || modelsSaving || settingsOpen} onSelect={(id) => void switchModel(id)} onManage={() => setSettingsOpen(true)} /></div>
-          {roomInBackground ? <button type="button" className="header-button" onClick={() => setRoomInBackground(false)}><Users size={15}/>{t('返回共享文档')}</button> : <>
-          <button type="button" className="header-button share-document" onClick={event => {
-            event.currentTarget.focus();
-            setSharingDraft({ title: safeDocumentName(documentName), markdown: editorRef.current?.view?.state.doc.toString() ?? content });
-          }} aria-label={t('共享此文档')} title={t('共享此文档')}><Users size={15} aria-hidden="true"/><span>{t('共享')}</span></button>
-          <button type="button" className="header-button join-document" onClick={event => {
-            event.currentTarget.focus(); setSharingDraft('join');
-          }} aria-label={t('加入共享文档')} title={t('加入共享文档')}><LogIn size={15} aria-hidden="true"/><span>{t('加入')}</span></button>
-          </>}
-          <button type="button" className="header-button import-button" onClick={() => void openFile()} title={`${t("打开文件")} (⌘/Ctrl O)`} aria-label={t("打开文件")}><FolderOpen size={15} aria-hidden="true" /><span>{t("打开文件")}</span></button>
-          <button type="button" className="header-button folder-button" onClick={() => void openFolder()} title={t("打开文件夹")} aria-label={t("打开文件夹")}><Folder size={15} aria-hidden="true" /><span>{t("打开文件夹")}</span></button>
-          <button type="button" className="header-button export-button" disabled={isSaving} onClick={() => void saveDocument(true)} title={`${t("另存为")} (⌘/Ctrl Shift S)`} aria-label={t("另存为")}><FileDown size={15} aria-hidden="true" /><span>{t("另存为")}</span></button>
+          <HeaderMenu className="file-menu" label={t('文件')} icon={<FolderOpen size={15} aria-hidden="true" />} items={[
+            { id: 'open-file', label: t('打开文件'), icon: <FolderOpen size={15} aria-hidden="true" />, shortcut: '⌘/Ctrl O', onSelect: () => void openFile() },
+            { id: 'open-folder', label: t('打开文件夹'), icon: <Folder size={15} aria-hidden="true" />, onSelect: () => void openFolder() },
+            { id: 'save-as', label: t('另存为'), icon: <FileDown size={15} aria-hidden="true" />, shortcut: '⌘/Ctrl Shift S', disabled: isSaving, onSelect: () => void saveDocument(true) },
+            ...(localPath ? [{ id: 'reload', label: t('重新载入'), icon: <RefreshCw size={15} aria-hidden="true" />, title: t('重新读取磁盘文件；未保存的修改会先确认'), onSelect: () => void reloadDocument() }] : []),
+          ]} />
+          {roomInBackground ? <button type="button" className="header-button" onClick={() => setRoomInBackground(false)}><Users size={15}/>{t('返回共享文档')}</button>
+            : <HeaderMenu className="share-menu" label={t('共享')} icon={<Users size={15} aria-hidden="true" />} items={[
+              { id: 'share', label: t('共享此文档'), icon: <Users size={15} aria-hidden="true" />,
+                onSelect: () => setSharingDraft({ title: safeDocumentName(documentName), markdown: editorRef.current?.view?.state.doc.toString() ?? content }) },
+              { id: 'join', label: t('加入共享文档'), icon: <LogIn size={15} aria-hidden="true" />, onSelect: () => setSharingDraft('join') },
+            ]} />}
           <button type="button" className="header-primary" disabled={isSaving} aria-busy={isSaving} onClick={() => void saveDocument()} title={`${t("保存")} (⌘/Ctrl S)`} aria-label={t("保存")}>
             {isSaving ? <LoaderCircle size={15} className="is-spinning" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}<span>{t("保存")}</span>
           </button>
@@ -1454,14 +1460,13 @@ function Home() {
           // Keyboard and assistive activation keep focus on the control.
           const resume = viewMode === 'preview' && event.detail > 0;
           event.currentTarget.focus({ preventScroll: true }); changeViewMode('editor');
-          if (resume) window.requestAnimationFrame(() => editorRef.current?.view?.focus());
+          if (resume) returnToDocument();
         }}><PenLine size={14} />  {t("纯编辑")}</button>
         <button type="button" aria-pressed={viewMode === 'preview'} className={viewMode === 'preview' ? 'active' : ''} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); changeViewMode('preview'); }}><Eye size={14} />  {t("纯预览")}</button>
         <button type="button" aria-pressed={viewMode === 'split'} className={viewMode === 'split' ? 'active' : ''} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); changeViewMode('split'); }}><PanelLeft size={14} aria-hidden="true" /><span className="wide-label">{t("左编辑右预览")}</span><span className="compact-label">{t("编辑与预览")}</span></button>
         </div>
         <div className="view-utilities">
           <button ref={focusToggleRef} type="button" className="focus-toggle" onClick={() => changeFocus(true)} aria-label={workspaceView === 'preview' ? t('专注阅读') : t('专注写作')} title={workspaceView === 'preview' ? t('专注阅读') : t('专注写作')}><Scan size={15} aria-hidden="true" /><span>{workspaceView === 'preview' ? t('专注阅读') : t('专注写作')}</span></button>
-          {localPath && <button type="button" className="reload-document" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); void reloadDocument(); }} aria-label={t('重新载入')} title={t("重新读取磁盘文件；未保存的修改会先确认")}><RefreshCw size={14} aria-hidden="true" /> <span>{t("重新载入")}</span></button>}
         </div>
       </div>
 

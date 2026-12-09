@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { launchDocument } from './helpers';
+import { fileAction, launchDocument } from './helpers';
 
 const draft = '# Synthetic layout check\n\nSynthetic paragraph for layout checks.\n';
 const widths = [1440, 1200, 900, 820, 560, 390];
@@ -45,4 +45,60 @@ test('at phone width the view bar keeps navigation and utilities on one row', as
   // A wrapped row starts about 38px lower; centering differences stay within a few pixels.
   expect(Math.abs(await top('.view-utilities') - await top('.navigation-controls'))).toBeLessThan(8);
   await expect(page.getByRole('button', { name: '专注写作', exact: true })).toBeVisible();
+});
+
+test('file and share menus work from the keyboard and close when focus leaves', async ({ page }) => {
+  await launchDocument(page, draft);
+  const file = page.getByRole('button', { name: '文件', exact: true });
+  const popover = page.locator('.file-menu .header-menu-popover');
+  const item = (name: string) => popover.getByRole('button', { name, exact: true });
+  await file.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(file).toHaveAttribute('aria-expanded', 'true');
+  await expect(item('打开文件')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(item('重新载入')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(item('打开文件')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(item('重新载入')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(item('打开文件')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
+  await expect(file).toBeFocused();
+  await expect(file).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.app-shell')).not.toHaveClass(/focus-mode/);
+
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Tab');
+  await expect(popover).toBeHidden();
+  await file.click();
+  await expect(popover).toBeVisible();
+  await page.locator('.preview-scroll').click({ position: { x: 24, y: 24 } });
+  await expect(popover).toBeHidden();
+
+  await page.getByRole('button', { name: '共享', exact: true }).click();
+  await expect(page.locator('.share-menu .header-menu-popover').getByRole('button')).toHaveText(['共享此文档', '加入共享文档']);
+});
+
+test('the document name stays readable at medium widths', async ({ page }) => {
+  await launchDocument(page, draft);
+  for (const width of [900, 820]) {
+    await page.setViewportSize({ width, height: 800 });
+    const box = await page.getByRole('textbox', { name: '文档名称', exact: true }).boundingBox();
+    expect(box!.width, `document name at ${width}px`).toBeGreaterThanOrEqual(96);
+  }
+});
+
+test('cancelling a reload chosen from the File menu returns focus to its trigger', async ({ page }) => {
+  await launchDocument(page, draft);
+  await page.locator('.cm-content').click();
+  await page.keyboard.insertText('Synthetic local edit. ');
+  await fileAction(page, '重新载入');
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await page.getByRole('button', { name: '继续编辑', exact: true }).click();
+  await expect(page.getByRole('button', { name: '文件', exact: true })).toBeFocused();
+  expect(await page.locator('.cm-content').textContent()).toContain('Synthetic local edit.');
 });

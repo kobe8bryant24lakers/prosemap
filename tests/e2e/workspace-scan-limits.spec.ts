@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument, savedSource } from './helpers';
+import { launchDocument, savedSource, fileAction } from './helpers';
 
 const source = '# Synthetic workspace scan\n\nCurrent document stays intact.\n';
 
@@ -18,7 +18,7 @@ test('bounded workspace lists show count and both scan limits in either language
     w.__TAURI_INTERNALS__.invoke = (command: string, args: any) => command === 'pick_markdown_folder'
       ? Promise.resolve(w.scanWorkspace) : invoke(command, args);
   });
-  await page.getByRole('button', { name: '打开文件夹', exact: true }).click();
+  await fileAction(page, '打开文件夹');
   const status = page.locator('.file-scan-status');
   await expect(status).toContainText('已列出 2,000 个文件');
   await expect(status).toContainText('本次扫描达到 2,000 个文件上限，可能还有文件未显示。');
@@ -35,7 +35,7 @@ test('bounded workspace lists show count and both scan limits in either language
   const list = await page.locator('.file-list').boundingBox();
   expect(info && list && info.y + info.height <= list.y + 1 && list.height > 100).toBe(true);
   await page.evaluate(() => { (window as any).scanWorkspace = { root: '/synthetic-empty', name: 'Synthetic empty', files: [], scanLimits: { fileCount: null, depth: null } }; });
-  await page.getByRole('button', { name: 'Open folder', exact: true }).click();
+  await fileAction(page, 'Open folder');
   await expect(status).toHaveText('Files listed: 0');
   await expect(page.locator('.file-explorer-empty')).toHaveText('No Markdown files in this folder.');
   await page.getByRole('combobox', { name: 'Interface language', exact: true }).selectOption('zh-CN');
@@ -50,7 +50,7 @@ test('an empty bounded scan does not claim that the entire folder has no Markdow
       ? Promise.resolve({ root: '/synthetic-deep', name: 'Synthetic deep', files: [], scanLimits: { fileCount: null, depth: 12 } })
       : invoke(command, args);
   });
-  await page.getByRole('button', { name: '打开文件夹', exact: true }).click();
+  await fileAction(page, '打开文件夹');
   await expect(page.locator('.file-explorer-empty')).toHaveText('扫描范围内没有 Markdown 文件。');
   await expect(page.locator('.file-scan-status')).toContainText('超过 12 层的子文件夹未扫描。');
   await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');

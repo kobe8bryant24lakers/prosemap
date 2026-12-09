@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorSource, launchDocument, mod, savedSource } from './helpers';
+import { editorSource, launchDocument, mod, savedSource, fileAction } from './helpers';
 
 const original = '# Synthetic field trip\r\n\r\nDeparture is at nine.\r\n\r\nReturn is at six.\r\n';
 const normalized = original.replaceAll('\r\n', '\n');
@@ -148,7 +148,7 @@ test('stop, retry and late delivery stay isolated from other files and editing s
   await page.evaluate(() => {
     (window as any).__acceptance.nextFile = { path: '/acceptance/synthetic-next.md', name: 'synthetic-next.md', content: '# Synthetic second document' };
   });
-  await page.getByRole('button', { name: '打开文件', exact: true }).click();
+  await fileAction(page, '打开文件');
   await expect(page.getByRole('textbox', { name: '文档名称' })).toHaveValue('synthetic-next');
   await page.evaluate(() => { (window as any).__questionModel.finish(); });
   await expect(page.locator('.question-exchange, .diff-modal')).toHaveCount(0);

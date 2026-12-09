@@ -265,7 +265,7 @@ export const english: Record<string, string> = {
   "共 1 处改动": "1 change",
   "建议与原文相同，无需替换。": "The suggestion matches the original. Nothing to replace.",
   "接受后将应用全部 {0} 处改动": "Accepting applies all {0} changes.",
-  "文件": "Files",
+  "文件": "File",
   "文档布局": "Document layout",
   "处理方式": "Action",
   "编辑与预览": "Edit & preview",

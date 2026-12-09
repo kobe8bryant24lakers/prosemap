@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument, mod, savedSource } from './helpers';
+import { launchDocument, mod, savedSource, fileAction } from './helpers';
 
 // Synthetic documents and an IPC boundary only; no credentials or network service.
 const original = 'SYNTHETIC TARGET A\nSYNTHETIC TARGET B\n';
@@ -64,7 +64,7 @@ async function nextDocument(page: Page, name = 'synthetic-instruction-b.md', con
     state.nextFile = { path: '/acceptance/' + name, name, content };
     state.disk[state.nextFile.path] = content;
   }, { name, content });
-  await page.getByRole('button', { name: '打开文件', exact: true }).click();
+  await fileAction(page, '打开文件');
 }
 
 async function selectLine(page: Page, index: number) {

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
-import { launchDocument, mod, savedSource } from './helpers';
+import { launchDocument, mod, savedSource, fileAction } from './helpers';
 
 const png = [...readFileSync(new URL('../fixtures/assets/中文 图标.png', import.meta.url))];
 // Synthetic 16×16 green square with a dark center, encoded by Chromium canvas.
@@ -174,7 +174,7 @@ async function openNext(page: Page) {
     state.nextFile = { path: '/acceptance/next.md', name: 'next.md', content: '# Next\n' };
     state.disk[state.nextFile.path] = state.nextFile.content;
   });
-  await page.getByRole('button', { name: '打开文件', exact: true }).click();
+  await fileAction(page, '打开文件');
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('next');
 }
 

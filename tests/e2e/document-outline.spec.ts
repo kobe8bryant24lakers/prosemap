@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { editorSource, launchDocument, mod } from './helpers';
+import { editorSource, launchDocument, mod, fileAction } from './helpers';
 
 // All document content here is synthetic; native file IPC uses the shared stub.
 const source = '# Synthetic root\n\n## First\n\n### Nested\n\n```md\n# Fake heading\n```\n\n'
@@ -51,7 +51,7 @@ test('synthetic outline updates with edits and undo, resets on file switch and p
   await expect(page.getByText('暂无标题。使用 Markdown 标题（# 至 ######）创建大纲。')).toBeVisible();
   await page.locator('.cm-content').press(`${mod}+z`);
   await page.evaluate(() => { (window as any).__acceptance.nextFile = { path: '/acceptance/synthetic-next.md', name: 'synthetic-next.md', content: '# Synthetic next' }; });
-  await page.getByRole('button', { name: '打开文件', exact: true }).click();
+  await fileAction(page, '打开文件');
   await page.getByRole('button', { name: '放弃并打开', exact: true }).click();
   await expect(page.locator('.outline-link')).toHaveText(['H1Synthetic next']);
   await toggle.click();

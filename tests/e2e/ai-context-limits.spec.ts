@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument } from './helpers';
+import { launchDocument, fileAction } from './helpers';
 
 const original = '# Synthetic context document\n\nSYNTHETIC BODY\n';
 function contexts(count: number) {
@@ -164,7 +164,7 @@ for (const selectionError of ['', '一次最多选择 12 个上下文文件']) {
       state.nextFile = { path: '/acceptance/synthetic-next.md', name: 'synthetic-next.md', content };
       state.disk[state.nextFile.path] = content;
     }, nextContent);
-    await page.getByRole('button', { name: 'Open file', exact: true }).click();
+    await fileAction(page, 'Open file');
     await expect(page.getByRole('textbox', { name: 'Document name', exact: true })).toHaveValue('synthetic-next');
     await expect(panel.locator('.assistant-context-list')).toHaveCount(0, { timeout: 1000 });
     await page.evaluate(async () => {

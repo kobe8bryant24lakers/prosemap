@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument, mod, savedSource } from './helpers';
+import { launchDocument, mod, savedSource, fileAction } from './helpers';
 
 test('status counts visible Unicode characters and updates without changing source', async ({ page }) => {
   await launchDocument(page, '中文 😀\n');
@@ -34,7 +34,7 @@ test('status follows the selection head in both directions and resets for anothe
   await page.keyboard.press('Shift+ArrowUp');
   await expect(status).toContainText('行 3 ·');
   await page.evaluate(() => { (window as any).__acceptance.nextFile = { path: '/acceptance/second.md', name: 'second.md', content: 'Second synthetic file' }; });
-  await page.getByRole('button', { name: '打开文件', exact: true }).click();
+  await fileAction(page, '打开文件');
   await expect(status).toContainText('行 1 ·');
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('second');
 });

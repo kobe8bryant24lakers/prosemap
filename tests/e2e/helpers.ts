@@ -110,3 +110,21 @@ export async function showCanvas(page: Page) {
   await page.locator('.workbench-tabs').getByRole('button', { name: '画布', exact: true }).click();
   await expect(page.locator('.mermaid-canvas-node').first()).toBeVisible();
 }
+
+// File and sharing actions live in top bar disclosures; open one before using its items.
+export async function openFileMenu(page: Page) {
+  const trigger = page.locator('.file-menu .header-menu-trigger');
+  if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click();
+  await expect(page.locator('.file-menu .header-menu-popover')).toBeVisible();
+}
+
+export async function fileAction(page: Page, item: string) {
+  await openFileMenu(page);
+  await page.locator('.file-menu .header-menu-popover').getByRole('button', { name: item, exact: true }).click();
+}
+
+export async function shareAction(page: Page, item: string) {
+  const trigger = page.locator('.share-menu .header-menu-trigger');
+  if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click();
+  await page.locator('.share-menu .header-menu-popover').getByRole('button', { name: item, exact: true }).click();
+}

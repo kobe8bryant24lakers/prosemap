@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { fixture, launchDocument, mod, savedSource } from './helpers';
+import { fixture, launchDocument, mod, savedSource, fileAction, openFileMenu } from './helpers';
 
 const original = '# 原文\n\n磁盘基线🧭\n';
 const external = '# 外部新内容\n\n另一编辑器的修改🧪\n';
@@ -71,7 +71,8 @@ for (const saveAs of [false, true]) {
     await info.attach('before-save-input', { body: JSON.stringify({ expectedTail: (baseline + before).slice(-100), actualTail: observedBefore.text.slice(-100), selection: observedBefore.selection, expectedLength: (baseline + before).length, actualLength: observedBefore.text.length }), contentType: 'application/json' });
     expect(observedBefore.text).toBe(baseline + before);
     if (saveAs) await page.getByRole('textbox', { name: '文档名称', exact: true }).fill('SYNTHETIC_large_copy');
-    await page.getByRole('button', { name: saveAs ? '另存为' : '保存', exact: true }).click();
+    if (saveAs) await fileAction(page, '另存为');
+    else await page.getByRole('button', { name: '保存', exact: true }).click();
     await waitForSave(page);
     await page.locator('.cm-content').focus();
     await page.keyboard.press(`${mod}+End`);
@@ -86,6 +87,7 @@ for (const saveAs of [false, true]) {
     await expect(page.locator('.preview-pane .mermaid-svg svg')).toContainText('SYNTHETIC_NEW_GRAPH');
     await page.keyboard.press(`${mod}+s`);
     await page.keyboard.press(`${mod}+Shift+s`);
+    await openFileMenu(page);
     await expect(page.getByRole('button', { name: '另存为', exact: true })).toBeDisabled();
     expect(await page.evaluate(() => (window as any).__saveAcceptance.requests.length)).toBe(1);
     await releaseSave(page);
@@ -115,7 +117,7 @@ test('external modification blocks save, preserves both versions, and Save As re
   await expect(page.locator('.saved-state')).toContainText('未保存');
   await expect(page.locator('.cm-content')).toContainText('本地编辑');
   await page.getByRole('textbox', { name: '文档名称', exact: true }).fill('保留本地版本');
-  await page.getByRole('button', { name: '另存为', exact: true }).click();
+  await fileAction(page, '另存为');
   await expect(page.locator('.saved-state')).toContainText('已保存到本地');
   expect(await diskContent(page)).toBe(external);
   expect(await page.evaluate(() => (window as any).__acceptance.disk['/acceptance/保留本地版本.md'])).toBe(original + '本地编辑');
@@ -128,7 +130,7 @@ test('reload dirty file: cancel retains local edits, confirm reads disk, subsequ
   await page.keyboard.press(`${mod}+End`);
   await page.keyboard.insertText('本地编辑');
   await changeDisk(page);
-  await page.getByRole('button', { name: '重新载入', exact: true }).click();
+  await fileAction(page, '重新载入');
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expect(page.getByRole('button', { name: '继续编辑', exact: true })).toBeFocused();
   await page.getByRole('button', { name: '放弃修改并重新载入', exact: true }).focus();
@@ -137,9 +139,10 @@ test('reload dirty file: cancel retains local edits, confirm reads disk, subsequ
   await page.keyboard.press('Shift+Tab');
   await expect(page.getByRole('button', { name: '放弃修改并重新载入', exact: true })).toBeFocused();
   await page.getByRole('button', { name: '继续编辑', exact: true }).click();
-  await expect(page.getByRole('button', { name: '重新载入', exact: true })).toBeFocused();
+  // The confirmation returns focus to the File menu trigger that opened it.
+  await expect(page.getByRole('button', { name: '文件', exact: true })).toBeFocused();
   await expect(page.locator('.cm-content')).toContainText('本地编辑');
-  await page.getByRole('button', { name: '重新载入', exact: true }).click();
+  await fileAction(page, '重新载入');
   await page.getByRole('button', { name: '放弃修改并重新载入', exact: true }).click();
   await expect(page.locator('.cm-content')).toContainText('另一编辑器的修改');
   await expect(page.locator('.saved-state')).toContainText('已保存到本地');
@@ -151,11 +154,11 @@ test('clean reload in preview retains view; read error preserves document and re
   await page.getByRole('button', { name: '纯预览', exact: true }).click();
   await changeDisk(page);
   await page.evaluate(() => { (window as any).__acceptance.readError = '测试：文件已删除'; });
-  await page.getByRole('button', { name: '重新载入', exact: true }).click();
+  await fileAction(page, '重新载入');
   await expect(page.getByText('测试：文件已删除', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '原文', exact: true })).toBeVisible();
   await page.evaluate(() => { (window as any).__acceptance.readError = ''; });
-  await page.getByRole('button', { name: '重新载入', exact: true }).click();
+  await fileAction(page, '重新载入');
   await expect(page.getByRole('heading', { name: '外部新内容', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '纯预览', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
@@ -165,7 +168,7 @@ test('editing while reload is in flight never replaces new local input', async (
   await launchDocument(page, original);
   await changeDisk(page);
   await page.evaluate(() => { (window as any).__acceptance.pauseRead = true; });
-  await page.getByRole('button', { name: '重新载入', exact: true }).click();
+  await fileAction(page, '重新载入');
   await expect.poll(() => page.evaluate(() => !!(window as any).__acceptance.releaseRead)).toBe(true);
   await page.locator('.cm-content').click();
   await page.keyboard.press(`${mod}+End`);
@@ -188,6 +191,7 @@ test('save snapshots once, ignores duplicate save actions, and leaves edits made
   await page.keyboard.press(`${mod}+Shift+s`);
   // Both controls intentionally stay disabled until this test releases the save.
   await expect(page.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
+  await openFileMenu(page);
   await expect(page.getByRole('button', { name: '另存为', exact: true })).toBeDisabled();
   expect(await page.evaluate(() => (window as any).__saveAcceptance.requests.length)).toBe(1);
   expect(await diskContent(page)).toBe(original);
@@ -206,7 +210,7 @@ test('Save As in flight keeps later edits dirty and subsequent Save writes the n
   await pauseNextSave(page);
   await appendText(page, '另存前');
   await page.getByRole('textbox', { name: '文档名称', exact: true }).fill('异步副本');
-  await page.getByRole('button', { name: '另存为', exact: true }).click();
+  await fileAction(page, '另存为');
   await waitForSave(page);
   await appendText(page, '另存期间');
   await releaseSave(page);
@@ -235,7 +239,7 @@ for (const outcome of ['success', 'failure'] as const) {
       state.nextFile = { path: '/acceptance/next.md', name: 'next.md', content };
       state.disk['/acceptance/next.md'] = content;
     }, next);
-    await page.getByRole('button', { name: '打开文件', exact: true }).click();
+    await fileAction(page, '打开文件');
     await expect(page.getByRole('alertdialog')).toBeVisible();
     await page.getByRole('button', { name: '放弃并打开', exact: true }).click();
     await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('next');
@@ -280,7 +284,7 @@ test('canceling Save As preserves edits and original file association, then retr
   await launchDocument(page, original);
   await appendText(page, '取消前');
   await page.evaluate(() => { (window as any).__acceptance.cancelSave = true; });
-  await page.getByRole('button', { name: '另存为', exact: true }).click();
+  await fileAction(page, '另存为');
   await expect.poll(() => page.evaluate(() => (window as any).__acceptance.calls.filter((call: any) => call.command === 'save_local_markdown').length)).toBe(1);
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('acceptance');
   await expect(page.locator('.cm-content')).toContainText('取消前');
@@ -292,7 +296,7 @@ test('canceling Save As preserves edits and original file association, then retr
   expect(await page.evaluate(() => (window as any).__acceptance.saved.at(-1).path)).toBe('/acceptance/acceptance.md');
   await appendText(page, '重试副本');
   await page.getByRole('textbox', { name: '文档名称', exact: true }).fill('取消后副本');
-  await page.getByRole('button', { name: '另存为', exact: true }).click();
+  await fileAction(page, '另存为');
   await expect(page.locator('.saved-state')).toContainText('已保存到本地');
   expect(await page.evaluate(() => (window as any).__acceptance.disk['/acceptance/取消后副本.md'])).toBe(original + '取消前重试副本');
   expect(await diskContent(page)).toBe(original + '取消前');
@@ -335,7 +339,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
     await expect(page.locator('.toast')).toContainText(locale === 'en' ? 'changed outside' : '文件已被外部修改');
     await appendText(page, 'SYNTHETIC later edit');
     await page.getByRole('textbox', { name: locale === 'en' ? 'Document name' : '文档名称', exact: true }).fill('SYNTHETIC_recovered_local');
-    await page.getByRole('button', { name: locale === 'en' ? 'Save as' : '另存为', exact: true }).click();
+    await fileAction(page, locale === 'en' ? 'Save as' : '另存为');
     await expect(page.locator('.saved-state')).toContainText(locale === 'en' ? 'Saved locally' : '已保存到本地');
     expect(await page.evaluate(() => (window as any).__acceptance.disk['/acceptance/SYNTHETIC_recovered_local.md'])).toBe(original + 'SYNTHETIC local editSYNTHETIC later edit');
     expect(await page.evaluate(path => (window as any).__acceptance.disk[path], recoveryPath)).toBe(external);

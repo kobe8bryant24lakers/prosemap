@@ -19,6 +19,13 @@ const lanHost = process.env.PROSEMAP_TEST_LAN_HOST || '127.0.0.1';
 const synthetic = '# Synthetic collaboration fixture\n\nShared paragraph.\n\n' +
   '[Synthetic attachment](fixtures/only-local.txt)\n\n![Synthetic picture](fixtures/only-local.png)\n\n' +
   '\x60\x60\x60mermaid\nflowchart LR\n A[Draft] --> B[Review]\n\x60\x60\x60';
+// Share this document and Join shared document live in the top bar Share menu.
+async function shareAction(page, name, options = {}) {
+  const trigger = page.locator('.share-menu .header-menu-trigger');
+  if (await trigger.getAttribute('aria-expanded', options) !== 'true') await trigger.click(options);
+  await page.locator('.share-menu .header-menu-popover').getByRole('button', { name }).click(options);
+}
+
 async function unusedPort(host = '127.0.0.1') {
   const server = createServer().listen(0, host);
   await once(server, 'listening');
@@ -101,7 +108,7 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
     await page.locator('.cm-content').fill(synthetic);
   }
   assert.equal(connections, 0);
-  await page.getByRole('button', { name: 'Share this document' }).click();
+  await shareAction(page, 'Share this document');
   if (configured) {
     await expect(page.getByLabel('Service location')).toHaveValue(mode);
     await expect(page.getByLabel('Service address')).toHaveValue(server.origin);
@@ -167,12 +174,12 @@ async function enter(page, url, displayName) {
 async function joinInApp(page, appOrigin, invite, displayName) {
   await page.goto(appOrigin);
   await page.locator('.cm-content').fill('# Synthetic private guest draft');
-  await page.getByRole('button', { name: 'Join shared document' }).click();
+  await shareAction(page, 'Join shared document');
   const form = page.getByRole('dialog', { name: 'Join shared document' });
   await expect(form.getByLabel('Invitation link')).toBeFocused();
   await form.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('button', { name: 'Join shared document' })).toBeFocused();
-  await page.getByRole('button', { name: 'Join shared document' }).click();
+  await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeFocused();
+  await shareAction(page, 'Join shared document');
   const sent = [];
   const captureProbe = ws => ws.on('framesent', ({ payload }) => sent.push(JSON.parse(String(payload))));
   page.on('websocket', captureProbe);
@@ -280,7 +287,7 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await joinInApp(writer, app.origin, links.edit, writerName);
   await reader.goto(remote.origin);
   if (!isLoopbackOrigin(remote.origin)) assert.equal(await reader.evaluate(() => window.isSecureContext), false);
-  await reader.getByRole('button', { name: 'Share this document' }).click();
+  await shareAction(reader, 'Share this document');
   await expect(reader.getByLabel('Service location')).toHaveValue('remote');
   await expect(reader.getByLabel('Service address')).toHaveValue(remote.origin);
   await enter(reader, links.read, readerName);
@@ -775,7 +782,7 @@ test('production clients converge, reconnect, export and isolate LAN and indepen
   const remoteLinks = await openCopy(remoteOwner, remote, 'remote', lan.origin, { configured: true, alternate: offline });
   const httpsPage = await page();
   await httpsPage.goto(remote.origin);
-  await httpsPage.getByRole('button', { name: 'Join shared document' }).click();
+  await shareAction(httpsPage, 'Join shared document');
   await httpsPage.getByLabel('Invitation link').fill(links.edit);
   await expect(httpsPage.getByText(/This HTTPS page cannot connect to an HTTP service/)).toBeVisible();
   await expect(httpsPage.getByRole('button', { name: 'Join session', exact: true })).toBeDisabled();
@@ -836,7 +843,7 @@ test('production clients converge, reconnect, export and isolate LAN and indepen
   await expect(reader.getByRole('button', { name: 'Export .md' })).toHaveCount(0);
   await owner.getByRole('button', { name: 'Close', exact: true }).click();
   await owner.getByRole('button', { name: 'Leave session' }).click();
-  await expect(owner.getByRole('button', { name: 'Share this document' })).toBeVisible();
+  await expect(owner.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
   assert.equal(await owner.locator('.cm-content').evaluate(el => el.cmTile.root.view.state.doc.toString()), synthetic);
 
   const remoteStart = await source(remoteOwner);
@@ -885,7 +892,7 @@ test('production clients converge, reconnect, export and isolate LAN and indepen
   await expect.poll(() => source(remoteOwner)).toContain('Synthetic unsynced draft');
   await remoteOwner.getByRole('button', { name: 'Leave session' }).click();
   await remoteOwner.getByRole('button', { name: 'Discard pending edits and leave' }).click();
-  await remoteOwner.getByRole('button', { name: 'Share this document' }).click({ timeout: 3000 });
+  await shareAction(remoteOwner, 'Share this document', { timeout: 3000 });
   await expect(remoteOwner.getByRole('dialog', { name: 'Document collaboration' })).toBeVisible();
   await expect(remoteOwner.getByText(/Cannot connect/)).toBeVisible();
   await remote.start();

@@ -102,3 +102,44 @@ test('cancelling a reload chosen from the File menu returns focus to its trigger
   await expect(page.getByRole('button', { name: '文件', exact: true })).toBeFocused();
   expect(await page.locator('.cm-content').textContent()).toContain('Synthetic local edit.');
 });
+
+// The same text-run walk as MermaidDiagram's minimumRenderedFontSize.
+const smallestDiagramLabel = (page: Page) => page.locator('.preview-pane .mermaid-svg svg').evaluate((svg: SVGSVGElement) => {
+  let smallest = Infinity;
+  for (const label of svg.querySelectorAll<SVGGraphicsElement>('text, foreignObject')) {
+    for (const element of [label, ...label.querySelectorAll('*')]) {
+      if (![...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) continue;
+      const style = getComputedStyle(element);
+      const bounds = element.getBoundingClientRect();
+      if (style.display === 'none' || style.visibility !== 'visible' || style.opacity === '0' || !bounds.width || !bounds.height) continue;
+      const matrix = element instanceof SVGGraphicsElement ? element.getScreenCTM() : label.getScreenCTM();
+      if (!matrix) continue;
+      const size = Number.parseFloat(style.fontSize) * Math.min(Math.hypot(matrix.a, matrix.b), Math.hypot(matrix.c, matrix.d));
+      if (Number.isFinite(size) && size > 0) smallest = Math.min(smallest, size);
+    }
+  }
+  return smallest;
+});
+
+test('wide preview diagrams keep labels readable', async ({ page }) => {
+  // The built-in welcome document (no launch target) carries one wide flowchart.
+  await page.addInitScript(() => localStorage.setItem('prosemap.locale', 'zh-CN'));
+  await page.goto('/');
+  await expect(page.locator('.preview-pane .mermaid-svg svg')).toBeVisible();
+  await expect.poll(() => smallestDiagramLabel(page)).toBeGreaterThanOrEqual(10.9);
+  expect(await page.locator('.preview-scroll').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  const [canvas, frame, svg] = await Promise.all(['.mermaid-canvas', '.mermaid-inline-frame', '.mermaid-svg svg']
+    .map(selector => page.locator(`.preview-pane ${selector}`).boundingBox()));
+  expect(frame!.height).toBeGreaterThanOrEqual(svg!.height - 1);
+  expect(canvas!.y + canvas!.height).toBeGreaterThanOrEqual(svg!.y + svg!.height - 1);
+
+  // A diagram first rendered while its pane is hidden is measured once the pane has a size.
+  await page.evaluate(() => localStorage.setItem('prosemap.viewMode', 'editor'));
+  await page.reload();
+  await expect(page.getByRole('button', { name: '纯编辑', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.preview-pane .mermaid-svg svg')).toHaveCount(1);
+  await expect(page.locator('.preview-pane .mermaid-svg svg')).toBeHidden();
+  await page.getByRole('button', { name: '左编辑右预览', exact: true }).click();
+  await expect(page.locator('.preview-pane .mermaid-svg svg')).toBeVisible();
+  await expect.poll(() => smallestDiagramLabel(page)).toBeGreaterThanOrEqual(10.9);
+});

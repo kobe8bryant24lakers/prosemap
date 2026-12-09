@@ -14,6 +14,7 @@ import {
   MERMAID_PREVIEW_MIN_ZOOM,
   mermaidFullscreenZoomFromWheel,
   mermaidFullscreenZoomLimits,
+  mermaidReadableInlineWidth,
   zoomMermaidViewport,
 } from '@/lib/mermaid-preview';
 import { renderMermaid } from '@/lib/mermaid-runtime';
@@ -57,6 +58,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
   const fullscreenRenderSequenceRef = useRef(0);
   const [renderState, setRenderState] = useState<MermaidRenderState>(EMPTY_RENDER_STATE);
   const [fullscreenRenderState, setFullscreenRenderState] = useState<MermaidRenderState>(EMPTY_RENDER_STATE);
+  const [readableWidth, setReadableWidth] = useState({ code: '', width: 0 });
   const [zoom, setZoom] = useState(1);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [fullscreenZoom, setFullscreenZoom] = useState(1);
@@ -419,9 +421,31 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
   const diagramSvg = currentRender?.svg;
   const portrait = Boolean(currentRender
     && currentRender.intrinsicHeight > currentRender.intrinsicWidth * 1.15);
+  const intrinsicWidth = currentRender?.intrinsicWidth ?? 0;
+  const measuresReadableWidth = Boolean(diagramSvg) && !fillPane && !portrait;
+
+  useLayoutEffect(() => {
+    const frame = inlineFrameRef.current;
+    if (!measuresReadableWidth || !frame) return;
+    // Labels scale with the frame, so one measurement at any width fixes the
+    // floor for this source. A pane hidden during the first render (Editor
+    // only) has no size yet: measure again once the frame has one.
+    const measure = () => {
+      const svg = frame.querySelector<SVGSVGElement>('.mermaid-svg > svg');
+      const width = svg ? mermaidReadableInlineWidth(intrinsicWidth, svg.getBoundingClientRect().width, minimumRenderedFontSize(svg)) : 0;
+      if (width) setReadableWidth(previous => previous.code === code && previous.width === width ? previous : { code, width });
+      return width > 0;
+    };
+    if (measure()) return;
+    const observer = new ResizeObserver(() => { if (measure()) observer.disconnect(); });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [code, diagramSvg, intrinsicWidth, measuresReadableWidth]);
+
+  const readableFloor = measuresReadableWidth && readableWidth.code === code ? readableWidth.width : 0;
   const inlineWidth = fillPane && currentRender?.intrinsicHeight && currentRender.intrinsicWidth
     ? `min(100cqw, ${100 * currentRender.intrinsicWidth / currentRender.intrinsicHeight}cqh, ${currentRender.intrinsicWidth}px)`
-    : mermaidInlineWidth(currentRender, 1, portrait);
+    : mermaidInlineWidth(currentRender, 1, portrait, readableFloor);
 
   return (
     <>
@@ -592,11 +616,16 @@ function readMermaidSvgDimensions(svg: string) {
   };
 }
 
-function mermaidInlineWidth(render: MermaidRenderState | null, zoom: number, portrait: boolean) {
+function mermaidInlineWidth(render: MermaidRenderState | null, zoom: number, portrait: boolean, readableFloor = 0) {
   const zoomedPercent = Math.round(zoom * 10000) / 100;
   if (!render?.intrinsicWidth) return `${zoomedPercent}%`;
   const zoomedNaturalWidth = Math.round(render.intrinsicWidth * zoom * 100) / 100;
-  if (!portrait) return `min(${zoomedPercent}%, ${zoomedNaturalWidth}px)`;
+  if (!portrait) {
+    const width = `min(${zoomedPercent}%, ${zoomedNaturalWidth}px)`;
+    // A wide diagram's frame may outgrow the column. The stage clips the rest
+    // and drag-to-pan reveals it; the aspect ratio keeps the full height.
+    return readableFloor > 0 ? `max(${width}, ${readableFloor}px)` : width;
+  }
 
   const portraitPercent = Math.round(76 * zoom * 100) / 100;
   const portraitFloor = Math.round(320 * zoom * 100) / 100;

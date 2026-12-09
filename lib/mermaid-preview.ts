@@ -3,6 +3,7 @@ export const MERMAID_PREVIEW_MAX_ZOOM = 1.8;
 export const MERMAID_FULLSCREEN_MIN_ZOOM = 0.5;
 export const MERMAID_FULLSCREEN_MAX_ZOOM = 3;
 export const MERMAID_FULLSCREEN_MIN_FONT_PX = 12;
+export const MERMAID_INLINE_MIN_FONT_PX = 11;
 
 /** Fit-relative limits measured from the smallest visible diagram label. */
 export function mermaidFullscreenZoomLimits(fontSizeAtFit: number) {
@@ -13,6 +14,18 @@ export function mermaidFullscreenZoomLimits(fontSizeAtFit: number) {
   // A small window or a large diagram can need more than the normal 300%
   // ceiling just to reach readable text. Never put the ceiling below the floor.
   return { min, max: Math.max(MERMAID_FULLSCREEN_MAX_ZOOM, min) };
+}
+
+/**
+ * Inline frame width in CSS px at which the smallest label renders at
+ * MERMAID_INLINE_MIN_FONT_PX, capped at the diagram's natural width. Labels
+ * scale with the rendered width, so one measurement at any width is enough.
+ * Returns 0, meaning no floor, when the measurement is missing or invalid.
+ */
+export function mermaidReadableInlineWidth(intrinsicWidth: number, renderedWidth: number, smallestRenderedFontPx: number) {
+  if (![intrinsicWidth, renderedWidth, smallestRenderedFontPx].every(value => Number.isFinite(value) && value > 0)) return 0;
+  const readable = Math.ceil(renderedWidth * MERMAID_INLINE_MIN_FONT_PX / smallestRenderedFontPx * 100) / 100;
+  return Math.min(intrinsicWidth, readable);
 }
 
 const WHEEL_LINE_HEIGHT = 18;

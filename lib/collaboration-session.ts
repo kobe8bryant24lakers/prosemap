@@ -165,7 +165,10 @@ export class SharedSession {
       if (origin !== 'local' || this.state.status !== 'online') return;
       this.send({ type: 'presence', clock: this.awareness.meta.get(this.doc.clientID)?.clock, cursor: this.awareness.getLocalState()?.cursor ?? null });
     });
-    this.awareness.on('change', () => this.set({ people: this.awareness.getStates().size }));
+    this.awareness.on('change', () => {
+      const people = this.awareness.getStates().size;
+      if (people !== this.state.people) this.set({ people });
+    });
   }
 
   private set(patch: Partial<SessionState>) {

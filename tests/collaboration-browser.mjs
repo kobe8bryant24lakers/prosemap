@@ -612,7 +612,8 @@ test('a 10 MiB UTF-8 file shares, converges, reconnects and restores from disk',
   const start = '# Synthetic large shared draft\n\nAlpha paragraph.\n\nBravo paragraph.\n\n![Synthetic figure](images/figure.png)\n\n';
   const block = ('合成资料 Synthetic text. '.repeat(80) + '\n\n');
   const ending = '\n\n## Synthetic last section\n';
-  const fill = ('x'.repeat(128) + '\n\n').repeat(400).slice(0, 48 * 1024 - start.length - 64);
+  // Place the opening fence just before the first shared preview page boundary.
+  const fill = ('x'.repeat(1024) + '\n\n').repeat(24).slice(0, 24 * 1024 - start.length - 64);
   const diagram = '```mermaid\nflowchart LR\n\n A[Synthetic preview boundary] --> B[Whole diagram]\n```\n\n';
   const prefix = start + fill + '\n\n' + diagram;
   const available = max - Buffer.byteLength(prefix + ending);

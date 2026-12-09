@@ -304,6 +304,11 @@ function Home() {
   }, [workspaceView]);
 
   useLayoutEffect(() => {
+    // The centered column and assistant can change the width of an existing selection.
+    if (viewMode !== 'preview') editorView?.requestMeasure();
+  }, [editorView, viewMode, focusMode, assistantVisible]);
+
+  useLayoutEffect(() => {
     const view = editorRef.current?.view, preview = previewScrollRef.current;
     if (focusMode) {
       if (viewMode === 'preview') preview?.focus({ preventScroll: true });

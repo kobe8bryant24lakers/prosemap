@@ -155,6 +155,8 @@ button:not(:disabled):active { filter: brightness(.96); }
 .format-actions button:hover { background: var(--paper-deep); color: var(--green); }
 .format-options { display: contents; }
 .format-actions .format-disclosure { display: none; }
+/* Shown only where the editor action row is hidden (see the 1200px and 475px rules). */
+.format-actions .compact-insert-diagram { display: none; }
 .format-group { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-right: 5px; padding-right: 5px; border-right: 1px solid var(--line); }
 .format-group:last-child { margin-right: 0; padding-right: 0; border-right: 0; }
 .editor-ai-actions { min-width: 0; margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
@@ -476,6 +478,7 @@ button:not(:disabled):active { filter: brightness(.96); }
    the writing area. History and search stay one click away at every width. */
 @container editor (max-width: 475px) {
   .editor-ai-actions { display: none; }
+  .format-actions .compact-insert-diagram { display: grid; order: 1; }
   .format-actions { display: contents; }
   .format-actions .history-actions { display: inline-flex; order: 1; margin-left: auto; margin-right: 0; padding-right: 0; border: 0; }
   .format-actions .format-disclosure { display: inline-flex; order: 2; align-items: center; justify-content: center; gap: 4px; width: auto; padding: 0 7px; border: 1px solid var(--line); color: var(--ink-soft); font-size: var(--font-caption); }
@@ -499,6 +502,7 @@ button:not(:disabled):active { filter: brightness(.96); }
   .model-pill { width: 34px; padding: 0; }.model-pill span { display: none; }
   .share-document, .join-document, .import-button, .folder-button, .export-button { width: 34px; padding: 0; }.share-document span, .join-document span, .import-button span, .folder-button span, .export-button span { display: none; }
   .editor-ai-actions { display: none; }
+  .format-actions .compact-insert-diagram { display: grid; }
   .workspace { --rail-width: 51px; }
   .rail { padding-inline: 6px; }
   .workspace:is(.with-files, .with-assistant) .editor-surface .cm-content { padding-inline: 10px; }
@@ -605,7 +609,7 @@ button:not(:disabled):active { filter: brightness(.96); }
 .view-mode-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--paper-deep); }
 .view-utilities { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 .view-utilities .reload-document { color: var(--muted); }
-.view-controls .compact-files-toggle, .format-actions .compact-insert-diagram, .compact-label { display: none; }
+.view-controls .compact-files-toggle, .compact-label { display: none; }
 .workspace-assistant-toggle { min-height: 34px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink-soft); background: var(--white); white-space: nowrap; font-size: var(--font-ui); }
 .workspace-assistant-toggle:is(:hover, [aria-expanded="true"]) { background: var(--accent-soft); color: var(--accent); }
 .view-editor .preview-pane, .view-preview .editor-pane { display: none; }
@@ -624,7 +628,7 @@ button:not(:disabled):active { filter: brightness(.96); }
   .app-shell.view-split .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
   .view-split .editor-pane { border-right: 0; border-bottom: 1px solid var(--line-strong); }
   .view-controls { gap: 6px; padding: 6px 10px; }
-  .view-controls .compact-files-toggle, .view-editor .format-actions .compact-insert-diagram { display: inline-flex; }
+  .view-controls .compact-files-toggle { display: inline-flex; }
   .navigation-controls button { padding-inline: 6px; }
   .view-mode-switch { order: 2; width: 100%; }
   .view-mode-switch button { flex: 1; padding-inline: 6px; }

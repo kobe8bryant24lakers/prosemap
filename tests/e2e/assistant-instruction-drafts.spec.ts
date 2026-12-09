@@ -7,8 +7,9 @@ const actions = [
   { id: 'polish', label: '润色表达', entry: '润色' },
   { id: 'continue', label: '智能续写', entry: '续写' },
   { id: 'summarize', label: '提炼总结', entry: '总结' },
-  { id: 'custom', label: '自定义指令', entry: 'AI 改写' },
-  { id: 'mermaid', label: 'Mermaid 智能绘图', entry: 'Mermaid 智能绘图' },
+  // With the editor visible, a custom instruction is chosen in the open assistant.
+  { id: 'custom', label: '自定义指令', entry: null },
+  { id: 'mermaid', label: 'Mermaid 智能绘图', entry: '智能绘图' },
 ] as const;
 type Action = typeof actions[number];
 const panel = (page: Page) => page.locator('.assistant-panel');
@@ -47,8 +48,13 @@ async function choose(page: Page, action: Action) {
 }
 
 async function openAction(page: Page, action: Action) {
-  // The preview rewrite shortcut opens a custom instruction.
-  await page.getByRole('button', { name: action.entry, exact: true }).click();
+  // An open panel narrows the editor and hides its action row; choose in the panel.
+  if (await panel(page).isVisible()) await choose(page, action);
+  else if (action.entry) await page.getByRole('button', { name: action.entry, exact: true }).click();
+  else {
+    await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+    await choose(page, action);
+  }
   await expect(panel(page).locator('.compose-context')).toContainText(action.label);
 }
 
@@ -193,12 +199,15 @@ test('cancelling a dirty document replacement retains the current instruction dr
   expect(await savedSource(page)).toBe('SYNTHETIC DOCUMENT B\n');
 });
 
-for (const entry of ['rail', 'shortcut'] as const) {
+for (const entry of ['action row', 'shortcut'] as const) {
   test('drawing ' + entry + ' selects its own draft without importing writing requirements', async ({ page }) => {
     await ready(page);
     await openAction(page, actions[3]);
     await instruction(page).fill(draft(actions[3]));
-    if (entry === 'rail') await openAction(page, actions[4]);
+    if (entry === 'action row') {
+      await panel(page).getByRole('button', { name: '关闭 AI 助手', exact: true }).click();
+      await openAction(page, actions[4]);
+    }
     else {
       await page.locator('.cm-content').focus();
       await page.keyboard.press(`${mod}+Shift+m`);

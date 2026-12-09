@@ -78,7 +78,7 @@ for (const saveAs of [false, true]) {
     await page.keyboard.press('Enter');
     await page.keyboard.insertText(during.trim());
     await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'Mermaid 可视化画布', exact: true }).click();
+    await page.getByRole('button', { name: /^(新建图表|编辑当前图表)$/ }).click();
     await page.locator('.workbench-tabs').getByRole('button', { name: '源码', exact: true }).click();
     await page.getByRole('textbox', { name: 'Mermaid 源码编辑器', exact: true }).fill(graph);
     await page.getByRole('button', { name: '应用到文档', exact: true }).click();

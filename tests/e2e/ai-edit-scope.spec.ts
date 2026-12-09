@@ -40,9 +40,16 @@ async function setup(page: Page, content = original) {
   await page.getByRole('button', { name: '安全保存', exact: true }).click();
 }
 
+// With the editor visible, a custom instruction is chosen in the open assistant.
+async function openCustomInstruction(page: Page) {
+  const panel = page.locator('.assistant-panel');
+  if (!await panel.isVisible()) await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+  await panel.getByRole('button', { name: /^自定义指令/ }).click();
+}
+
 async function generate(page: Page, response = change, instruction = '只把 target 章节的 Value: 10 改成 Value: 20，其他内容保持不变') {
   await page.evaluate(response => { (window as any).__editScope.response = response; }, response);
-  await page.getByRole('button', { name: 'AI 改写', exact: true }).click();
+  await openCustomInstruction(page);
   await page.getByLabel('告诉 AI 你的要求', { exact: true }).fill(instruction);
   await page.getByRole('button', { name: '生成建议', exact: true }).click();
 }
@@ -114,7 +121,7 @@ for (const failure of failures) {
     expect(await editorSource(page)).toBe(normalize(original));
     await page.getByRole('button', { name: '拒绝', exact: true }).click();
     expect(await savedSource(page)).toBe(original);
-    await page.getByRole('button', { name: 'AI 改写', exact: true }).click();
+    await openCustomInstruction(page);
     await expect(page.locator('.ai-conversation-turns > li')).toHaveCount(0);
   });
 }

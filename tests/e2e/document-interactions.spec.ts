@@ -42,7 +42,7 @@ test('file keyboard shortcuts distinguish save/save as/open and isolate modal dr
   expect((await callArgs())[1].path).toBeNull();
   await page.keyboard.press(`${mod}+o`);
   await expect.poll(() => page.evaluate(() => (window as any).__acceptance.calls.filter((c: any) => c.command === 'pick_markdown_file').length)).toBe(1);
-  await page.getByRole('button', { name: 'Mermaid 可视化画布', exact: true }).click();
+  await page.getByRole('button', { name: /^(新建图表|编辑当前图表)$/ }).click();
   await expect(page.locator('.mermaid-workbench')).toBeVisible();
   await page.keyboard.press(`${mod}+Shift+s`);
   await page.keyboard.press(`${mod}+o`);

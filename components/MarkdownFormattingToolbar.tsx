@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Bold, Braces, ChevronDown, Code2, Heading2, IndentDecrease, IndentIncrease, Italic, Link as LinkIcon, List, ListChecks, Quote, Redo2, Search, Sparkles, Table2, Undo2 } from 'lucide-react';
+import { Bold, Braces, Brush, ChevronDown, Code2, Heading2, IndentDecrease, IndentIncrease, Italic, Link as LinkIcon, List, ListChecks, Quote, Redo2, Search, Table2, Undo2 } from 'lucide-react';
 import { indentMore, indentLess } from '@codemirror/commands';
 import { t } from '@/lib/i18n';
 import type { MarkdownLineStyle } from '@/lib/markdown-editing';
@@ -41,10 +41,11 @@ export default function MarkdownFormattingToolbar({ locked = false, optionsId = 
         <div className="format-group">
           <button type="button" disabled={locked} onClick={() => insertBlock(t('| 列一 | 列二 |\n| --- | --- |\n| 内容 | 内容 |'))} title={t("表格")} aria-label={t("插入表格")}><Table2 size={15} /></button>
           <button type="button" disabled={locked} onClick={() => insertBlock('```json\n{\n  "name": "ProseMap"\n}\n```')} title={t("插入 JSON 代码块（可修改语言标记）")} aria-label={t("插入代码块")}><Braces size={15} /></button>
-          <button type="button" disabled={locked} onClick={() => void formatCurrentCodeBlock()} title={t("格式化当前代码块（⌘/Ctrl+Shift+F）")} aria-label={t("格式化代码块")}><Sparkles size={15} /></button>
-          {diagram}
+          <button type="button" disabled={locked} onClick={() => void formatCurrentCodeBlock()} title={t("格式化当前代码块（⌘/Ctrl+Shift+F）")} aria-label={t("格式化代码块")}><Brush size={15} /></button>
         </div>
       </div>
+      {/* Outside the collapsible options: it stays one click away when they fold. */}
+      {diagram}
     </div>
   );
 }

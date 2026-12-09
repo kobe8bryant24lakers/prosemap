@@ -1468,10 +1468,6 @@ function Home() {
         <nav className="rail" aria-label={t("主要工具")}>
           <button type="button" className={`rail-button ${viewMode !== 'preview' ? 'active' : ''}`} aria-pressed={viewMode !== 'preview'} onClick={returnToDocument} aria-label={t("文档编辑")} title={t("文档编辑")}><PanelLeft size={18} /></button>
           <button type="button" className={`rail-button ${fileExplorerOpen ? 'active' : ''}`} aria-expanded={fileExplorerOpen} aria-controls="local-files" onClick={() => setNavigationPanel(current => current === 'files' ? null : 'files')} aria-label={t("本地文件")} title={t("本地文件")}><FolderOpen size={18} /></button>
-          <button type="button" className={`rail-button mermaid-rail ${assistantOpen && assistantMode === 'edit' && assistantAction === 'mermaid' ? 'active' : ''}`} aria-expanded={assistantOpen && assistantMode === 'edit' && assistantAction === 'mermaid'} aria-controls="writing-assistant" onClick={event => openAssistant('mermaid', event.currentTarget)} aria-label={t("Mermaid 智能绘图")} title={t("Mermaid 智能绘图")}><Workflow size={19} /></button>
-          <button type="button" className="rail-button diagram-workbench-rail" onPointerDown={captureWorkbenchInsertion} onPointerCancel={() => { workbenchOpenSnapshotRef.current = null; }} onKeyDown={() => { workbenchOpenSnapshotRef.current = null; }} onMouseDown={(event) => event.preventDefault()} onClick={() => openMermaidWorkbench()} aria-label={t("Mermaid 可视化画布")} title={mermaidTarget ? t("编辑光标所在图表") : t("新建 Mermaid 图表")}><Braces size={18} /></button>
-          <span className="rail-spacer" />
-          <button type="button" className="rail-button" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }} aria-label={t("模型设置")} title={t("模型设置")}><Settings2 size={18} /></button>
         </nav>
 
         {fileExplorerOpen && <FileExplorer key={localWorkspace?.root ?? 'empty'} workspace={localWorkspace} activePath={localPath}
@@ -1521,11 +1517,11 @@ function Home() {
         <section className="preview-pane">
           <header className="pane-header preview-header">
             <div className="pane-title"><Eye size={14} aria-hidden="true" /> {t("可视化预览")}</div>
-            <div className="preview-tools">
-              <span className="diagram-ready"><Workflow size={13} />  {t("Mermaid 已启用")}</span>
+            {/* With the editor visible, its action row and toolbar own these entries. */}
+            {viewMode === 'preview' && <div className="preview-tools">
               <button type="button" className="diagram-workbench-chip" onPointerDown={captureWorkbenchInsertion} onPointerCancel={() => { workbenchOpenSnapshotRef.current = null; }} onKeyDown={() => { workbenchOpenSnapshotRef.current = null; }} onMouseDown={(event) => event.preventDefault()} onClick={() => openMermaidWorkbench(true)}><Braces size={13} />  {t("新建图表")}</button>
               <button type="button" className="ai-chip" onClick={event => openAssistant('custom', event.currentTarget)}><Sparkles size={13} aria-hidden="true" />{t("AI 改写")}</button>
-            </div>
+            </div>}
           </header>
           <div ref={previewScrollRef} className="preview-scroll" role="region" aria-label={t('可视化预览')} tabIndex={focusMode && viewMode === 'preview' ? 0 : undefined}><MarkdownPreview key={JSON.stringify([documentSessionRef.current, localPath])} markdown={previewContent} documentPath={localPath} revealHeading={previewHeading} onEditMermaid={deferredPreview.session === documentSession ? editPreviewMermaid : undefined} /></div>
         </section>

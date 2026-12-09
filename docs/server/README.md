@@ -23,7 +23,7 @@ cd ProseMap-Server-v0.18.1
 1. Open `server.json` in a text editor. The default `http://127.0.0.1:8787` serves this computer only.
 2. For a trusted private network or VPN, set `publicUrl` to the server's actual reachable private address, for example `http://10.20.0.8:8787`. The server binds that IP and port. HTTP transmits the draft and access credentials in cleartext. For private DNS over HTTP, set `publicUrl` to the private name, `listenHost` to a private IP and `trustedHttp` to `true`.
 3. On Windows double-click **start-server.cmd** or run `.\start-server.cmd` in a terminal. On Linux run `./start-server.sh`. Wait for “service ready”. Keep the process running. Ctrl+C stops a foreground server.
-4. In ProseMap open **Settings → Configure remote servers** and check the URL. Alternatively, open the URL in a browser. The sharer uses **Share this document** and the creation key from `create.key` in the private data directory. Guests use **Join** with their edit or read-only invitation.
+4. In ProseMap open **Settings → Configure remote servers** and check the URL. Alternatively, open the URL in a browser. The sharer uses **Share → Share this document** and the creation key from `create.key` in the private data directory. Guests use **Share → Join shared document** with their edit or read-only invitation.
 
 ### Advertise an HTTP IP address and listen on a private interface
 

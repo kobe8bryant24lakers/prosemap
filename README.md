@@ -10,7 +10,7 @@
 
 ## Write together in Markdown
 
-Choose **Share this document** to create a copy on a LAN host or remote server. Send an edit or read-only invitation. Your coauthor opens **Join** in ProseMap and pastes the link.
+Choose **Share → Share this document** to create a copy on a LAN host or remote server. Send an edit or read-only invitation. Your coauthor chooses **Share → Join shared document** in ProseMap and pastes the link.
 
 Edit the same paragraph, follow each other’s cursors and see the preview update as you write. Reconnecting merges pending edits from the open window. Your original file stays on your device. Paste a screenshot or attach a file while you write. Readers can open the image or page through a PDF from its Markdown link. You can also edit a Mermaid diagram together or review a desktop AI suggestion for a passage. Hover over a coauthor’s cursor to see their chosen name. [Set up a shared writing session](docs/guide.md#shared-editing-sessions).
 
@@ -56,7 +56,7 @@ The shared writing image shows two real v0.17.0 sessions editing a synthetic doc
 ## Start with a file you already have
 
 1. **Install a desktop preview** from the table below, or build from source.
-2. **Open a Markdown file or folder.** Try split view, focus mode, and a Mermaid diagram. Local editing and rendering work without an AI connection.
+2. **Open a Markdown file or folder.** Use **File → Open file** or **File → Open folder**, then try split view, focus mode, and a Mermaid diagram. Local editing and rendering work without an AI connection.
 3. **Connect a model when you want help.** In Settings, add an OpenAI-compatible Chat Completions or Anthropic Messages connection. Save multiple profiles and switch while you work.
 
 | Desktop platform | v0.18.1 downloads |

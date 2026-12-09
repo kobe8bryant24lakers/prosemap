@@ -3,9 +3,15 @@
 Practical controls, workflows and limits for the desktop application.
 For an introduction and downloads, see the [README](../README.md).
 
+## Files, sharing and the view bar
+
+**File** in the top bar holds **Open file** (`Cmd/Ctrl+O`), **Open folder**, **Save as** (`Cmd/Ctrl+Shift+S`) and, once the document has a file on disk, **Reload from disk**. **Save** (`Cmd/Ctrl+S`) stays a separate button. **Share** holds **Share this document** and **Join shared document**; while a shared room runs in the background, **Return to shared document** takes its place. **Settings** is the last button in the top bar. In a narrow window, File and Share show only their icons.
+
+The view bar opens **Local files**, **Outline** and **AI assistant**, switches between **Editor only**, **Preview only** and **Side by side**, and enters focus mode. A wide Mermaid diagram in the preview stays at a readable size instead of shrinking to the column: drag it to see the rest, or view it fullscreen.
+
 ## Shared editing sessions
 
-**Share this document** checks the selected service and creates a separate Markdown copy when you confirm. The original file stays open locally. Guests can choose **Join** in their own ProseMap app, paste the invitation and select **Join session**. The invitation chooses the destination and grants edit or view access. It also works in a browser.
+**Share → Share this document** checks the selected service and creates a separate Markdown copy when you confirm. The original file stays open locally. Guests can choose **Share → Join shared document** in their own ProseMap app, paste the invitation and select **Join session**. The invitation chooses the destination and grants edit or view access. It also works in a browser.
 
 Build the frontend with `npm ci` and `npm run build`. For a synthetic LAN test, start `npm run collab:serve -- --mode lan --host 192.168.1.10 --synthetic-demo` on the host, substituting its actual private IP. Enter `http://192.168.1.10:8787` and the host’s private `create.key` in the sharing form. Plaintext LAN is limited to synthetic content. TLS is available with `--cert` and `--key`.
 

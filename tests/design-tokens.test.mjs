@@ -9,9 +9,19 @@ const allSheets = [...interfaceSheets, 'components/MermaidWorkbench.css'];
 const source = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const values = (file, property) => [...source(file).matchAll(new RegExp(`(?<![\\w-])${property}\\s*:\\s*([^;}]+)`, 'g'))].map(match => match[1].trim());
 
+// Weights set by a font shorthand: unitless numbers and weight keywords, skipping quoted families and line heights.
+const fontShorthandWeights = value => value.replace(/(["']).*?\1/g, '').replace(/\/\s*\S+/g, '')
+  .split(/[\s,]+/).filter(token => /^([1-9]\d*|bold|bolder|lighter)$/.test(token));
+
+test('the weight guard reads every weight a font shorthand can set', () => {
+  const shorthands = ['italic 600 14px/1.4 var(--font-sans)', 'normal small-caps 550 1em serif', 'bold 1em serif', '700 20px/1 Georgia, "Songti SC", serif',
+    '600 13px "Synthetic 700", sans-serif', '13px/1.7 "SFMono-Regular", Consolas, monospace', '14px / 2 system-ui', 'var(--font-caption)/1.5 system-ui', 'inherit'];
+  assert.deepEqual(shorthands.map(fontShorthandWeights), [['600'], ['550'], ['bold'], ['700'], ['600'], [], [], [], []]);
+});
+
 test('font weights come from the 400/500/600/700 scale', () => {
   for (const file of allSheets) {
-    const weights = [...values(file, 'font-weight'), ...values(file, 'font').map(value => value.match(/^(\d{3})\b/)?.[1]).filter(Boolean)];
+    const weights = [...values(file, 'font-weight'), ...values(file, 'font').flatMap(fontShorthandWeights)];
     for (const weight of weights) assert.ok(['400', '500', '600', '700', 'inherit'].includes(weight), `${file}: font-weight ${weight}`);
   }
 });

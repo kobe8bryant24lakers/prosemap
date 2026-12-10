@@ -6,6 +6,7 @@
 .collab-fields { display: grid; gap: 16px; padding: 18px 22px 22px; }
 .collab-fields label { display: grid; gap: 5px; font-weight: 600; }
 .collab-fields input:not([type=checkbox]), .collab-fields select { width: 100%; min-width: 0; height: 36px; padding: 0 9px; background: var(--white); border: 1px solid var(--line-strong); border-radius: var(--radius-md); font-weight: 400; }
+.collab-fields select { padding-right: 30px; background: var(--white) var(--select-chevron) no-repeat right 9px center / 14px; appearance: none; -webkit-appearance: none; }
 .collab-fields p { margin: 0; }
 .collab-fields small, .collab-summary, .collab-detail, .collab-recovery p { color: var(--muted); font-weight: 400; }
 .collab-summary { overflow-wrap: anywhere; line-height: 1.65; }

@@ -20,3 +20,15 @@ test('interface corner radii come from the radius tokens', () => {
   for (const file of interfaceSheets) for (const value of values(file, 'border-radius'))
     for (const part of value.split(/[\s/]+/)) assert.match(part, /^(0|50%|inherit|var\(--radius-(xs|sm|md|lg|xl|pill)\))$/, `${file}: border-radius ${value}`);
 });
+
+// Select boxes in the interface replace the native control and draw the shared chevron.
+const selectBoxes = ['.language-switcher', '.language-settings select', '.model-switcher select', '.assistant-compact-action select', '.question-tools select', '.collab-fields select'];
+const rules = () => interfaceSheets.flatMap(file => [...source(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .map(([, selectors, body]) => ({ selectors: selectors.split(',').map(selector => selector.trim()), body })));
+
+test('interface select boxes draw their own control, and only select boxes get the chevron', () => {
+  const all = rules();
+  for (const box of selectBoxes) assert.ok(all.some(rule => rule.selectors.includes(box) && /appearance:\s*none/.test(rule.body) && /var\(--select-chevron\)/.test(rule.body)), `${box} keeps the native control`);
+  for (const rule of all.filter(rule => /var\(--select-chevron\)/.test(rule.body) && !rule.selectors.includes(':root')))
+    assert.deepEqual(rule.selectors.filter(selector => !selectBoxes.includes(selector)), [], 'the chevron is drawn on a non-select');
+});

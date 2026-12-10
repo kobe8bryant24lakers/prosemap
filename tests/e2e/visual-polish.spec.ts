@@ -1,5 +1,5 @@
-import { expect, test, type Locator } from '@playwright/test';
-import { launchDocument, openDiagram, showCanvas } from './helpers';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { launchDocument, openDiagram, shareAction, showCanvas } from './helpers';
 
 const ink = 'rgb(32, 36, 44)';
 const draft = '# Synthetic polish check\n\n> Synthetic quoted line.\n\n```mermaid\nflowchart LR\n  A[Synthetic start] --> B[Synthetic end]\n```\n';
@@ -27,4 +27,62 @@ test('primary actions share the Save style', async ({ page }) => {
   await add.click();
   await page.getByRole('button', { name: '关闭图表工作台', exact: true }).click();
   expect(await style(page.locator('.confirmation-submit.destructive'), 'background-color')).toBe('rgb(169, 79, 72)');
+});
+
+async function saveModel(page: Page, name: string) {
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  await dialog.getByLabel('配置名称', { exact: true }).fill(name);
+  await dialog.getByLabel('API 地址', { exact: true }).fill('http://127.0.0.1:1/v1');
+  await dialog.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
+  await dialog.getByLabel('API 密钥', { exact: true }).fill('acceptance-placeholder-no-real-credential');
+  await dialog.getByRole('button', { name: '安全保存', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.header-model-switcher select')).toBeVisible();
+}
+const topBarHeights = (page: Page) => page.locator('.topbar').evaluate(bar => [...bar.querySelectorAll(
+  '.document-control, .language-switcher, .header-model-switcher :is(.model-connect, select), .header-menu-trigger, .header-primary, .header-settings')]
+  .filter(el => el.getClientRects().length).map(el => Math.round(el.getBoundingClientRect().height)));
+const drawn = (locator: Locator) => locator.evaluate(el => {
+  const s = getComputedStyle(el);
+  return { appearance: s.appearance, chevron: s.backgroundImage.includes('data:image/svg+xml'), room: Number.parseFloat(s.paddingRight) >= 24 };
+});
+const drawnControl = { appearance: 'none', chevron: true, room: true };
+
+test('top-bar controls share one height', async ({ page }) => {
+  await launchDocument(page, draft);
+  for (const width of [1440, 900]) {
+    await page.setViewportSize({ width, height: 900 });
+    const heights = await topBarHeights(page);
+    expect(heights.length, `controls at ${width}px`).toBe(7);
+    expect([...new Set(heights)], `heights at ${width}px`).toEqual([34]);
+  }
+  // A saved model replaces Manage models with a selector of the same height.
+  await saveModel(page, 'Synthetic profile with a long descriptive name');
+  expect([...new Set(await topBarHeights(page))]).toEqual([34]);
+});
+
+test('workspace selects draw their own control', async ({ page }) => {
+  await launchDocument(page, draft);
+  const language = page.locator('.topbar .language-switcher');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await drawn(language), `language at ${width}px`).toEqual(drawnControl);
+  }
+  await language.focus();
+  expect(await style(language, 'outline-style')).toBe('solid');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  expect(await drawn(page.locator('#interface-language'))).toEqual(drawnControl);
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  await page.locator('.workspace-assistant-toggle').click();
+  await page.locator('.assistant-panel').getByRole('button', { name: '文档问答', exact: true }).click();
+  expect(await drawn(page.locator('.question-tools select'))).toEqual(drawnControl);
+  await saveModel(page, 'Synthetic profile with a long descriptive name');
+  expect(await drawn(page.locator('.header-model-switcher select'))).toEqual(drawnControl);
+  // Text fields that share the sharing dialog's rules get no chevron.
+  await shareAction(page, '加入共享文档');
+  const invite = page.locator('.collab-fields input[type=url]');
+  await expect(invite).toBeVisible();
+  expect(await style(invite, 'background-image')).toBe('none');
 });

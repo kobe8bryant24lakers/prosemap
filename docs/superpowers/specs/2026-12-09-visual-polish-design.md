@@ -1,6 +1,6 @@
 # Visual polish within the current look
 
-Date: 2026-12-09. Status: proposed.
+Date: 2026-12-09. Status: approved.
 
 ## Why
 

@@ -15,17 +15,12 @@ import * as Y from 'yjs';
 import { isLocalAddress, isLoopbackOrigin, parseSessionLink, sessionUrl, socketUrl } from '../lib/collaboration-address.ts';
 import { chromium, webkit, expect } from '@playwright/test';
 import { pasteClipboardPng } from './clipboard-image.mjs';
+import { shareAction } from './share-menu.mjs';
 
 const lanHost = process.env.PROSEMAP_TEST_LAN_HOST || '127.0.0.1';
 const synthetic = '# Synthetic collaboration fixture\n\nShared paragraph.\n\n' +
   '[Synthetic attachment](fixtures/only-local.txt)\n\n![Synthetic picture](fixtures/only-local.png)\n\n' +
   '\x60\x60\x60mermaid\nflowchart LR\n A[Draft] --> B[Review]\n\x60\x60\x60';
-// Share this document and Join shared document live in the top bar Share menu.
-async function shareAction(page, name, options = {}) {
-  const trigger = page.locator('.share-menu .header-menu-trigger');
-  if (await trigger.getAttribute('aria-expanded', options) !== 'true') await trigger.click(options);
-  await page.locator('.share-menu .header-menu-popover').getByRole('button', { name }).click(options);
-}
 
 async function unusedPort(host = '127.0.0.1') {
   const server = createServer().listen(0, host);

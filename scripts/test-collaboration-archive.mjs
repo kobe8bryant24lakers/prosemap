@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import { pasteClipboardPng } from '../tests/clipboard-image.mjs';
+import { shareAction } from '../tests/share-menu.mjs';
 import WebSocket from 'ws';
 
 const windows = process.platform === 'win32';
@@ -141,7 +142,12 @@ async function share(owner, origin, key, body, displayName) {
   await settings.getByRole('button', { name: 'Save as default server' }).click();
   await owner.getByRole('button', { name: 'Close model settings' }).click();
   await owner.locator('.cm-content').fill(body);
-  await owner.getByRole('button', { name: 'Share this document' }).click();
+  // The v0.17.1 baseline shows Share this document as a button; current builds keep it in the Share menu.
+  const shareMenu = owner.locator('.share-menu .header-menu-trigger');
+  const shareButton = owner.getByRole('button', { name: 'Share this document' });
+  await expect(shareMenu.or(shareButton).first()).toBeVisible();
+  if (await shareMenu.count()) await shareAction(owner, 'Share this document');
+  else await shareButton.click();
   await owner.getByLabel('Creation key').fill(key);
   if (displayName) await owner.getByLabel('Display name (optional)').fill(displayName);
   await expect(owner.getByRole('button', { name: 'Create shared copy' })).toBeDisabled();

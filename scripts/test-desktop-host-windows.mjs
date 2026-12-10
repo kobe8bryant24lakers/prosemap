@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
+import { shareAction } from '../tests/share-menu.mjs';
 if (process.platform !== 'win32' || process.env.PROSEMAP_RUNNER_ENVIRONMENT !== 'github-hosted') {
   throw new Error('Use a disposable Windows runner with a synthetic adapter');
 }
@@ -42,7 +43,7 @@ async function launch() {
   await expect(page.getByRole('textbox',{name:'Document name',exact:true})).toHaveValue('Synthetic LAN',{timeout:30000});
   const localDocument = page.locator('.app-shell .cm-content:visible, .app-shell .markdown-body:visible');
   await expect(localDocument.filter({hasText:'Synthetic owner text.'}).first()).toBeVisible();
-  await page.getByRole('button', {name:'Share this document',exact:true}).click();
+  await shareAction(page, 'Share this document');
   const dialog = page.getByRole('dialog', {name:'Document collaboration'});
   const firstDialog = await dialog.elementHandle();
   const local = dialog.getByRole('tab', {name:'Host on this device (LAN)',exact:true});

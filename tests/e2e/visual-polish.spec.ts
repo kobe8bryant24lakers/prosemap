@@ -2,6 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { launchDocument, openDiagram, shareAction, showCanvas } from './helpers';
 
 const ink = 'rgb(32, 36, 44)';
+const accent = 'rgb(54, 95, 157)';
+const accentLine = 'rgb(189, 205, 229)';
 const draft = '# Synthetic polish check\n\n> Synthetic quoted line.\n\n```mermaid\nflowchart LR\n  A[Synthetic start] --> B[Synthetic end]\n```\n';
 const style = (locator: Locator, property: string) => locator.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
 
@@ -85,4 +87,20 @@ test('workspace selects draw their own control', async ({ page }) => {
   const invite = page.locator('.collab-fields input[type=url]');
   await expect(invite).toBeVisible();
   expect(await style(invite, 'background-image')).toBe('none');
+});
+
+test('editor and preview headers share one surface', async ({ page }) => {
+  await launchDocument(page, draft);
+  expect(await style(page.locator('.editor-header'), 'background-color')).toBe('rgb(255, 255, 255)');
+  expect(await style(page.locator('.preview-header'), 'background-color')).toBe('rgb(255, 255, 255)');
+});
+
+test('focus and selection in settings use the accent', async ({ page }) => {
+  await launchDocument(page, draft);
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  const name = dialog.getByLabel('配置名称', { exact: true });
+  await name.focus();
+  expect(await style(name, 'border-top-color')).toBe(accent);
+  expect(await style(dialog.locator('.provider-option.selected'), 'border-top-color')).toBe(accentLine);
 });

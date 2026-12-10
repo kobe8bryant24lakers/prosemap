@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { editorSource, launchDocument, mod } from './helpers';
+import { editorSource, launchDocument, mod, fileAction } from './helpers';
 
 // Synthetic documents and IPC responses only; no real filesystem or model calls.
 const source = '# Synthetic UX document\n\nA paragraph to keep intact.\n';
@@ -15,7 +15,7 @@ test('file search finds relative paths, recovers from no results and keeps keybo
         { path: '/acceptance/notes/Synthetic-plan.md', name: 'Synthetic-plan.md', relativePath: 'notes/Synthetic-plan.md' },
       ] }) : invoke(command, args);
   });
-  await page.getByRole('button', { name: '打开文件夹', exact: true }).click();
+  await fileAction(page, '打开文件夹');
   const search = page.getByRole('textbox', { name: '查找文件', exact: true });
   const files = page.locator('.file-list');
   await search.fill('  NOTES/  ');
@@ -133,7 +133,7 @@ test('narrow layout retains document identity, file navigation and both document
   expect(editor!.width).toBeGreaterThan(350);
   expect(preview!.y).toBeGreaterThanOrEqual(editor!.y + editor!.height - 1);
   await expect(page.getByRole('button', { name: '编辑与预览', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: '文件', exact: true }).click();
+  await page.getByRole('button', { name: '本地文件', exact: true }).click();
   await expect(page.getByRole('button', { name: '选择文件夹', exact: true })).toBeInViewport();
   await page.getByRole('button', { name: '关闭文件列表', exact: true }).click();
   await page.getByRole('button', { name: '纯编辑', exact: true }).click();

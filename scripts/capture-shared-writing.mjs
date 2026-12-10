@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
+import { shareAction } from '../tests/share-menu.mjs';
 import { startService } from '../collaboration/service.mjs';
 
 const output = fileURLToPath(new URL('../outputs/marketing/', import.meta.url));
@@ -42,7 +43,7 @@ try {
     const guest = await browser.newPage();
     await author.goto(origin);
     await author.locator('.cm-content').fill(body);
-    await author.getByRole('button', { name: 'Share this document' }).click();
+    await shareAction(author, 'Share this document');
     await author.getByLabel('Creation key').fill(service.createKey);
     await author.getByRole('checkbox', { name: /HTTP sends the document/ }).check();
     await author.getByRole('button', { name: 'Create shared copy' }).click();

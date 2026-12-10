@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { draftSource, editorSource, launchDocument } from './helpers';
+import { draftSource, editorSource, launchDocument, fileAction } from './helpers';
 
 const oldSource = 'flowchart LR\nA[SYNTHETIC_OLD] --> B[End]';
 const nextSource = 'erDiagram\nSYNTHETIC_NEW ||--o{ SYNTHETIC_CHILD : owns';
@@ -33,7 +33,7 @@ function useHeldPreview(content) {
     w.__holdSyntheticPreview = true;
     w.__acceptance.nextFile = { path: '/acceptance/synthetic-new.md', name: 'synthetic-new.md', content };
   }, replacement);
-  await page.getByRole('button', { name: '打开文件', exact: true }).click();
+  await fileAction(page, '打开文件');
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('synthetic-new');
   expect(await editorSource(page)).toBe(replacement);
   await expect(page.locator('.preview-pane')).toContainText('Synthetic old document');

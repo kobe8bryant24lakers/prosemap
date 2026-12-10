@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument, savedSource } from './helpers';
+import { launchDocument, savedSource, fileAction } from './helpers';
 
 const body = (id: string) => `# SYNTHETIC_FILE_${id}\n\nUnique ${id} body 中文 🧭\n`;
 
@@ -21,7 +21,7 @@ async function prepare(page: Page) {
       return result;
     };
   });
-  await page.getByRole('button', { name: '打开文件夹', exact: true }).click();
+  await fileAction(page, '打开文件夹');
 }
 
 const choose = (page: Page, id: string) => page.locator('.file-list').getByRole('button', { name: `SYNTHETIC_${id}.md`, exact: true }).click();

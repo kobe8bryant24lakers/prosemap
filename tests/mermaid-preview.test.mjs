@@ -4,8 +4,10 @@ import test from 'node:test';
 import {
   MERMAID_FULLSCREEN_MAX_ZOOM,
   MERMAID_FULLSCREEN_MIN_ZOOM,
+  MERMAID_INLINE_MIN_FONT_PX,
   mermaidFullscreenZoomFromWheel,
   mermaidFullscreenZoomLimits,
+  mermaidReadableInlineWidth,
   zoomMermaidViewport,
 } from '../lib/mermaid-preview.ts';
 
@@ -60,5 +62,16 @@ test('wheel deltas cannot bypass the readable lower bound', () => {
     assert.equal(mermaidFullscreenZoomFromWheel(1.34, 10000, mode, 600, limits), 1.34);
     assert.equal(mermaidFullscreenZoomFromWheel(3, -10000, mode, 600, limits), 3);
     assert.ok(mermaidFullscreenZoomFromWheel(1.5, 1, mode, 600, limits) >= 1.34);
+  }
+});
+
+test('inline readable width keeps the smallest label at 11px', () => {
+  assert.equal(MERMAID_INLINE_MIN_FONT_PX, 11);
+  // The welcome diagram as measured at a 1440px split view: 5.22px labels in a 585px frame.
+  assert.ok(Math.abs(mermaidReadableInlineWidth(1570.6, 585, 5.22) - 585 * 11 / 5.22) <= 1);
+  assert.equal(mermaidReadableInlineWidth(1000, 1000, 9), 1000, 'capped at the natural width');
+  assert.ok(mermaidReadableInlineWidth(800, 400, 14) <= 400, 'already readable: the existing width rule wins');
+  for (const input of [[0, 585, 5], [1570, 0, 5], [1570, 585, Infinity], [1570, 585, NaN]]) {
+    assert.equal(mermaidReadableInlineWidth(...input), 0, `no floor for ${input.join(', ')}`);
   }
 });

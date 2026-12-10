@@ -23,7 +23,7 @@ cd ProseMap-Server-v0.19.2
 1. 打开包内的 `server.json`。默认 `publicUrl` 为 `http://127.0.0.1:8787`，仅本机可访问。
 2. 公司内网或受保护的 VPN 可以填服务器实际的私网 IP，例如 `http://10.20.0.8:8787`，服务将监听该 IP 和端口。HTTP 会明文传输正文、创建密钥和邀请。私网 HTTP 域名还需设置私网 IP 的 `listenHost` 以及 `"trustedHttp": true`。
 3. Windows 双击 **start-server.cmd**，也可以在终端运行 `.\start-server.cmd`。Linux 在解压目录运行 `./start-server.sh`。看到 “service ready” 后保留进程运行，前台模式按 Ctrl+C 停止。
-4. 在 ProseMap 的「设置 → 配置远程服务器」中检测这个地址，也可直接用浏览器打开。分享者在「共享此文档」中输入私有数据目录里的 `create.key` 来创建副本。来宾点击「加入」，粘贴编辑或只读邀请。
+4. 在 ProseMap 的「设置 → 配置远程服务器」中检测这个地址，也可直接用浏览器打开。分享者在「共享 → 共享此文档」中输入私有数据目录里的 `create.key` 来创建副本。来宾选择「共享 → 加入共享文档」，粘贴编辑或只读邀请。
 
 ### 使用对外 HTTP 地址，监听私网网卡
 

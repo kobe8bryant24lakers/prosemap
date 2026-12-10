@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument, mod, savedSource } from './helpers';
+import { launchDocument, mod, savedSource, fileAction } from './helpers';
 
 const source = '# Synthetic panel acceptance\n\n' + Array.from({ length: 100 }, (_, i) =>
   `## Section ${i + 1}\n\nSynthetic paragraph for independent scrolling.\n\n`).join('');
 
 async function visiblePanels(page: Page) {
-  return page.locator('.workspace > .rail, .workspace > .file-explorer, .workspace > .editor-pane, .workspace > .preview-pane, .workspace > .assistant-panel').evaluateAll(elements =>
+  return page.locator('.workspace > .file-explorer, .workspace > .editor-pane, .workspace > .preview-pane, .workspace > .assistant-panel').evaluateAll(elements =>
     elements.filter(element => getComputedStyle(element).display !== 'none').map(element => {
       const rect = element.getBoundingClientRect();
       return { name: element.className, x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
@@ -45,7 +45,7 @@ for (const [width, height] of [[1440, 900], [1200, 800], [900, 600]]) {
           path: `/acceptance/synthetic-${i + 1}.md`, name: `synthetic-${i + 1}.md`, relativePath: `synthetic-${i + 1}.md`,
         })) }) : original(command, args);
     });
-    await page.getByRole('button', { name: '打开文件夹', exact: true }).click();
+    await fileAction(page, '打开文件夹');
     await page.getByRole('button', { name: '关闭文件列表', exact: true }).click();
 
     for (const [files, ai] of [[false, false], [true, false], [true, true], [false, true]]) {

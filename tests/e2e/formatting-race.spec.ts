@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { launchDocument, mod, savedSource } from './helpers';
+import { launchDocument, mod, savedSource, fileAction } from './helpers';
 
 const json = JSON.stringify({ synthetic: true, items: Array.from({ length: 240 }, (_, id) => ({ id, label: `SYNTHETIC_${id}_中文` })) });
 const invalid = json.slice(0, -1) + ',"broken":]';
@@ -76,7 +76,7 @@ for (const outcome of ['success', 'error'] as const) {
           state.nextFile = { path: '/acceptance/SYNTHETIC_FORMAT_B.md', name: 'SYNTHETIC_FORMAT_B.md', content };
           state.disk[state.nextFile.path] = content;
         }, expected);
-        await page.getByRole('button', { name: '打开文件', exact: true }).click();
+        await fileAction(page, '打开文件');
         await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('SYNTHETIC_FORMAT_B');
       }
       expect(await editorText(page)).toBe(expected);

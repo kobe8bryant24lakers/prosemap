@@ -10,7 +10,7 @@
 
 ## Write together in Markdown
 
-Open **Share this document** in the desktop app. Choose **Host on this device (LAN)** to share on a trusted network, or **Remote server** to use an existing service. You can switch tabs in the same window. Send an edit or view invitation. Guests open it in a browser or paste it into **Join** in ProseMap. Any room member can **Export ZIP** to take the Markdown, pasted images and shared files offline.
+Choose **Share → Share this document** in the desktop app. Choose **Host on this device (LAN)** to share on a trusted network, or **Remote server** to use an existing service. You can switch tabs in the same window. Send an edit or view invitation. Guests open it in a browser or paste it into **Share → Join shared document** in ProseMap. Any room member can **Export ZIP** to take the Markdown, pasted images and shared files offline.
 
 Edit the same paragraph, follow each other’s cursors and see the preview update as you write. Reconnecting merges pending edits from the open window. Your original file stays on your device. Paste a screenshot or attach a file while you write. Readers can open the image or page through a PDF from its Markdown link. You can also edit a Mermaid diagram together or review a desktop AI suggestion for a passage. Hover over a coauthor’s cursor to see their chosen name. [Set up a shared writing session](docs/guide.md#shared-editing-sessions).
 
@@ -56,7 +56,7 @@ The shared writing image shows two real v0.17.0 sessions editing a synthetic doc
 ## Start with a file you already have
 
 1. **Install a desktop preview** from the table below, or build from source.
-2. **Open a Markdown file or folder.** Try split view, focus mode, and a Mermaid diagram. Local editing and rendering work without an AI connection.
+2. **Open a Markdown file or folder.** Use **File → Open file** or **File → Open folder**, then try split view, focus mode, and a Mermaid diagram. Local editing and rendering work without an AI connection.
 3. **Connect a model when you want help.** In Settings, add an OpenAI-compatible Chat Completions or Anthropic Messages connection. Save multiple profiles and switch while you work.
 
 | Desktop platform | v0.19.2 downloads |

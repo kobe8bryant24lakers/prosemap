@@ -3,15 +3,21 @@
 Practical controls, workflows and limits for the desktop application.
 For an introduction and downloads, see the [README](../README.md).
 
+## Files, sharing and the view bar
+
+**File** in the top bar holds **Open file** (`Cmd/Ctrl+O`), **Open folder**, **Save as** (`Cmd/Ctrl+Shift+S`) and, once the document has a file on disk, **Reload from disk**. **Save** (`Cmd/Ctrl+S`) stays a separate button. **Share** holds **Share this document** and **Join shared document**; while a shared room runs in the background, **Return to shared document** takes its place. **Settings** is the last button in the top bar. In a narrow window, File and Share show only their icons.
+
+The view bar opens **Local files**, **Outline** and **AI assistant**, switches between **Editor only**, **Preview only** and **Side by side**, and enters focus mode. A wide Mermaid diagram in the preview keeps its labels readable instead of shrinking to fit the column, while staying within 60% of the window height: drag it to see the rest, or view it fullscreen.
+
 ## Shared editing sessions
 
-**Share this document** checks the selected service and creates a separate Markdown copy when you confirm. The original file stays open locally. Guests can choose **Join** in their own ProseMap app, paste the invitation and select **Join session**. The invitation chooses the destination and grants edit or view access. It also works in a browser.
+**Share → Share this document** checks the selected service and creates a separate Markdown copy when you confirm. The original file stays open locally. Guests can choose **Share → Join shared document** in their own ProseMap app, paste the invitation and select **Join session**. The invitation chooses the destination and grants edit or view access. It also works in a browser.
 
 ### Host on this device (LAN)
 
-1. Open your document in the desktop app and choose **Share this document**. The **Host on this device (LAN)** and **Remote server** tabs share one dialog. Choose the host tab to see available network interfaces. ProseMap selects a private network address. If several appear, choose the Wi-Fi or Ethernet network your guests use.
+1. Open your document in the desktop app and choose **Share → Share this document**. The **Host on this device (LAN)** and **Remote server** tabs share one dialog. Choose the host tab to see available network interfaces. ProseMap selects a private network address. If several appear, choose the Wi-Fi or Ethernet network your guests use.
 2. Review the HTTP notice and confirm that you trust this network. Nearby observers of unencrypted traffic can read text, attachments and invitation credentials. Use a trusted HTTPS collaboration server for sensitive content or untrusted networks. Choose the attachments you want to share, then select **Host and share this document**.
-3. Copy an **Edit invitation** or **View invitation** from **Manage invitations**. Guests open the complete link in their browser or paste it into **Join** in ProseMap. Share only the appropriate guest link. The owner recovery link grants owner access.
+3. Copy an **Edit invitation** or **View invitation** from **Manage invitations**. Guests open the complete link in their browser or paste it into **Share → Join shared document** in ProseMap. Share only the appropriate guest link. The owner recovery link grants owner access.
 4. Wait for **Saved to server** before stopping. Leaving the document keeps the host running. **Hosting on LAN** reopens the host controls. **Stop local host** disconnects guests from all rooms on the device. To resume after stopping or quitting, choose **Start and restore rooms**, then open the saved room. Reuse unexpired invitations if the address and port are the same.
 
 The installer includes the runtime and browser editor. Ordinary local editing starts with the listener off. Hosting binds the selected private address and checks each incoming peer against that interface's subnet. The app prefers its previous port, initially 8787, and picks a free port if necessary. When the address changes, copy updated invitations. If Wi-Fi changes or the selected interface disappears, refresh the network list and start again. Sleep interrupts sync. An open guest window reconnects when the same host is reachable. Guest Wi-Fi isolation or an existing firewall rule can prevent another device from reaching it. ProseMap leaves firewall, router and certificate settings to the administrator.

@@ -42,7 +42,7 @@ test('file keyboard shortcuts distinguish save/save as/open and isolate modal dr
   expect((await callArgs())[1].path).toBeNull();
   await page.keyboard.press(`${mod}+o`);
   await expect.poll(() => page.evaluate(() => (window as any).__acceptance.calls.filter((c: any) => c.command === 'pick_markdown_file').length)).toBe(1);
-  await page.getByRole('button', { name: 'Mermaid 可视化画布', exact: true }).click();
+  await page.getByRole('button', { name: /^(新建图表|编辑当前图表)$/ }).click();
   await expect(page.locator('.mermaid-workbench')).toBeVisible();
   await page.keyboard.press(`${mod}+Shift+s`);
   await page.keyboard.press(`${mod}+o`);
@@ -62,7 +62,7 @@ test('document navigation returns from preview to the original edit selection', 
   await page.keyboard.press('Shift+ArrowRight');
   const selected = await page.evaluate(() => window.getSelection()?.toString());
   await page.getByRole('button', { name: '纯预览', exact: true }).click();
-  await page.getByRole('button', { name: '文档编辑', exact: true }).click();
+  await page.getByRole('button', { name: '纯编辑', exact: true }).click();
   await expect(page.getByRole('button', { name: '纯编辑', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.cm-content')).toBeFocused();
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(selected);
@@ -82,7 +82,9 @@ test('view controls activated without a pointer take focus and preserve the edit
     await button.evaluate((element: HTMLButtonElement) => element.click());
     await expect(button).toBeFocused();
   }
-  await page.getByRole('button', { name: '文档编辑', exact: true }).click();
+  // From reading, a pointer return to the editor resumes at the retained selection.
+  await page.getByRole('button', { name: '纯预览', exact: true }).click();
+  await page.getByRole('button', { name: '纯编辑', exact: true }).click();
   await expect(editor).toBeFocused();
   await page.keyboard.insertText('REPLACED');
   expect(await savedSource(page)).toBe(sample.slice(0, 1) + 'REPLACED' + sample.slice(2));

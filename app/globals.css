@@ -2,6 +2,7 @@
   --font-ui: 13px;
   --font-caption: 12px;
   --font-heading: 16px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --ink: #20242c;
   --ink-soft: #353c48;
   --muted: #586170;
@@ -50,7 +51,7 @@ body {
   overflow: hidden;
   background: var(--paper);
   color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: var(--font-sans);
   font-size: var(--font-ui);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -222,18 +223,18 @@ button:not(:disabled):active { filter: brightness(.96); }
 .markdown-body li { margin: 6px 0; padding-left: 3px; }
 .markdown-body li::marker { color: var(--muted); }
 .markdown-body input[type="checkbox"] { margin-right: 7px; accent-color: var(--green); }
-.markdown-body blockquote { margin: 22px 0; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); }
+.markdown-body blockquote { margin: 22px 0; padding: 2px 0 2px 16px; border: 0; border-left: 3px solid var(--line-strong); background: transparent; }
 .markdown-body blockquote p { margin: 0; color: var(--muted); }
 .markdown-body hr { margin: 34px 0; border: 0; border-top: 1px solid var(--line); }
 .markdown-body code { padding: 2px 5px; border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--paper-deep); color: var(--ink-soft); font: 13px/1.55 "SFMono-Regular", Consolas, monospace; }
-.markdown-body pre { margin: 22px 0; overflow: auto; padding: 18px 20px; border: 1px solid #343d4b; border-radius: var(--radius-lg); background: #242933; box-shadow: 0 10px 24px rgb(22 43 33 / 9%); }
+.markdown-body pre { margin: 22px 0; overflow: auto; padding: 18px 20px; border: 1px solid #343d4b; border-radius: var(--radius-lg); background: #242933; }
 .markdown-body pre code { padding: 0; border: 0; background: transparent; color: #e3e8f0; font-size: var(--font-ui); }
 .markdown-body pre code.language-json { tab-size: 2; }
 .preview-table-scroll { margin: 22px 0; overflow-x: auto; }
 .preview-table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .markdown-body table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fff; font-size: var(--font-ui); }
 .markdown-body th, .markdown-body td { padding: 10px 13px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; }
-.markdown-body th { background: var(--paper-deep); color: var(--ink-soft); font-size: var(--font-ui); font-weight: 600; letter-spacing: .02em; overflow-wrap: break-word; }
+.markdown-body th { background: var(--paper-deep); color: var(--ink-soft); font-size: var(--font-ui); font-weight: 600; overflow-wrap: break-word; }
 .markdown-body tr:last-child td { border-bottom: 0; }
 .markdown-body th:last-child, .markdown-body td:last-child { border-right: 0; }
 .preview-empty { height: 100%; min-height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); text-align: center; }
@@ -243,14 +244,14 @@ button:not(:disabled):active { filter: brightness(.96); }
 
 .markdown-body pre:has(.mermaid-diagram) { overflow: visible; margin: 25px 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .mermaid-diagram { min-width: 0; display: block; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--white); color: var(--ink); font-family: inherit; }
-.mermaid-toolbar { height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 9px 0 13px; border-bottom: 1px solid var(--line); background: var(--paper); }
-.diagram-label { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--font-ui); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.mermaid-toolbar { height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 9px 0 13px; border-bottom: 1px solid var(--line); background: var(--paper); font-family: var(--font-sans); }
+.diagram-label { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--font-ui); font-weight: 600; }
 .diagram-actions { display: flex; gap: 2px; }
 .diagram-actions button { width: 26px; height: 25px; display: grid; place-items: center; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); }
 .diagram-actions button:hover { background: var(--paper-deep); color: var(--green); }
 .diagram-actions .diagram-edit-action { width: auto; display: inline-flex; gap: 5px; padding: 0 8px; border: 1px solid var(--line-strong); background: var(--green-soft); color: var(--green); font-size: var(--font-ui); font-weight: 600; }
 .diagram-actions .diagram-edit-action:hover { border-color: var(--accent-line); background: var(--accent-soft); }
-.diagram-actions .diagram-zoom-value { width: 42px; color: var(--muted); font-size: var(--font-ui); font-weight: 500; }
+.diagram-actions .diagram-zoom-value { width: 42px; color: var(--muted); font-size: var(--font-ui); font-weight: 500; font-variant-numeric: tabular-nums; }
 .mermaid-canvas { display: block; overflow: clip; padding: 30px; background-color: #fff; background-image: radial-gradient(#dbe5df 0.6px, transparent 0.6px); background-size: 14px 14px; }
 .mermaid-canvas { cursor: grab; touch-action: none; user-select: none; }
 .mermaid-canvas.is-panning { cursor: grabbing; }
@@ -284,7 +285,7 @@ button:not(:disabled):active { filter: brightness(.96); }
 .mermaid-fullscreen-actions button { width: 31px; height: 30px; display: grid; place-items: center; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); }
 .mermaid-fullscreen-actions button:not(:disabled):hover { background: var(--green-soft); color: var(--green); }
 .mermaid-fullscreen-actions button:disabled { opacity: .45; cursor: default; }
-.mermaid-fullscreen-actions .diagram-zoom-value { width: 48px; font-size: var(--font-ui); font-weight: 500; }
+.mermaid-fullscreen-actions .diagram-zoom-value { width: 48px; font-size: var(--font-ui); font-weight: 500; font-variant-numeric: tabular-nums; }
 .mermaid-fullscreen-actions .mermaid-fullscreen-overview { width: auto; display: flex; gap: 5px; padding-inline: 8px; white-space: nowrap; font-size: var(--font-ui); }
 .mermaid-fullscreen-actions .mermaid-fullscreen-close { margin-left: 5px; border-left: 1px solid var(--line); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .mermaid-fullscreen-stage { min-height: 0; flex: 1; overflow: clip; overscroll-behavior: contain; touch-action: none; user-select: none; cursor: grab; padding: clamp(22px, 4vw, 58px); background-color: #f5f8f6; background-image: radial-gradient(#cbd8d1 0.7px, transparent 0.7px); background-size: 15px 15px; }

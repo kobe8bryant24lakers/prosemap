@@ -104,3 +104,19 @@ test('focus and selection in settings use the accent', async ({ page }) => {
   expect(await style(name, 'border-top-color')).toBe(accent);
   expect(await style(dialog.locator('.provider-option.selected'), 'border-top-color')).toBe(accentLine);
 });
+
+test('the diagram toolbar uses the interface font in sentence case', async ({ page }) => {
+  await launchDocument(page, draft);
+  const label = page.locator('.preview-pane .diagram-label');
+  await expect(label).toBeVisible();
+  expect(await label.innerText()).toBe('Mermaid');
+  expect(await style(page.locator('.preview-pane .mermaid-toolbar'), 'font-family')).toBe(await style(page.locator('body'), 'font-family'));
+});
+
+test('preview quotes are marked by a rule, not a box', async ({ page }) => {
+  await launchDocument(page, draft);
+  const quote = page.locator('.preview-pane blockquote');
+  expect(await style(quote, 'border-left-width')).toBe('3px');
+  expect(await style(quote, 'border-top-width')).toBe('0px');
+  expect(await style(quote, 'background-color')).toBe('rgba(0, 0, 0, 0)');
+});

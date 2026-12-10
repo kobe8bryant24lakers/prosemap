@@ -11,7 +11,7 @@ The implementation source is [app/globals.css](app/globals.css).
 
 | Role | Token | Value |
 | --- | --- | --- |
-| Primary text / Save action | `--ink` | `#20242c` |
+| Primary text / primary actions | `--ink` | `#20242c` |
 | Body text | `--ink-soft` | `#353c48` |
 | Secondary text | `--muted` | `#586170` |
 | Captions | `--muted-light` | `#626c7a` |
@@ -22,6 +22,12 @@ The implementation source is [app/globals.css](app/globals.css).
 | Control borders | `--line-strong` | `#c8ced8` |
 | Selection, focus, links | `--accent` | `#365f9d` |
 | Selected background | `--accent-soft` | `#edf2fa` |
+| Interface font | `--font-sans` | Platform system fonts |
+| Corners | `--radius-xs` / `-sm` / `-md` / `-lg` / `-xl` | `4px` / `6px` / `8px` / `12px` / `16px` |
+| Capsules | `--radius-pill` | `999px` |
+| Menus and popovers | `--shadow-md` | `0 12px 32px rgb(25 34 52 / 12%)` |
+| Dialogs | `--shadow-lg` | `0 24px 72px rgb(25 34 52 / 18%)` |
+| Field focus | `--focus-ring` | `0 0 0 3px var(--accent-soft)` |
 
 Existing `--green*` variables alias the shared accent for compatibility with
 diagram controls. New interface styles should use semantic accent tokens.
@@ -40,7 +46,8 @@ their own meaningful colors.
 - In split view, bound reading content to 860px, including gutters. In preview
   only, use the available width with adaptive gutters so tables, code and
   diagrams can expand. Limit long prose lines separately. Use 15px preview prose,
-  14px editor text, 13px interface labels and 12px supporting text. Headings use
+  14px editor text, 13px interface labels and 12px supporting text, in weights
+  400, 500, 600 and 700. Headings use
   the system sans with a 30px document title, reduced to 26px in narrow panes.
 - Focus writing and reading use one centered column (up to 80ch). Leave the file
   name, save state, Save and Exit focus at hand. Entering and leaving focus
@@ -67,8 +74,11 @@ instructions and the draft preview so each can use the full workbench height.
 ## Interaction
 
 Use Lucide icons consistently. Icon-only controls need accessible names and
-tooltips. Keep visible focus indicators, selected/expanded semantics and normal
-keyboard navigation. DOM order should follow visual order.
+tooltips. Primary actions use ink; destructive confirmations use red; blue marks
+selection, focus and links. Select boxes keep the native control but draw the
+shared border, radius and chevron. Keep visible focus indicators,
+selected/expanded semantics and normal keyboard navigation. DOM order should
+follow visual order.
 
 Save reports pending, saved and unsaved states; asynchronous completion must not
 clear newer edits. Show partial suggestions as a draft; compare only completed

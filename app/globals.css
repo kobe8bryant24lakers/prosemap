@@ -269,7 +269,7 @@ button:not(:disabled):active { filter: brightness(.96); }
    relationship itself is non-identifying (dashed). */
 :is(.mermaid-svg, .mermaid-fullscreen-svg) marker.er :is(path, circle) { stroke-dasharray: 1000 0!important; }
 .mermaid-loading { min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; color: var(--muted); font-size: var(--font-ui); }
-.mermaid-loading i { width: 23px; height: 23px; border: 2px solid #d7e5de; border-top-color: var(--green); border-radius: 50%; animation: spin .8s linear infinite; }
+.mermaid-loading i { width: 23px; height: 23px; border: 2px solid var(--accent-line); border-top-color: var(--green); border-radius: 50%; animation: spin .8s linear infinite; }
 .mermaid-error { display: flex; flex-direction: column; padding: 20px; background: #fff8f7; color: var(--red); }
 .mermaid-error strong { color: var(--red); font-size: var(--font-ui); }
 .mermaid-error > span { margin-top: 5px; font-size: var(--font-ui); }
@@ -574,6 +574,11 @@ button:not(:disabled):active { filter: brightness(.96); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto!important; animation-duration: .01ms!important; animation-iteration-count: 1!important; transition-duration: .01ms!important; }
+}
+
+/* High-contrast modes draw the system arrow in system colours instead of the fixed chevron. */
+@media (forced-colors: active) {
+  select { appearance: auto!important; -webkit-appearance: auto!important; background-image: none!important; }
 }
 
 /* Shared Lezer token classes keep source and rendered code consistent. */

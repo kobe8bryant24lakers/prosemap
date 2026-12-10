@@ -76,7 +76,8 @@ instructions and the draft preview so each can use the full workbench height.
 Use Lucide icons consistently. Icon-only controls need accessible names and
 tooltips. Primary actions use ink; destructive confirmations use red; blue marks
 selection, focus and links. Select boxes keep the native control but draw the
-shared border, radius and chevron. Keep visible focus indicators,
+shared border, radius and chevron. In forced-colors (high-contrast) mode they
+show the system arrow instead. Keep visible focus indicators,
 selected/expanded semantics and normal keyboard navigation. DOM order should
 follow visual order.
 

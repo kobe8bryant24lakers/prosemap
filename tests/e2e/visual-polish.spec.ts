@@ -120,3 +120,26 @@ test('preview quotes are marked by a rule, not a box', async ({ page }) => {
   expect(await style(quote, 'border-top-width')).toBe('0px');
   expect(await style(quote, 'background-color')).toBe('rgba(0, 0, 0, 0)');
 });
+
+test('the diagram loading spinner draws its track in the accent line colour', async ({ page }) => {
+  await launchDocument(page, draft);
+  // The spinner shows only while a diagram renders, so check its rule on the same markup.
+  const colours = await page.locator('.preview-pane .markdown-body').evaluate(body => {
+    const loading = body.appendChild(document.createElement('span'));
+    loading.className = 'mermaid-loading';
+    const spinner = getComputedStyle(loading.appendChild(document.createElement('i')));
+    const result = { track: spinner.borderBottomColor, head: spinner.borderTopColor };
+    loading.remove();
+    return result;
+  });
+  expect(colours).toEqual({ track: accentLine, head: accent });
+});
+
+test('select boxes show the system arrow in forced-colors mode', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await launchDocument(page, draft);
+  const systemControl = { appearance: 'auto', chevron: false };
+  expect(await drawn(page.locator('.topbar .language-switcher'))).toMatchObject(systemControl);
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  expect(await drawn(page.locator('#interface-language'))).toMatchObject(systemControl);
+});

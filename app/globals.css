@@ -342,8 +342,8 @@ button:not(:disabled):active { filter: brightness(.96); }
 .active-model { min-width: 0; margin-top: 9px; display: flex; align-items: center; gap: 6px; padding: 8px 9px; border-radius: var(--radius-md); background: var(--paper-deep); color: var(--muted); font-size: var(--font-ui); }
 .active-model b { overflow: hidden; color: var(--ink-soft); font-size: var(--font-ui); text-overflow: ellipsis; white-space: nowrap; }
 .active-model button { border: 0; background: transparent; color: var(--green); font-size: var(--font-ui); font-weight: 600; }
-.run-button { width: 100%; height: 38px; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--accent); border-radius: var(--radius-md); background: var(--accent); color: var(--white); font-size: var(--font-ui); font-weight: 600; }
-.run-button:not(:disabled):hover { background: var(--green-dark); }
+.run-button { width: 100%; height: 38px; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--ink); border-radius: var(--radius-md); background: var(--ink); color: var(--white); font-size: var(--font-ui); font-weight: 600; }
+.run-button:not(:disabled):hover { background: var(--ink-soft); }
 .compose-footnote { margin: 8px 0 0; color: var(--muted-light); font-size: var(--font-caption); text-align: center; line-height: 1.55; }
 .assistant-submit-hint { margin: 5px 0 14px; color: var(--muted-light); font-size: var(--font-caption); text-align: right; }
 .assistant-footer { flex: none; padding: 12px 14px; border-top: 1px solid var(--line); background: var(--white); }
@@ -371,8 +371,8 @@ button:not(:disabled):active { filter: brightness(.96); }
 .confirmation-dialog p { margin: 6px 0 0; color: var(--muted); font-size: var(--font-ui); line-height: 1.65; }
 .confirmation-dialog > header > .icon-button { margin-top: -4px; margin-right: -4px; }
 .confirmation-dialog > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 11px 18px 15px; border-top: 1px solid var(--line); background: #fafbfa; }
-.confirmation-submit { min-height: 34px; padding: 0 13px; border: 1px solid var(--green); border-radius: var(--radius-md); background: var(--green); color: #fff; font-size: var(--font-ui); font-weight: 600; }
-.confirmation-submit:hover { background: var(--green-dark); }
+.confirmation-submit { min-height: 34px; padding: 0 13px; border: 1px solid var(--ink); border-radius: var(--radius-md); background: var(--ink); color: var(--white); font-size: var(--font-ui); font-weight: 600; }
+.confirmation-submit:hover { background: var(--ink-soft); }
 .confirmation-submit.destructive { border-color: #a94f48; background: #a94f48; }
 .confirmation-submit.destructive:hover { border-color: #8e3f39; background: #8e3f39; }
 .settings-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
@@ -400,7 +400,8 @@ button:not(:disabled):active { filter: brightness(.96); }
 .settings-footer { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 13px 19px; border-top: 1px solid var(--line); background: #fafbfa; }
 .secondary-button, .confirm-button { min-height: 35px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 13px; border-radius: var(--radius-md); font-size: var(--font-ui); font-weight: 600; }
 .secondary-button { border: 1px solid var(--line-strong); background: #fff; color: var(--ink-soft); }
-.confirm-button { border: 1px solid var(--green); background: var(--green); color: #fff; }
+.confirm-button { border: 1px solid var(--ink); background: var(--ink); color: var(--white); }
+.confirm-button:not(:disabled):hover { background: var(--ink-soft); }
 
 .diff-backdrop { padding: 24px; }
 .diff-modal {

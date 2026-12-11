@@ -70,8 +70,17 @@ try {
     await expect(author.locator('.cm-ySelectionCaret').first()).toBeVisible();
     await expect(author.locator('.shared-workspace .mermaid-svg svg g.node').first()).toBeVisible();
     await expect(author.getByText(en ? 'Saved to server' : '已保存到服务器', { exact: true })).toBeVisible();
-    const bar = await author.locator('.shared-subbar').boundingBox();
-    assert.ok(bar);
+    let bar = await author.locator('.shared-subbar').boundingBox();
+    const footer = await author.locator('.shared-footer').boundingBox();
+    assert.ok(bar && footer);
+    // A header that wraps to two rows pushes the crop into the footer: grow the window to keep a gap above it.
+    const overlap = Math.ceil(bar.y + 640 + 16 - footer.y);
+    if (overlap > 0) {
+      await author.setViewportSize({ width: 1000, height: 760 + overlap });
+      await author.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      bar = await author.locator('.shared-subbar').boundingBox();
+      assert.ok(bar);
+    }
     // Include the live participant count, cursor, source and preview. Exclude the connection header.
     await author.screenshot({ path: join(output, 'shared-writing-' + locale + '.png'),
       clip: { x: 0, y: Math.floor(bar.y), width: 1000, height: 640 }, animations: 'disabled' });

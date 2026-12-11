@@ -2,22 +2,22 @@
 
 [简体中文](README.zh-CN.md)
 
-Download the Windows x64 ZIP or Linux x64 tar.gz and `SHA256SUMS-server.txt`. On Windows, compare `Get-FileHash .\ProseMap-Server-Windows-x64-v0.19.2.zip` in PowerShell with the Windows line in the manifest. On Linux, put both files together and run `sha256sum --ignore-missing -c SHA256SUMS-server.txt`. Extract the entire verified archive into a new folder. It includes Node.js 22.23.5, server dependencies, the browser editor and licenses. Linux requires a supported x86-64 glibc system, such as Ubuntu 22.04 or newer. [Server release downloads](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.19.2).
+Download the Windows x64 ZIP or Linux x64 tar.gz and `SHA256SUMS-server.txt`. On Windows, compare `Get-FileHash .\ProseMap-Server-Windows-x64-v0.20.0.zip` in PowerShell with the Windows line in the manifest. On Linux, put both files together and run `sha256sum --ignore-missing -c SHA256SUMS-server.txt`. Extract the entire verified archive into a new folder. It includes Node.js 22.23.5, server dependencies, the browser editor and licenses. Linux requires a supported x86-64 glibc system, such as Ubuntu 22.04 or newer. [Server release downloads](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.20.0).
 
 ## Start
 
 On Windows right-click the ZIP and choose **Extract All**, or use PowerShell:
 
 ```powershell
-Expand-Archive -LiteralPath .\ProseMap-Server-Windows-x64-v0.19.2.zip -DestinationPath .
-cd .\ProseMap-Server-v0.19.2
+Expand-Archive -LiteralPath .\ProseMap-Server-Windows-x64-v0.20.0.zip -DestinationPath .
+cd .\ProseMap-Server-v0.20.0
 ```
 
 On Linux:
 
 ```sh
-tar -xzf ProseMap-Server-Linux-x64-v0.19.2.tar.gz
-cd ProseMap-Server-v0.19.2
+tar -xzf ProseMap-Server-Linux-x64-v0.20.0.tar.gz
+cd ProseMap-Server-v0.20.0
 ```
 
 1. Open `server.json` in a text editor. The default `http://127.0.0.1:8787` serves this computer only.
@@ -42,7 +42,7 @@ Replace the documentation address `203.0.113.10` with the address clients can re
 
 This option requires both the literal boolean `true` and an explicit loopback or private `listenHost`. The sharer and each guest still confirm plaintext HTTP. HTTP exposes document text, the creation key and invitations to anyone who can observe the traffic. Prefer HTTPS/WSS for any public address. Use plaintext only across a network you trust end to end.
 
-Browser guests get **Export ZIP** when they reopen their invitation on server-v0.19.2. Desktop v0.19.2 also exports ZIPs from older attachment-capable services. Stop the service and back up the entire data directory before upgrading. Keep its original account, address and settings. [Release notes](../releases/server-v0.19.2.md).
+Browser guests get **Export ZIP** when they reopen their invitation on server-v0.20.0. Desktop v0.20.0 also exports ZIPs from older attachment-capable services. Stop the service and back up the entire data directory before upgrading. Keep its original account, address and settings. [Release notes](../releases/server-v0.20.0.md).
 
 ## HTTPS and long-running services
 

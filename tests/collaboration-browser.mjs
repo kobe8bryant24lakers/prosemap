@@ -366,6 +366,13 @@ test('remote HTTP works from settings and invitations and merges edits after a s
     await expect(client.getByText('Unencrypted LAN · Synthetic content only')).toHaveCount(0);
   }
   await expect(owner.getByText('3 online', { exact: true })).toBeVisible();
+  // English header actions do not fit beside the title at 1000px: they wrap instead of squeezing it.
+  await owner.setViewportSize({ width: 1000, height: 760 });
+  const header = await owner.locator('.shared-header').evaluate(el => ({
+    height: el.getBoundingClientRect().height, identity: el.querySelector('.shared-identity').getBoundingClientRect().width }));
+  assert.ok(header.height <= 120, `shared header is ${header.height}px tall at 1000px`);
+  assert.ok(header.identity >= 180, `title and address get ${header.identity}px at 1000px`);
+  await owner.setViewportSize({ width: 1280, height: 920 });
   for (const [page, line] of [[owner, 0], [writer, 2], [reader, 4]]) {
     await content(page).locator('.cm-line').nth(line).click();
     await page.keyboard.press('ArrowRight');

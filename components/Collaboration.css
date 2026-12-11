@@ -87,6 +87,11 @@
   .shared-editing-area .document-outline { position: absolute; inset: 0 auto 0 0; width: min(260px, 85vw); z-index: 4; background: var(--white); }
   .shared-workspace .editor-header { flex-wrap: wrap; }
 }
+/* When the actions do not fit beside the title, they wrap to a second row instead of squeezing the title. */
+@media (min-width: 681px) {
+  .shared-header { flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; }
+  .shared-identity { flex: 1 1 200px; }
+}
 @media (max-width: 680px) {
   .shared-header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
   .shared-identity { order: 1; flex-basis: 100%; }

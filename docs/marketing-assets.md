@@ -1,7 +1,7 @@
 # Product image provenance
 
 The workbench images in [website/assets/screenshots](../website/assets/screenshots/) show
-the real v0.16.0 production frontend, captured from commit `d037a86` with
+the real v0.20.0 production frontend, captured from commit `4d7035e` with
 [capture-marketing.mjs](../scripts/capture-marketing.mjs). They are not generated
 UI mockups. The viewport is 1440 × 900 at a 1.5 device scale, producing
 2160 × 1350 images. Approved PNG captures are converted to WebP at quality 88.
@@ -35,11 +35,15 @@ disclosures current before publishing.
 
 ## Shared writing
 
-The two `shared-writing-*.webp` images show the v0.17.0 production frontend.
-Two independent Chromium sessions joined a temporary loopback collaboration
-service and edited the same paragraph in the fictional launch plan. The crop
-starts at the participant and save-status bar. It includes the guest’s live
-selection, the Markdown source and the preview.
+The two `shared-writing-*.webp` images show the v0.20.0 production frontend,
+captured from commit `b6c9731`. Two independent Chromium sessions joined a
+temporary loopback collaboration service and edited the same paragraph in the
+fictional launch plan. The crop starts at the participant and save-status bar.
+It includes the guest’s live selection, the Markdown source and the preview.
+When the session header wraps to two rows, the script makes the window taller
+so the crop still ends above the footer. A wide Mermaid diagram keeps readable
+labels, so in the 1000-pixel window the preview shows only its left part. The
+images are not retouched to show the rest.
 
 To reproduce, run `npm run build` and
 `node --experimental-strip-types scripts/capture-shared-writing.mjs` with

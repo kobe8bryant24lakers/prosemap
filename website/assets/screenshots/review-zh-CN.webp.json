@@ -1,4 +1,9 @@
 {
-  "prompt": "Origin: ProseMap v0.16.0 production frontend. Captured by scripts/capture-marketing.mjs using synthetic example documents, model responses and native IPC. No image generation or UI retouching. PNG to WebP conversion at quality 88. See docs/marketing-assets.md.",
-  "createdAt": "2026-11-21T17:51:01.247Z"
+  "prompt": "Origin: ProseMap v0.20.0 production frontend. Captured by scripts/capture-marketing.mjs using synthetic example documents, model responses and native IPC. No image generation or UI retouching. PNG to WebP conversion at quality 88. See docs/marketing-assets.md.",
+  "sourceCommit": "4d7035e444e9205f3043a5eb490a2ac93e217b26",
+  "locale": "zh-CN",
+  "width": 2160,
+  "height": 1350,
+  "createdAt": "2026-12-11T00:50:09Z",
+  "sha256": "ec3789ea663351c35fcbf3a79124746cd4f5fc3f5d75fe98fae3e0ad2f904b03"
 }

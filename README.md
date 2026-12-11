@@ -80,7 +80,7 @@ Model usage, including conversation compression, may incur provider charges. See
 
 ## Current release
 
-The top bar groups file and sharing actions into **File** and **Share** menus, and the view bar opens local files, the outline and the AI assistant. Wide Mermaid diagrams keep readable labels; drag one or view it fullscreen to see the rest. The interface follows one scale of weights, corners and colours, and the shared session header wraps its actions instead of squeezing the title. Browser and protocol suites ran for this release; no installed desktop package was opened before publication. [v0.20.0 verification](docs/releases/v0.20.0.md) · [20-writer performance measurements](docs/releases/v0.18.2.md).
+The top bar groups file and sharing actions into **File** and **Share** menus, and the view bar opens local files, the outline and the AI assistant. Wide Mermaid diagrams keep readable labels; drag one or view it fullscreen to see the rest. The interface follows one scale of weights, corners and colours, and the shared session header wraps its actions instead of squeezing the title. Browser and protocol suites ran for this release, and CI launched a Windows MSI built from the release branch to check sharing, invitations and room recovery. No macOS or Linux package was launched, and the sequence diagram canvas tests that already failed in v0.19.2 still fail. [v0.20.0 verification](docs/releases/v0.20.0.md) · [20-writer performance measurements](docs/releases/v0.18.2.md).
 
 ## Develop locally
 

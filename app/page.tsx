@@ -26,6 +26,7 @@ import {
   Eye,
   Scan,
   FileDown,
+  FilePlus2,
   FileText,
   Folder,
   FolderOpen,
@@ -468,18 +469,20 @@ function Home() {
     workbenchPendingRef.current = pending;
   }, []);
 
-  const confirmDocumentReplacement = useCallback(async () => {
+  const confirmDocumentReplacement = useCallback(async (creating: boolean) => {
     const documentPending = dirtyRef.current;
     const workbenchPending = workbenchPendingRef.current;
     if (!documentPending && !workbenchPending) return true;
     return askConfirmation({
       title: t("放弃未保存的修改？"),
-      message: documentPending && workbenchPending
-        ? t("当前文档和图表草稿都有尚未保存的修改。继续打开其他文档后，这些修改将无法恢复。")
-        : workbenchPending
-          ? t("当前图表草稿尚未应用到文档。继续打开其他文档后，这份草稿将无法恢复。")
-          : t("当前文档的修改尚未保存。继续打开其他文档后，这些修改将无法恢复。"),
-      confirmLabel: t("放弃并打开"),
+      message: creating
+        ? t("新建文档会丢弃当前未保存的修改。若要保留，请先保存当前文档。")
+        : documentPending && workbenchPending
+          ? t("当前文档和图表草稿都有尚未保存的修改。继续打开其他文档后，这些修改将无法恢复。")
+          : workbenchPending
+            ? t("当前图表草稿尚未应用到文档。继续打开其他文档后，这份草稿将无法恢复。")
+            : t("当前文档的修改尚未保存。继续打开其他文档后，这些修改将无法恢复。"),
+      confirmLabel: creating ? t("放弃并新建") : t("放弃并打开"),
       cancelLabel: t("继续编辑"),
       destructive: true,
     });
@@ -556,15 +559,30 @@ function Home() {
 
   const commitDocumentReplacement = useCallback(async (
     requestId: number,
-    document: ReplaceableDocument,
+    document: ReplaceableDocument | 'new',
     announcement?: string | false,
   ) => {
     if (requestId !== documentOpenRequestRef.current) return false;
-    if (!(await confirmDocumentReplacement())) return false;
+    if (!(await confirmDocumentReplacement(document === 'new'))) return false;
     if (requestId !== documentOpenRequestRef.current) return false;
-    applyLocalDocument(document, announcement);
+    if (document === 'new') {
+      applyLocalDocument({ path: null, name: t('未命名文档'), content: '' }, t('已新建空白文档'));
+      // In narrow windows the side panels cover the writing surface.
+      if (window.matchMedia('(max-width: 820px)').matches) {
+        setNavigationPanel(null);
+        setAssistantOpen(false);
+        setFocusAssistantOpen(false);
+      }
+      returnToDocument();
+    } else {
+      applyLocalDocument(document, announcement);
+    }
     return true;
   }, [applyLocalDocument, confirmDocumentReplacement]);
+
+  const newDocument = useCallback(() => {
+    void commitDocumentReplacement(++documentOpenRequestRef.current, 'new');
+  }, [commitDocumentReplacement]);
 
   const openFile = useCallback(async () => {
     const requestId = ++documentOpenRequestRef.current;
@@ -584,12 +602,16 @@ function Home() {
     const documentSession = documentSessionRef.current;
     const documentRevision = documentRevisionRef.current;
     const path = saveAs ? null : localPath;
-    const suggestedName = `${safeDocumentName(documentName)}.md`;
+    const suggestedName = `${safeDocumentName(documentName.trim() || t('未命名文档'))}.md`;
     try {
       const state = editorRef.current?.view?.state;
       const snapshot = state ? serializeDocument(state)
         : content === normalizeDocumentText(rawDocument) ? rawDocument : content;
-      const saved = await saveLocalMarkdown(path, suggestedName, snapshot, path ? savedContentRef.current : null);
+      const saved = await saveLocalMarkdown({
+        path, suggestedName, content: snapshot,
+        expectedContent: path ? savedContentRef.current : null,
+        pickerContext: path ? null : localPath ?? localWorkspace?.root ?? null,
+      });
       if (!saved) return;
       if (
         requestId !== saveRequestIdRef.current
@@ -619,7 +641,7 @@ function Home() {
       savePendingRef.current = false;
       setIsSaving(false);
     }
-  }, [content, documentName, localPath, rawDocument, showToast, updateDirtyState]);
+  }, [content, documentName, localPath, localWorkspace?.root, rawDocument, showToast, updateDirtyState]);
 
   const reloadDocument = useCallback(async () => {
     const path = documentPathRef.current;
@@ -635,17 +657,20 @@ function Home() {
     }))) return;
     const revision = documentRevisionRef.current;
     const workbenchSession = activeWorkbenchSessionRef.current;
-    if (requestId !== documentOpenRequestRef.current || session !== documentSessionRef.current) return;
+    // Save As can change the current path without starting a new editing session.
+    const current = () => requestId === documentOpenRequestRef.current
+      && session === documentSessionRef.current && path === documentPathRef.current;
+    if (!current()) return;
     try {
       const document = await readLocalMarkdown(path);
-      if (requestId !== documentOpenRequestRef.current || session !== documentSessionRef.current) return;
+      if (!current()) return;
       if (revision !== documentRevisionRef.current || workbenchSession !== activeWorkbenchSessionRef.current || savePendingRef.current) {
         showToast('info', t("载入期间文档已变化，请重新载入"));
         return;
       }
       applyLocalDocument(document, t("已重新载入 {0}", document.name));
     } catch (reason) {
-      if (session === documentSessionRef.current) showToast('error', uiMessage(typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t("文件读取失败，请重试")));
+      if (current()) showToast('error', uiMessage(typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t("文件读取失败，请重试")));
     }
   }, [applyLocalDocument, askConfirmation, showToast]);
 
@@ -747,12 +772,13 @@ function Home() {
         }
         return;
       }
-      if (key === 's' || (key === 'o' && !event.shiftKey)) {
+      if (key === 's' || ((key === 'o' || key === 'n') && !event.shiftKey)) {
         event.preventDefault();
-        // The workbench keeps its draft separate: ordinary Save still saves
-        // the main document, while Open/Save As must not switch its file.
+        // Only ordinary Save can run behind the diagram workbench.
         if (dialogs.length && !(workbenchOnly && key === 's' && !event.shiftKey)) return;
-        if (key === 's') void saveDocument(event.shiftKey);
+        if (event.isComposing || event.keyCode === 229 || event.repeat) return;
+        if (key === 'n') newDocument();
+        else if (key === 's') void saveDocument(event.shiftKey);
         else void openFile();
         return;
       }
@@ -776,7 +802,7 @@ function Home() {
       window.removeEventListener('cut', guardNativeEditorInput, true);
       window.removeEventListener('keydown', handleShortcut);
     };
-  }, [openFile, saveDocument, viewMode]);
+  }, [newDocument, openFile, saveDocument, viewMode]);
 
   useEffect(() => {
     let active = true;
@@ -1440,6 +1466,7 @@ function Home() {
           </select>
           <div className="header-model-switcher"><ModelSwitcher settings={modelProfiles} disabled={modelsLoading || modelsSaving || settingsOpen} onSelect={(id) => void switchModel(id)} onManage={() => setSettingsOpen(true)} /></div>
           <HeaderMenu className="file-menu" label={t('文件')} icon={<FolderOpen size={15} aria-hidden="true" />} items={[
+            { id: 'new-document', label: t('新建文档'), icon: <FilePlus2 size={15} aria-hidden="true" />, shortcut: '⌘/Ctrl N', onSelect: newDocument },
             { id: 'open-file', label: t('打开文件'), icon: <FolderOpen size={15} aria-hidden="true" />, shortcut: '⌘/Ctrl O', onSelect: () => void openFile() },
             { id: 'open-folder', label: t('打开文件夹'), icon: <Folder size={15} aria-hidden="true" />, onSelect: () => void openFolder() },
             { id: 'save-as', label: t('另存为'), icon: <FileDown size={15} aria-hidden="true" />, shortcut: '⌘/Ctrl Shift S', disabled: isSaving, onSelect: () => void saveDocument(true) },
@@ -1483,7 +1510,7 @@ function Home() {
       <section className={`workspace ${assistantVisible ? 'with-assistant' : ''} ${navigationPanel && !focusMode ? 'with-files' : ''}`}>
 
         {fileExplorerOpen && <FileExplorer key={localWorkspace?.root ?? 'empty'} workspace={localWorkspace} activePath={localPath}
-          onOpen={entry => void openWorkspaceFile(entry)} onChooseFolder={() => void openFolder()} onClose={() => setNavigationPanel(null)} />}
+          onNewDocument={newDocument} onOpen={entry => void openWorkspaceFile(entry)} onChooseFolder={() => void openFolder()} onClose={() => setNavigationPanel(null)} />}
 
         {outlineOpen && <DocumentOutline key={documentSessionRef.current} markdown={previewContent}
           activeLine={viewMode === 'preview' ? previewOutlineLine : cursorLine}

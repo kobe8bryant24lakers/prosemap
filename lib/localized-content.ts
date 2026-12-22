@@ -45,7 +45,7 @@ flowchart LR
 ## Get started
 
 - Open the **AI assistant** from the view bar. Select a passage to edit or ask about it.
-- Open a Markdown file or a folder in the desktop app.
+- Choose **File → New document** to start writing, or open a local file or folder. Use **File → Save as** to save a copy.
 - Choose **Edit canvas** on a diagram to drag, resize, and edit it.
 - Use **Document Q&A** for questions and summaries. Review editing suggestions before accepting or rejecting them.
 - Switch between **English** and **简体中文** in the top bar or settings.

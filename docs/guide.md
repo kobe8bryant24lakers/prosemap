@@ -5,7 +5,11 @@ For an introduction and downloads, see the [README](../README.md).
 
 ## Files, sharing and the view bar
 
-**File** in the top bar holds **Open file** (`Cmd/Ctrl+O`), **Open folder**, **Save as** (`Cmd/Ctrl+Shift+S`) and, once the document has a file on disk, **Reload from disk**. **Save** (`Cmd/Ctrl+S`) stays a separate button. **Share** holds **Share this document** and **Join shared document**; while a shared room runs in the background, **Return to shared document** takes its place. **Settings** is the last button in the top bar. In a narrow window, File and Share show only their icons.
+Choose **File → New document** (`Cmd/Ctrl+N`) or right-click empty space in the **Local files** list and choose **New document**. If the current document has unsaved edits, choose **Keep editing** to go back and save them, or **Discard and create** to start with a blank document.
+
+**Save** (`Cmd/Ctrl+S`) opens the system file picker the first time you save. It starts in the open workspace folder when available. **File → Save as** (`Cmd/Ctrl+Shift+S`) lets you choose another name or location. After saving a copy, subsequent saves update the copy. Cancelling leaves the current document and its edits intact. Only the Markdown file is saved. If you change folders, move or copy any linked images and attachments separately to keep relative links working.
+
+The **File** menu also holds **Open file** (`Cmd/Ctrl+O`), **Open folder** and, once the document has a file on disk, **Reload from disk**. **Share** holds **Share this document** and **Join shared document**. While a shared room runs in the background, **Return to shared document** takes its place. **Settings** is the last button in the top bar. In a narrow window, File and Share show only their icons.
 
 The view bar opens **Local files**, **Outline** and **AI assistant**, switches between **Editor only**, **Preview only** and **Side by side**, and enters focus mode. A wide Mermaid diagram in the preview keeps its labels readable instead of shrinking to fit the column, while staying within 60% of the window height: drag it to see the rest, or view it fullscreen.
 

@@ -24,6 +24,7 @@ function shortcutHarness(dialogs = []) {
   const calls = [];
   const handle = loadHandler('../app/page.tsx', 'handleShortcut', {
     document: { querySelectorAll: () => dialogs },
+    newDocument: () => calls.push(['new']),
     saveDocument: (saveAs) => calls.push(['save', saveAs]),
     openFile: () => calls.push(['open']),
     setAssistantAction: (action) => calls.push(['assistant', action]),
@@ -46,19 +47,21 @@ const dialog = (workbench = false, inert = false) => ({
   closest: () => inert ? {} : null,
 });
 
-test('file shortcuts dispatch Save, Save As and Open for both platform modifiers', () => {
+test('file shortcuts dispatch New, Save, Save As and Open for both platform modifiers', () => {
   for (const modifier of [{ metaKey: true, ctrlKey: false }, { metaKey: false, ctrlKey: true }]) {
     const { calls, press } = shortcutHarness();
+    assert.equal(press('n', modifier).defaultPrevented, true);
     assert.equal(press('s', modifier).defaultPrevented, true);
     assert.equal(press('S', { ...modifier, shiftKey: true }).defaultPrevented, true);
     assert.equal(press('o', modifier).defaultPrevented, true);
-    assert.deepEqual(calls, [['save', false], ['save', true], ['open']]);
+    assert.deepEqual(calls, [['new'], ['save', false], ['save', true], ['open']]);
   }
 });
 
 test('workbench permits ordinary main-document Save but blocks file replacement shortcuts', () => {
   const { calls, press } = shortcutHarness([dialog(true)]);
   press('s');
+  assert.equal(press('n').defaultPrevented, true);
   assert.equal(press('S', { shiftKey: true }).defaultPrevented, true);
   assert.equal(press('o').defaultPrevented, true);
   press('M', { shiftKey: true });
@@ -68,7 +71,7 @@ test('workbench permits ordinary main-document Save but blocks file replacement 
 test('other, nested and suspended modals block all background file shortcuts', () => {
   for (const dialogs of [[dialog()], [dialog(true), dialog()], [dialog(true, true)]]) {
     const { calls, press } = shortcutHarness(dialogs);
-    for (const [key, options] of [['s', {}], ['S', { shiftKey: true }], ['o', {}]]) {
+    for (const [key, options] of [['n', {}], ['s', {}], ['S', { shiftKey: true }], ['o', {}]]) {
       assert.equal(press(key, options).defaultPrevented, true);
     }
     assert.deepEqual(calls, []);
@@ -80,6 +83,11 @@ test('text input, consumed events and unrelated modifier combinations remain unt
   assert.equal(press('s', { metaKey: false }).defaultPrevented, false);
   assert.equal(press('s', { altKey: true }).defaultPrevented, false);
   assert.equal(press('O', { shiftKey: true }).defaultPrevented, false);
+  assert.equal(press('N', { shiftKey: true }).defaultPrevented, false);
+  assert.equal(press('n', { altKey: true }).defaultPrevented, false);
+  press('n', { repeat: true });
+  press('n', { isComposing: true });
+  press('n', { keyCode: 229 });
   press('s', { defaultPrevented: true });
   assert.deepEqual(calls, []);
 });

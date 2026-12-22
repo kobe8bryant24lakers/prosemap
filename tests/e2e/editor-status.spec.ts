@@ -17,6 +17,21 @@ test('status counts visible Unicode characters and updates without changing sour
   await expect(status).toContainText('24 chars');
 });
 
+test('status leaves image data out of the count while typing, undoing and starting a new document', async ({ page }) => {
+  await launchDocument(page, `![Figure](data:image/png;base64,${Buffer.alloc(3000, 'Synthetic pixels').toString('base64')})\n`);
+  const status = page.locator('.statusbar');
+  await expect(status).toContainText(/ 33\s+字/);
+  await page.locator('.cm-content').click();
+  await page.keyboard.press(`${mod}+End`);
+  await page.keyboard.insertText('中文 text');
+  await expect(status).toContainText(/ 39\s+字/);
+  await page.keyboard.press(`${mod}+z`);
+  await expect(status).toContainText(/ 33\s+字/);
+  await fileAction(page, '新建文档');
+  await page.getByRole('button', { name: '放弃并新建', exact: true }).click();
+  await expect(status).toContainText(/ 0\s+字/);
+});
+
 test('status follows the selection head in both directions and resets for another file', async ({ page }) => {
   await launchDocument(page, 'one\ntwo\nthree\nfour\n');
   const status = page.locator('.statusbar');

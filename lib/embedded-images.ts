@@ -14,6 +14,10 @@ export function isEmbeddedImage(source: string, shared = false) {
   return imageStart.test(source) && (!shared || /^data:image\/(?:png|jpe?g|gif|webp);/i.test(source));
 }
 
+export function withoutImageData(source: string) {
+  return source.replace(imageData, '$1');
+}
+
 export function liftEmbeddedImages(source: string) {
   const images: string[] = [];
   const ends: number[] = [];

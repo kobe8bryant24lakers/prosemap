@@ -47,7 +47,7 @@ for (const order of ['ABC', 'ACB', 'BAC', 'BCA', 'CAB', 'CBA']) {
     await expect(page.locator('.file-list button.active')).toHaveText(`SYNTHETIC_${last}.md`);
     expect(await savedSource(page)).toBe(body(last));
     expect(await page.evaluate(() => (window as any).__acceptance.saved.at(-1).path)).toBe(`/acceptance/SYNTHETIC_${last}.md`);
-    await expect(page.locator('.saved-state')).toContainText('已保存到本地');
+    await expect(page.locator('.saved-state')).toContainText('已保存');
   });
 }
 

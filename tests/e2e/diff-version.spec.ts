@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument, mod } from './helpers';
+import { launchDocument, mod, setLanguage } from './helpers';
 
 const compact = '{"synthetic":true,"value":1}';
 const formatted = '{\n  "synthetic": true,\n  "value": 1\n}';
@@ -43,7 +43,7 @@ export async function formatCode(source, language) {
   await page.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
   await page.getByRole('button', { name: '安全保存', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  if (en) await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+  if (en) await setLanguage(page, 'en');
 }
 
 async function generate(page: Page, selected: boolean, en: boolean) {

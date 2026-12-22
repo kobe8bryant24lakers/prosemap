@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { parseMermaidVisualSource } from '../../lib/mermaid-workbench';
-import { launchDocument } from './helpers';
+import { launchDocument, setLanguage } from './helpers';
 
 // Synthetic user labels deliberately match UI translations. Only [*] labels
 // belong to the interface; ordinary state names and source must stay verbatim.
@@ -8,8 +8,8 @@ const source = 'stateDiagram-v2\n  direction LR\n  state "开始" as A\n  state 
 
 test('state pseudonode display and accessibility labels follow locale without translating user content', async ({ page }) => {
   await launchDocument(page, `# Synthetic state locale\n\n\`\`\`mermaid\n${source}\n\`\`\`\n`, 'synthetic-state-locale.md');
-  for (const locale of ['en', 'zh-CN', 'en']) {
-    await page.locator('.language-switcher').selectOption(locale);
+  for (const locale of ['en', 'zh-CN', 'en'] as const) {
+    await setLanguage(page, locale);
     const english = locale === 'en';
     await page.getByRole('button', { name: english ? 'Edit diagram on the visual canvas' : '在可视化画布中编辑图表', exact: true }).click();
     await page.locator('.canvas-fit-button').click();
@@ -42,11 +42,11 @@ test('state pseudonode display and accessibility labels follow locale without tr
 // All four literal user labels must remain authored content in either locale.
 const conversionSource = 'stateDiagram-v2\n  direction LR\n  state "开始" as A\n  state "结束" as B\n  state "Start" as C\n  state "End" as D\n  state "Synthetic existing State8" as State8\n  [*] --> A: synthetic enter\n  A --> B\n  B --> C\n  C --> D\n  D --> [*]: synthetic exit';
 
-for (const locale of ['en', 'zh-CN']) for (const role of ['start', 'end']) {
+for (const locale of ['en', 'zh-CN'] as const) for (const role of ['start', 'end']) {
   test(`${locale}: converting imported ${role} localizes only its new ordinary default name`, async ({ page }) => {
     const markdown = `# Synthetic state conversion locale\n\n\`\`\`mermaid\n${conversionSource}\n\`\`\`\n`;
     await launchDocument(page, markdown, 'synthetic-state-conversion-locale.md');
-    await page.locator('.language-switcher').selectOption(locale);
+    await setLanguage(page, locale);
     const english = locale === 'en';
     const name = role === 'start' ? english ? 'Start' : '开始' : english ? 'End' : '结束';
     const ordinaryLabels = [['A', '开始'], ['B', '结束'], ['C', 'Start'], ['D', 'End']];
@@ -107,7 +107,7 @@ for (const locale of ['en', 'zh-CN']) for (const role of ['start', 'end']) {
 
     // Once converted, its default is ordinary authored text and must not change
     // with the UI locale. The remaining pseudostate still follows that locale.
-    await page.locator('.language-switcher').selectOption(english ? 'zh-CN' : 'en');
+    await setLanguage(page, english ? 'zh-CN' : 'en');
     await page.getByRole('button', { name: english ? '在可视化画布中编辑图表' : 'Edit diagram on the visual canvas', exact: true }).click();
     await page.locator('.canvas-fit-button').click();
     await expect(node('State9').locator('.canvas-node-title')).toHaveText(name);

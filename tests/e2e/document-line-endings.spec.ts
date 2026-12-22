@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument, openDiagram, savedSource, mod, fileAction } from './helpers';
+import { fileAction, launchDocument, mod, openDiagram, savedSource, setLanguage, setView } from './helpers';
 
 const lines = ['# 中文🧭', '', '```mermaid', 'graph LR', '  A[第一幅] --> B[不改]', '```', '', '- 列表', '',
   '  ```mermaid', '  graph LR', '    %% 原注释 --> 保留', '    A[入口]  -->|路线| B([处理])', '  ```', '', '尾文不变'];
@@ -18,12 +18,12 @@ for (const endings of [['CRLF', ['\r\n']], ['CR', ['\r']], ['mixed', ['\r\n', '\
     await expect(page.locator('.mermaid-workbench')).toHaveCount(0);
     const expected = original.replace('A[入口]', 'A["分支 --> 下一步"]');
     expect(await savedSource(page)).toBe(expected);
-    await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
-    await page.getByRole('combobox', { name: 'Interface language', exact: true }).selectOption('zh-CN');
+    await setLanguage(page, 'en');
+    await setLanguage(page, 'zh-CN');
     expect(await savedSource(page)).toBe(expected);
-    await page.getByRole('button', { name: '纯预览', exact: true }).click();
+    await setView(page, 'read');
     await expect(page.locator('.preview-pane .mermaid-svg svg')).toHaveCount(2);
-    await page.getByRole('button', { name: '纯编辑', exact: true }).click();
+    await setView(page, 'write');
     await page.getByRole('button', { name: '撤销', exact: true }).click();
     expect(await savedSource(page)).toBe(original);
     await page.getByRole('button', { name: '重做', exact: true }).click();

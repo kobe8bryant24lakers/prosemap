@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fileAction } from './helpers';
+import { fileAction, setLanguage } from './helpers';
 
 const encodingError = '仅支持 UTF-8 编码的 Markdown 文件';
 const recovery = { path: '/acceptance/SYNTHETIC_startup_recovery.md', name: 'SYNTHETIC_startup_recovery.md', content: '# SYNTHETIC startup recovery\n\nSynthetic local document only.\n' };
@@ -35,7 +35,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
     const current = page.getByRole('textbox', { name: locale === 'en' ? 'Document name' : '文档名称', exact: true });
     await expect(current).toHaveValue(locale === 'en' ? 'Welcome to ProseMap' : 'ProseMap 入门');
     const before = await page.locator('.cm-content').evaluate(el => (el as any).cmTile.root.view.state.doc.toString());
-    await page.getByRole('combobox', { name: locale === 'en' ? 'Interface language' : '界面语言', exact: true }).selectOption(locale === 'en' ? 'zh-CN' : 'en');
+    await setLanguage(page, locale === 'en' ? 'zh-CN' : 'en');
     await expect(page.locator('.toast')).toHaveText(locale === 'en' ? encodingError : 'Markdown files must use UTF-8 encoding');
     expect(await page.locator('.cm-content').evaluate(el => (el as any).cmTile.root.view.state.doc.toString())).toBe(before);
     await fileAction(page, locale === 'en' ? '打开文件' : 'Open file');

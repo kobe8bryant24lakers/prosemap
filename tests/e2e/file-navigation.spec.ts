@@ -1,16 +1,16 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument, savedSource, fileAction } from './helpers';
+import { fileAction, launchDocument, nameInSavePicker, savedSource, setLanguage, showSidebar } from './helpers';
 
 const source = '# Synthetic workspace file\n\nOriginal content.\n';
 
 test('saving into the open workspace adds and highlights the file without duplicates', async ({ page }) => {
   await launchDocument(page, source);
   await fileAction(page, '打开文件夹');
-  await page.getByRole('button', { name: '关闭文件列表', exact: true }).click();
-  await page.getByRole('textbox', { name: '文档名称', exact: true }).fill('new-copy');
+  await showSidebar(page, false);
+  await nameInSavePicker(page, 'new-copy.md');
   await fileAction(page, '另存为');
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('new-copy');
-  await page.getByRole('button', { name: '本地文件', exact: true }).click();
+  await showSidebar(page);
   const files = page.locator('.file-list');
   await expect(files.getByRole('button', { name: 'new-copy.md', exact: true })).toHaveClass('active');
   expect(await savedSource(page)).toBe(source);
@@ -22,7 +22,7 @@ test('saving into the open workspace adds and highlights the file without duplic
   expect(await savedSource(page)).toBe(source);
 
   await page.evaluate(() => { (window as any).__acceptance.cancelSave = true; });
-  await page.getByRole('textbox', { name: '文档名称', exact: true }).fill('cancelled');
+  await nameInSavePicker(page, 'cancelled.md');
   const savesBeforeCancel = await page.evaluate(() => (window as any).__acceptance.calls.filter((call: any) => call.command === 'save_local_markdown').length);
   await fileAction(page, '另存为');
   await expect.poll(() => page.evaluate(() => (window as any).__acceptance.calls.filter((call: any) => call.command === 'save_local_markdown').length)).toBe(savesBeforeCancel + 1);
@@ -45,7 +45,7 @@ test('a save finishing after the workspace changes cannot add a file to the wron
       return invoke(command, args);
     };
   });
-  await page.getByRole('textbox', { name: '文档名称', exact: true }).fill('late-copy');
+  await nameInSavePicker(page, 'late-copy.md');
   await fileAction(page, '另存为');
   await expect.poll(() => page.evaluate(() => typeof (window as any).finishWorkspaceSave)).toBe('function');
   await fileAction(page, '打开文件夹');
@@ -79,9 +79,9 @@ test('native string errors retain the file rejection reason and retranslate with
     if (entry === '打开文件') await fileAction(page, entry);
     else await page.getByRole('button', { name: entry, exact: true }).click();
     await expect(page.locator('.toast')).toHaveText(zh);
-    await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+    await setLanguage(page, 'en');
     await expect(page.locator('.toast')).toHaveText(en);
-    await page.getByRole('combobox', { name: 'Interface language', exact: true }).selectOption('zh-CN');
+    await setLanguage(page, 'zh-CN');
     await expect(page.locator('.toast')).toHaveText(zh);
     expect(await savedSource(page)).toBe(source);
     await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('acceptance');

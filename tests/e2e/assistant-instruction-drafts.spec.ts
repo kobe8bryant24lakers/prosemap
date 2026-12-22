@@ -4,12 +4,11 @@ import { launchDocument, mod, savedSource, fileAction } from './helpers';
 // Synthetic documents and an IPC boundary only; no credentials or network service.
 const original = 'SYNTHETIC TARGET A\nSYNTHETIC TARGET B\n';
 const actions = [
-  { id: 'polish', label: '润色表达', entry: '润色' },
-  { id: 'continue', label: '智能续写', entry: '续写' },
-  { id: 'summarize', label: '提炼总结', entry: '总结' },
-  // With the editor visible, a custom instruction is chosen in the open assistant.
-  { id: 'custom', label: '自定义指令', entry: null },
-  { id: 'mermaid', label: 'Mermaid 智能绘图', entry: '智能绘图' },
+  { id: 'polish', label: '润色表达' },
+  { id: 'continue', label: '智能续写' },
+  { id: 'summarize', label: '提炼总结' },
+  { id: 'custom', label: '自定义指令' },
+  { id: 'mermaid', label: 'Mermaid 智能绘图' },
 ] as const;
 type Action = typeof actions[number];
 const panel = (page: Page) => page.locator('.assistant-panel');
@@ -48,13 +47,8 @@ async function choose(page: Page, action: Action) {
 }
 
 async function openAction(page: Page, action: Action) {
-  // An open panel narrows the editor and hides its action row; choose in the panel.
-  if (await panel(page).isVisible()) await choose(page, action);
-  else if (action.entry) await page.getByRole('button', { name: action.entry, exact: true }).click();
-  else {
-    await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
-    await choose(page, action);
-  }
+  if (!await panel(page).isVisible()) await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+  await choose(page, action);
   await expect(panel(page).locator('.compose-context')).toContainText(action.label);
 }
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { draftSource, editorSource, launchDocument, openDiagram, savedSource, showCanvas } from './helpers';
+import { draftSource, editorSource, formatAction, launchDocument, openDiagram, savedSource, showCanvas } from './helpers';
 
 const sequence = 'sequenceDiagram\n  participant A as Synthetic A\n  participant B as Synthetic B\n  A->>B: Synthetic first\n  loop Synthetic loop\n    A->>B: Synthetic second\n    %% SYNTHETIC preserved\n    B-->>A: Synthetic third\n  end\n  B-->>A: Synthetic last';
 const markdown = (s: string) => `# SYNTHETIC queued polish\n\n\`\`\`mermaid\n${s}\n\`\`\`\n\n${'Synthetic body paragraph.\n\n'.repeat(80)}`;
@@ -16,18 +16,18 @@ for (const [name, from, to] of [['single', 0, 5], ['multi reverse', 16, 0], ['li
       const view = (el as any).cmTile.root.view;
       return { anchor: view.state.selection.main.anchor, head: view.state.selection.main.head };
     });
-    await page.getByRole('button', { name: '增加缩进', exact: true }).click();
+    await formatAction(page, '增加缩进');
     const expected = name === 'multi reverse' ? '  alpha\n  beta\n  gamma\n' : '  alpha\nbeta\ngamma\n';
     expect(await editorSource(page)).toBe(expected);
     await expect(page.locator('.cm-content')).toBeFocused();
     expect(await selection()).toEqual(name === 'multi reverse' ? { anchor: 22, head: 2 } : { anchor: 2, head: to + 2 });
-    await page.getByRole('button', { name: '减少缩进', exact: true }).click();
+    await formatAction(page, '减少缩进');
     expect(await editorSource(page)).toBe(source);
     await page.getByRole('button', { name: '撤销', exact: true }).click();
     expect(await editorSource(page)).toBe(expected);
     await page.getByRole('button', { name: '重做', exact: true }).click();
     expect(await editorSource(page)).toBe(source);
-    await page.getByRole('button', { name: '减少缩进', exact: true }).click();
+    await formatAction(page, '减少缩进');
     expect(await editorSource(page)).toBe(source);
   });
 }

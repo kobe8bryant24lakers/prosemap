@@ -1,11 +1,32 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { english } from '../lib/translations.ts';
-import { getLocale, setLocale, readSavedLocale, LOCALE_STORAGE_KEY, subscribeLocale, translate, t, uiMessage } from '../lib/i18n.ts';
+import { firstLocale, getLocale, setLocale, readSavedLocale, LOCALE_STORAGE_KEY, subscribeLocale, translate, t, uiMessage } from '../lib/i18n.ts';
 import { initialDocument, templateSource } from '../lib/localized-content.ts';
 import { MERMAID_TEMPLATES, parseMermaidVisualSource } from '../lib/mermaid-workbench.ts';
 
-test('English is the default; language choices persist and notify subscribers', () => {
+test('a first launch follows the system language, and a saved choice always wins', () => {
+  for (const system of ['zh-CN', 'zh-TW', 'zh', 'zh-Hans-CN', 'ZH-cn']) assert.equal(firstLocale(null, system), 'zh-CN', system);
+  for (const system of ['en-US', 'fr-FR', 'ja', 'zha', '', undefined]) assert.equal(firstLocale(null, system), 'en', String(system));
+  assert.equal(firstLocale('en', 'zh-CN'), 'en');
+  assert.equal(firstLocale('zh-CN', 'en-US'), 'zh-CN');
+  assert.equal(firstLocale('invalid', 'zh-CN'), 'zh-CN');
+});
+
+test('reading the language never saves one', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const saved = [];
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: (...entry) => saved.push(entry) } });
+  try {
+    readSavedLocale();
+    assert.deepEqual(saved, []);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
+    else delete globalThis.localStorage;
+  }
+});
+
+test('without a system language English is the default; language choices persist and notify subscribers', () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const values = new Map();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) } });

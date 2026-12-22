@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { editorSource, launchDocument, mod, savedSource, fileAction } from './helpers';
+import { editorSource, fileAction, launchDocument, mod, setLanguage, setView } from './helpers';
 
 const draft = '# Synthetic writing session\n\nA paragraph to revise.\n';
 
@@ -27,7 +27,12 @@ test('focus writing retains the selection, file filter, AI draft, save and undo 
   await expect(page.locator('.assistant-panel')).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('prosemap.viewMode'))).toBe('split');
   await page.keyboard.insertText('# Revised synthetic title');
-  expect(await savedSource(page)).toBe(draft.replace('# Synthetic writing session', '# Revised synthetic title'));
+  await page.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(page.locator('.saved-state')).toHaveText('已保存');
+  expect(await page.evaluate(() => (window as any).__acceptance.saved.at(-1).content)).toBe(draft.replace('# Synthetic writing session', '# Revised synthetic title'));
+  await expect(editor).toBeFocused();
+  // Within 100ms of typing, the editor uses Escape to cancel its pending completion.
+  await page.waitForTimeout(250);
   await page.keyboard.press('Escape');
   await expect(enter).toBeFocused();
   await expect(page.locator('.preview-pane')).toBeVisible();
@@ -39,9 +44,9 @@ test('focus writing retains the selection, file filter, AI draft, save and undo 
 
 test('focus reading keeps a narrow preview usable and restores its original layout', async ({ page }) => {
   await launchDocument(page, draft.repeat(40), 'synthetic-reading.md');
-  await page.getByRole('combobox', { name: '界面语言' }).selectOption('en');
+  await setLanguage(page, 'en');
   await page.setViewportSize({ width: 390, height: 740 });
-  await page.locator('.view-mode-switch button').nth(1).click();
+  await setView(page, 'read');
   const preview = page.locator('.preview-scroll');
   const moveToLine = (line: number) => preview.locator(`[data-source-line="${line}"]`).evaluate(node => {
     const scroll = node.closest('.preview-scroll')!;
@@ -58,7 +63,7 @@ test('focus reading keeps a narrow preview usable and restores its original layo
   await expect(preview).toBeFocused();
   await expect(preview).toBeInViewport({ ratio: 0.95 });
   await expect(page.locator('.cm-content')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport();
+  await expect(page.locator('.saved-state')).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await expect.poll(readingLine).toBe(61);
   await moveToLine(76);
@@ -66,14 +71,14 @@ test('focus reading keeps a narrow preview usable and restores its original layo
   await page.getByRole('button', { name: 'Exit focus', exact: true }).click();
   await expect(enter).toBeFocused();
   await expect.poll(readingLine).toBe(76);
-  await expect(page.locator('.view-mode-switch button').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.view-mode-switch').getByRole('button', { name: 'Read', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(await editorSource(page)).toBe(draft.repeat(40));
 });
 
 test('focus writing keeps a multiline selection inside the editor as the column narrows', async ({ page }) => {
   const source = ('Synthetic wrapping paragraph. '.repeat(25) + '\n\n').repeat(30);
   await launchDocument(page, source);
-  await page.getByRole('button', { name: '纯编辑', exact: true }).click();
+  await setView(page, 'write');
   await page.locator('.cm-content').press(`${mod}+a`);
   await page.getByRole('button', { name: '专注写作', exact: true }).click();
   const scroller = page.locator('.editor-surface .cm-scroller');
@@ -93,7 +98,7 @@ test('focus reading scrolls a wide table without moving the reading column', asy
   const headers = Array.from({ length: 40 }, (_, i) => `Column ${i + 1}`);
   const table = [headers, headers.map(() => '---'), headers].map(row => '| ' + row.join(' | ') + ' |').join('\n');
   await launchDocument(page, '# Synthetic wide table\n\n' + table + '\n\n' + draft.repeat(30));
-  await page.getByRole('button', { name: '纯预览', exact: true }).click();
+  await setView(page, 'read');
   await page.getByRole('button', { name: '专注阅读', exact: true }).click();
   const preview = page.locator('.preview-scroll');
   const tableScroll = preview.getByRole('group', { name: '表格' });
@@ -125,11 +130,11 @@ test('a search or IME Escape is handled before leaving focus writing', async ({ 
 test('a narrow editor keeps history and search visible and formats the existing selection on demand', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 600 });
   await launchDocument(page, draft);
-  const more = page.getByRole('button', { name: '格式', exact: true });
-  const bold = page.getByRole('button', { name: '粗体', exact: true });
+  const more = page.getByRole('button', { name: '更多格式', exact: true });
+  const quote = page.getByRole('button', { name: '引用', exact: true });
   const undo = page.getByRole('button', { name: '撤销', exact: true });
   await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await expect(bold).toBeHidden();
+  await expect(quote).toBeHidden();
   for (const command of [undo, page.getByRole('button', { name: '重做', exact: true }), page.getByRole('button', { name: '查找与替换', exact: true })]) {
     await expect(command).toBeInViewport();
     expect(Math.abs((await command.boundingBox())!.y - (await more.boundingBox())!.y)).toBeLessThan(4);
@@ -139,30 +144,27 @@ test('a narrow editor keeps history and search visible and formats the existing 
   await page.keyboard.press('Shift+End');
   await more.click();
   await expect(more).toHaveAttribute('aria-expanded', 'true');
-  await bold.click();
-  await expect.poll(() => editorSource(page)).toBe(draft.replace('# Synthetic writing session', '**# Synthetic writing session**'));
-  await more.click();
+  await quote.click();
+  await expect.poll(() => editorSource(page)).toBe(draft.replace('# Synthetic writing session', '> # Synthetic writing session'));
   await undo.click();
   await expect.poll(() => editorSource(page)).toBe(draft);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(bold).toBeInViewport();
-  await expect(more).toBeHidden();
+  await expect(quote).toBeInViewport();
 });
 
 test('a narrow editor can open its assistant and diagram canvas without switching views', async ({ page }) => {
   await launchDocument(page, draft);
   await page.setViewportSize({ width: 375, height: 740 });
-  await page.getByRole('button', { name: '纯编辑', exact: true }).click();
+  await setView(page, 'write');
   const assistant = page.getByRole('button', { name: 'AI 文字助手', exact: true });
   await expect(assistant).toBeInViewport();
   await assistant.click();
   await expect(page.locator('.assistant-compose textarea')).toBeInViewport();
   await page.getByRole('button', { name: '关闭 AI 助手', exact: true }).click();
-  await page.getByRole('button', { name: '格式', exact: true }).click();
   await page.getByRole('button', { name: '新建图表', exact: true }).click();
   await expect(page.locator('.mermaid-workbench')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.mermaid-workbench')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '纯编辑', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '编辑', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(await editorSource(page)).toBe(draft);
 });

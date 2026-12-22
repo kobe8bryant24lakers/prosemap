@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorSource, launchDocument } from './helpers';
+import { editorSource, launchDocument, setLanguage } from './helpers';
 
 // Synthetic project content and credentials. The native IPC boundary is mocked;
 // these tests do not establish native folder access or live-provider acceptance.
@@ -57,7 +57,7 @@ async function setup(page: Page) {
       return invoke(command, args);
     };
   });
-  await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+  await setLanguage(page, 'en');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const settings = page.getByRole('dialog');
   await settings.getByLabel('API endpoint', { exact: true }).fill('http://127.0.0.1:1/v1');

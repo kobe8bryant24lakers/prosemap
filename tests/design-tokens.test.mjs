@@ -102,7 +102,7 @@ const luminance = hex => {
 const contrast = (a, b) => { const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (high + 0.05) / (low + 0.05); };
 const on = (name, ...surfaces) => surfaces.map(surface => [name, surface]);
 const textPairs = [
-  ...on('ink', 'page', 'bar', 'side', 'raised', 'tint', 'accent-soft', 'ai-soft', 'sand', 'sand-strong', 'step', 'selection'), ...on('body', 'page', 'side', 'raised', 'tint', 'code'),
+  ...on('ink', 'page', 'bar', 'side', 'raised', 'tint', 'well', 'thumb', 'accent-soft', 'ai-soft', 'sand', 'sand-strong', 'step', 'selection'), ...on('body', 'page', 'side', 'raised', 'tint', 'code'),
   ...on('muted', 'page', 'bar', 'side', 'raised', 'tint', 'well', 'accent-soft', 'ai-soft'), ...on('faint', 'page', 'raised', 'tint', 'code'),
   ...on('accent', 'page', 'bar', 'side', 'raised', 'tint', 'accent-soft'), ...on('ai', 'page', 'bar', 'raised', 'well', 'ai-soft'), ...on('danger', 'page', 'raised', 'danger-soft'), ...on('success', 'page', 'raised'), ...on('sand-ink', 'page', 'raised', 'sand'),
   ['on-primary', 'primary'], ['on-primary', 'primary-hover'], ['on-accent', 'accent'], ['on-ai', 'ai'], ['on-danger', 'danger'], ['diff-add-ink', 'diff-add'], ['diff-remove-ink', 'diff-remove'],

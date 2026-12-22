@@ -26,14 +26,20 @@ test('canvas deletion restores focus before the selected controls unmount', () =
   assert.match(removal, /editorRef\.current\?\.focus\(\{ preventScroll: true \}\)/);
 });
 
-test('editor toolbar can wrap without compressing or hiding its actions', () => {
+test('formatting that leaves the bar is in More from the same width, and nothing is squeezed', () => {
   const css = read('../app/globals.css');
-  for (const selector of ['editor-header', 'format-actions', 'editor-ai-actions']) {
-    const rule = css.match(new RegExp(`\\.${selector} \\{([^}]+)\\}`))?.[1];
-    assert.match(rule, /flex-wrap: wrap/);
+  for (const group of ['insert', 'lists', 'text']) {
+    const leaves = css.match(new RegExp(`max-width: ([\\d.]+)px\\) \\{ \\.format-group\\[data-group="${group}"\\] \\{ display: none`))?.[1];
+    const listed = css.match(new RegExp(`min-width: ([\\d.]+)px\\) \\{ \\.header-menu-popover \\.folded-${group} \\{ display: none`))?.[1];
+    assert.equal((Number(leaves) + 0.1).toFixed(1), Number(listed).toFixed(1), group);
   }
-  for (const selector of ['format-actions', 'editor-ai-actions']) {
-    assert.match(css.match(new RegExp(`\\.${selector} button \\{([^}]+)\\}`))?.[1], /flex: none/);
-  }
-  assert.doesNotMatch(css, /\.format-actions button:nth-child\([^)]*\)\s*\{\s*display: none/);
+  assert.match(css.match(/\.format-group button[^{]*\{([^}]+)\}/)?.[1], /flex: none/);
+});
+
+test('the Mac and development windows keep the shared settings and add only the title bar', () => {
+  const window = (name) => JSON.parse(read(`../src-tauri/${name}.json`)).app.windows[0];
+  // A platform file replaces the whole window list, so its copy must not drift from the shared one.
+  for (const name of ['tauri.macos.conf', 'tauri.dev.conf']) assert.deepEqual({ ...window(name), title: '' }, {
+    ...window('tauri.conf'), title: '', titleBarStyle: 'Overlay', hiddenTitle: true, trafficLightPosition: { x: 20, y: 25 },
+  }, name);
 });

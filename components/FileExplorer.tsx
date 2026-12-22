@@ -12,7 +12,8 @@ type Props = {
   onNewDocument: () => void;
   onOpen: (entry: LocalFileEntry) => void;
   onChooseFolder: () => void;
-  onClose: () => void;
+  /** Given where this is a panel of its own. */
+  onClose?: () => void;
 };
 
 export default function FileExplorer({ workspace, activePath, onNewDocument, onOpen, onChooseFolder, onClose }: Props) {
@@ -64,7 +65,7 @@ export default function FileExplorer({ workspace, activePath, onNewDocument, onO
     <header>
       <FolderOpen size={17} aria-hidden="true" />
       <div><span>{t('本地文件夹')}</span><strong title={workspace?.root}>{workspace?.name ?? t('尚未打开文件夹')}</strong></div>
-      <button type="button" className="icon-button" onClick={onClose} aria-label={t('关闭文件列表')} title={t('关闭文件列表')}><X size={16} /></button>
+      {onClose && <button type="button" className="icon-button" onClick={onClose} aria-label={t('关闭文件列表')} title={t('关闭文件列表')}><X size={16} /></button>}
     </header>
     {workspace ? <>
       <div className="file-search">

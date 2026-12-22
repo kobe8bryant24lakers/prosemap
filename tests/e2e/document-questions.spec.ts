@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorSource, launchDocument, mod, savedSource, fileAction } from './helpers';
+import { editorSource, fileAction, launchDocument, mod, savedSource, setLanguage, setView } from './helpers';
 
 const original = '# Synthetic field trip\r\n\r\nDeparture is at nine.\r\n\r\nReturn is at six.\r\n';
 const normalized = original.replaceAll('\r\n', '\n');
@@ -35,7 +35,7 @@ async function setup(page: Page, configureModel = true) {
     await page.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
     await page.getByRole('button', { name: '安全保存', exact: true }).click();
   }
-  await page.getByRole('button', { name: '纯编辑', exact: true }).click();
+  await setView(page, 'write');
   await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
   await page.getByRole('button', { name: '文档问答', exact: true }).click();
 }
@@ -47,7 +47,7 @@ const close = (page: Page) => page.getByRole('button', { name: '关闭 AI 助手
 
 test('model setup keeps an English question and the answer identifies truncated references', async ({ page }) => {
   await setup(page, false);
-  await page.getByLabel('界面语言', { exact: true }).selectOption('en');
+  await setLanguage(page, 'en');
   const panel = page.locator('#writing-assistant');
   await panel.getByRole('button', { name: 'Summarize', exact: true }).click();
   await expect(field(page)).toHaveValue('Summarize the main points of this document.');
@@ -67,7 +67,7 @@ test('model setup keeps an English question and the answer identifies truncated 
   expect(request.prompt).toContain('Summarize the main points of this document.');
   expect(request.prompt).toContain('SYNTHETIC REFERENCE');
   expect(request.prompt).not.toContain('SYNTHETIC TAIL');
-  await page.getByLabel('Interface language', { exact: true }).selectOption('zh-CN');
+  await setLanguage(page, 'zh-CN');
   expect(await savedSource(page)).toBe(original);
 });
 

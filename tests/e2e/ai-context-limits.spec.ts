@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument, fileAction } from './helpers';
+import { fileAction, launchDocument, mod, setLanguage } from './helpers';
 
 const original = '# Synthetic context document\n\nSYNTHETIC BODY\n';
 function contexts(count: number) {
@@ -35,7 +35,7 @@ async function openContextPanel(page: Page) {
       return invoke(command, args);
     };
   });
-  await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+  await setLanguage(page, 'en');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const settings = page.getByRole('dialog');
   await settings.getByLabel('Model name', { exact: true }).fill('synthetic-model');
@@ -64,7 +64,7 @@ async function requestPrompt(page: Page) {
   return prompt;
 }
 async function expectDocumentUnchanged(page: Page) {
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.keyboard.press(`${mod}+s`);
   await expect.poll(() => page.evaluate(() => (window as any).__acceptance.saved.at(-1)?.content)).toBe(original);
 }
 
@@ -122,7 +122,7 @@ test('context native string errors keep their precise localized reason and exist
     await expect(page.locator('.toast.error')).not.toContainText('/synthetic-context/');
     await expect(panel.locator('.assistant-context-list')).toHaveText(before!);
   }
-  await page.getByRole('combobox', { name: 'Interface language', exact: true }).selectOption('zh-CN');
+  await setLanguage(page, 'zh-CN');
   await expect(page.locator('.toast.error')).toHaveText('上下文文件 synthetic-large.txt 不能超过 2 MB');
 });
 
@@ -173,7 +173,7 @@ for (const selectionError of ['', '一次最多选择 12 个上下文文件']) {
     });
     await expect(panel.locator('.assistant-context-list')).toHaveCount(0, { timeout: 1000 });
     await expect(page.locator('.toast')).toHaveText('Opened synthetic-next.md', { timeout: 1000 });
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.keyboard.press(`${mod}+s`);
     await expect.poll(() => page.evaluate(() => (window as any).__acceptance.saved.at(-1)?.content)).toBe(nextContent);
   });
 }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { launchDocument, savedSource } from './helpers';
+import { launchDocument, savedSource, showSidebar } from './helpers';
 
 const syntheticDocument = '# Synthetic fullscreen focus\n\n## Synthetic diagrams\n\n```mermaid\nflowchart LR\n  FirstA --> FirstB\n```\n\n```mermaid\nflowchart LR\n  SecondA --> SecondB\n```\n';
 
@@ -8,7 +8,7 @@ for (const method of ['backdrop', 'Escape', 'close button'] as const) {
     await launchDocument(page, syntheticDocument, 'synthetic-fullscreen-focus.md');
     const opener = page.getByRole('button', { name: '全屏查看图表', exact: true }).nth(1);
     await expect(opener).toBeEnabled();
-    await page.getByRole('button', { name: '大纲', exact: true }).click();
+    await showSidebar(page);
     const backgroundToggle = page.getByRole('button', { name: '收起 Synthetic fullscreen focus', exact: true });
     const backdropPoint = await backgroundToggle.evaluate(element => {
       const rect = element.getBoundingClientRect();

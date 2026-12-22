@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { launchDocument } from './helpers';
+import { launchDocument, setLanguage } from './helpers';
 
 const original = '# SYNTHETIC external open\n\n```mermaid\nflowchart TD\n  A["SYNTHETIC_A"] --> B["SYNTHETIC_B"]\n```\n';
 const encodingError = '仅支持 UTF-8 编码的 Markdown 文件';
@@ -7,7 +7,7 @@ const encodingError = '仅支持 UTF-8 编码的 Markdown 文件';
 for (const locale of ['zh-CN', 'en'] as const) {
   test(`external invalid file reports an error and preserves both drafts (${locale})`, async ({ page }) => {
     await launchDocument(page, original, 'SYNTHETIC_external.md');
-    if (locale === 'en') await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+    if (locale === 'en') await setLanguage(page, 'en');
     const dirty = original + '\nSYNTHETIC_UNSAVED\n';
     await page.locator('.cm-content').fill(dirty);
     await page.getByRole('button', { name: locale === 'en' ? 'Edit diagram on the visual canvas' : '在可视化画布中编辑图表', exact: true }).click();

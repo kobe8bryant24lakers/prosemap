@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fixture, launchDocument, savedSource } from './helpers';
+import { fixture, launchDocument, savedSource, setLanguage } from './helpers';
 
 const diagrams: { template: string; path: string }[] = JSON.parse(fixture('manifest.json')).files
   .filter((entry: { category: string }) => entry.category === 'editable-diagram');
@@ -104,7 +104,7 @@ for (const diagram of diagrams) {
 for (const english of [false, true]) {
   test(`${english ? 'en' : 'zh'}: overview is keyboard reachable and fits a narrow toolbar`, async ({ page }) => {
     await launchDocument(page, fixture(diagrams.find(d => d.template === 'gantt')!.path));
-    if (english) await page.getByRole('combobox', { name: '界面语言' }).selectOption('en');
+    if (english) await setLanguage(page, 'en');
     await page.getByRole('button', { name: english ? 'View diagram fullscreen' : '全屏查看图表', exact: true }).click();
     const overview = page.getByRole('button', { name: english ? 'Overview' : '一屏总览', exact: true });
     await expect(overview).toBeEnabled();

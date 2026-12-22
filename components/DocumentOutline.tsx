@@ -10,7 +10,8 @@ type Props = {
   markdown: string;
   activeLine: number;
   onNavigate: (heading: OutlineHeading) => void;
-  onClose: () => void;
+  /** Given where this is a panel of its own. */
+  onClose?: () => void;
 };
 
 export default function DocumentOutline({ markdown, activeLine, onNavigate, onClose }: Props) {
@@ -38,11 +39,11 @@ export default function DocumentOutline({ markdown, activeLine, onNavigate, onCl
     </li>;
   })}</ul>;
 
-  return <aside id="document-outline" className="file-explorer document-outline" aria-label={t('文档大纲')}>
+  return <aside id="document-outline" className="document-outline" aria-label={t('文档大纲')}>
     <header><ListTree size={17} /><div><span>{t('文档大纲')}</span></div>
-      <button type="button" className="icon-button" onClick={onClose} aria-label={t('收起大纲')} title={t('收起大纲')}><PanelLeftClose size={16} /></button>
+      {onClose && <button type="button" className="icon-button" onClick={onClose} aria-label={t('收起大纲')} title={t('收起大纲')}><PanelLeftClose size={16} /></button>}
     </header>
     {headings.length ? <nav className="outline-list" aria-label={t('章节导航')}>{renderHeadings(headings)}</nav>
-      : <p className="file-explorer-empty">{t('暂无标题。使用 Markdown 标题（# 至 ######）创建大纲。')}</p>}
+      : <p className="outline-empty">{t('暂无标题。使用 Markdown 标题（# 至 ######）创建大纲。')}</p>}
   </aside>;
 }

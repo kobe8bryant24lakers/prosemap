@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument, mod, savedSource, fileAction } from './helpers';
+import { fileAction, launchDocument, mod, savedSource, setLanguage, showSidebar } from './helpers';
 
 const source = '# Synthetic panel acceptance\n\n' + Array.from({ length: 100 }, (_, i) =>
   `## Section ${i + 1}\n\nSynthetic paragraph for independent scrolling.\n\n`).join('');
 
 async function visiblePanels(page: Page) {
-  return page.locator('.workspace > .file-explorer, .workspace > .editor-pane, .workspace > .preview-pane, .workspace > .assistant-panel').evaluateAll(elements =>
+  return page.locator('.workspace > .sidebar, .panes > .editor-pane, .panes > .preview-pane, .workspace > .assistant-panel').evaluateAll(elements =>
     elements.filter(element => getComputedStyle(element).display !== 'none').map(element => {
       const rect = element.getBoundingClientRect();
       return { name: element.className, x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
@@ -13,9 +13,9 @@ async function visiblePanels(page: Page) {
 }
 
 async function expectHeaderControlsReachable(page: Page) {
-  const controls = await page.locator('.topbar button:visible, .pane-header button:visible, .file-explorer > header button:visible, .assistant-header button:visible').evaluateAll(elements => elements.map(element => {
+  const controls = await page.locator('.topbar button:visible, .format-bar button:visible, .sidebar header button:visible, .assistant-header button:visible').evaluateAll(elements => elements.map(element => {
     const rect = element.getBoundingClientRect();
-    const panel = element.closest('.topbar, .editor-pane, .preview-pane, .file-explorer, .assistant-panel')!.getBoundingClientRect();
+    const panel = element.closest('.topbar, .editor-pane, .preview-pane, .sidebar, .assistant-panel')!.getBoundingClientRect();
     return {
       label: element.getAttribute('aria-label') ?? element.getAttribute('title') ?? element.textContent,
       insidePanel: rect.x >= panel.x && rect.right <= panel.right + 1 && rect.y >= panel.y && rect.bottom <= panel.bottom + 1,
@@ -46,14 +46,15 @@ for (const [width, height] of [[1440, 900], [1200, 800], [900, 600]]) {
         })) }) : original(command, args);
     });
     await fileAction(page, '打开文件夹');
-    await page.getByRole('button', { name: '关闭文件列表', exact: true }).click();
+    await expect(page.locator('.file-list')).toBeVisible();
+    await showSidebar(page, false);
 
     for (const [files, ai] of [[false, false], [true, false], [true, true], [false, true]]) {
-      if (await page.locator('.file-explorer').isVisible() !== files) await page.getByRole('button', { name: '本地文件', exact: true }).click();
+      await showSidebar(page, files);
       if (await page.locator('.assistant-panel').isVisible() !== ai) {
         await page.getByRole('button', { name: ai ? 'AI 文字助手' : '关闭 AI 助手', exact: true }).click();
       }
-      for (const view of ['纯编辑', '纯预览', '左编辑右预览']) {
+      for (const view of ['编辑', '阅读', '双栏']) {
         await page.getByRole('button', { name: view, exact: true }).click();
         const panels = await visiblePanels(page);
         for (const panel of panels) {
@@ -65,18 +66,19 @@ for (const [width, height] of [[1440, 900], [1200, 800], [900, 600]]) {
         for (let i = 0; i < panels.length; i++) for (let j = i + 1; j < panels.length; j++) {
           const a = panels[i], b = panels[j];
           const overlap = Math.min(a.right, b.right) - Math.max(a.x, b.x);
+          // Beside a split view in a small window, the assistant lies over the preview so the editor keeps its width.
+          if (width <= 1100 && view === '双栏' && a.name === 'preview-pane' && b.name.startsWith('assistant-panel')) continue;
           expect(overlap, `${view}: ${a.name} overlaps ${b.name}; files=${files}, ai=${ai}`).toBeLessThanOrEqual(1);
         }
-        const save = page.getByRole('button', { name: '保存', exact: true });
-        const box = (await save.boundingBox())!;
+        const box = (await page.locator('.saved-state').boundingBox())!;
         expect(box.x + box.width).toBeLessThanOrEqual(width);
-        if (files) await expect(page.getByRole('button', { name: '关闭文件列表', exact: true })).toBeInViewport();
+        await expect(page.getByRole('button', { name: '侧边栏', exact: true })).toBeInViewport();
         if (ai) await expect(page.getByRole('button', { name: '关闭 AI 助手', exact: true })).toBeInViewport();
         await expectHeaderControlsReachable(page);
-        await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+        await setLanguage(page, 'en');
         await expectHeaderControlsReachable(page);
-        if (files && ai && view === '左编辑右预览') await page.screenshot({ path: testInfo.outputPath('both-panels-en.png') });
-        await page.getByRole('combobox', { name: 'Interface language', exact: true }).selectOption('zh-CN');
+        if (files && ai && view === '双栏') await page.screenshot({ path: testInfo.outputPath('both-panels-en.png') });
+        await setLanguage(page, 'zh-CN');
       }
       if (files && ai) {
         const fileList = page.locator('.file-list');

@@ -292,9 +292,6 @@ test('model switching is synchronized across entry points, and a failed switch k
   const profiles = await page.evaluate(() => (window as any).__aiLifecycle.profiles.profiles.map((p: any) => ({ id: p.id, model: p.model })));
   await switcher.selectOption(profiles[1].id);
   await expect(switcher).toHaveValue(profiles[1].id);
-  const selectedValues = await page.locator('select[aria-label="切换模型"]').evaluateAll(nodes => nodes.map(n => (n as HTMLSelectElement).value));
-  expect(selectedValues.length).toBeGreaterThanOrEqual(2);
-  expect(selectedValues.every(id => id === profiles[1].id)).toBe(true);
   await page.evaluate(() => { (window as any).__aiLifecycle.switchError = 'SYNTHETIC model switch failure'; });
   await switcher.selectOption(profiles[0].id);
   await expect(page.locator('.toast.error')).toContainText('SYNTHETIC model switch failure');
@@ -303,4 +300,9 @@ test('model switching is synchronized across entry points, and a failed switch k
   expect(await page.evaluate(index => (window as any).__aiLifecycle.streams[index].request.model, index)).toBe(profiles[1].model);
   await finish(page, index); await expect(workbench.locator('.workbench-ai-status')).toHaveClass(/success/);
   expect(await draftSource(page)).toBe(generated); await unchangedDocument(page);
+  // The writing assistant offers the same model.
+  await page.getByRole('button', { name: '关闭图表工作台', exact: true }).click();
+  await page.getByRole('alertdialog').locator('.confirmation-submit').click();
+  await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+  await expect(page.locator('.assistant-panel').getByRole('combobox', { name: '切换模型', exact: true })).toHaveValue(profiles[1].id);
 });

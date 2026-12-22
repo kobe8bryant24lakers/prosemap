@@ -37,7 +37,7 @@ test('incomplete profiles remain identifiable while editing another profile and 
   await expect(dialog.locator('.profile-incomplete')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Save securely', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: 'Manage models', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(dialog.locator('.profile-incomplete')).toHaveCount(0);
   await expect(dialog.locator('.profile-list button')).toHaveCount(2);
 });
@@ -58,7 +58,7 @@ test('20 profile limit keeps each draft editable, hides synthetic keys and saves
   await expect(dialog.getByRole('button', { name: '添加模型', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: '安全保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: '管理模型', exact: true }).click();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   await expect(dialog.locator('.profile-list button')).toHaveCount(20);
   await dialog.locator('.profile-list button').filter({ hasText: 'synthetic-20' }).click();
   await expect(dialog.getByLabel('模型名称', { exact: true })).toHaveValue('synthetic-20');

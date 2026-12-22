@@ -26,7 +26,7 @@ async function expectOpaqueDialog(dialog: Locator) {
 
 test('model settings is visible before any entrance animation can advance', async ({ page }) => {
   await launchWithPausedAnimations(page);
-  await page.getByRole('button', { name: '管理模型', exact: true }).click();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
   await expectOpaqueDialog(dialog);
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
@@ -60,7 +60,7 @@ test('fullscreen diagram is visible with a suspended animation timeline', async 
 test('AI diff is visible with a suspended animation timeline and leaves the document intact', async ({ page }) => {
   await launchWithPausedAnimations(page);
   const editorBefore = await editorSource(page);
-  await page.getByRole('button', { name: '管理模型', exact: true }).click();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
   await page.getByLabel('API 密钥', { exact: true }).fill('synthetic-not-a-secret');
   await page.getByRole('button', { name: '安全保存', exact: true }).click();

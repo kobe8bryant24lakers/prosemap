@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument, savedSource, fileAction } from './helpers';
+import { fileAction, launchDocument, savedSource, setLanguage } from './helpers';
 
 const source = '# Synthetic workspace scan\n\nCurrent document stays intact.\n';
 
@@ -24,7 +24,7 @@ test('bounded workspace lists show count and both scan limits in either language
   await expect(status).toContainText('本次扫描达到 2,000 个文件上限，可能还有文件未显示。');
   await expect(status).toContainText('超过 12 层的子文件夹未扫描。');
   await expect(page.locator('.file-list button')).toHaveCount(2000);
-  await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+  await setLanguage(page, 'en');
   await expect(status).toContainText('Files listed: 2,000');
   await expect(status).toContainText('This scan reached the 2,000-file limit. Additional files may be omitted.');
   await expect(status).toContainText('Folders deeper than 12 levels were not scanned.');
@@ -38,7 +38,7 @@ test('bounded workspace lists show count and both scan limits in either language
   await fileAction(page, 'Open folder');
   await expect(status).toHaveText('Files listed: 0');
   await expect(page.locator('.file-explorer-empty')).toHaveText('No Markdown files in this folder.');
-  await page.getByRole('combobox', { name: 'Interface language', exact: true }).selectOption('zh-CN');
+  await setLanguage(page, 'zh-CN');
   expect(await savedSource(page)).toBe(source);
 });
 
@@ -53,6 +53,6 @@ test('an empty bounded scan does not claim that the entire folder has no Markdow
   await fileAction(page, '打开文件夹');
   await expect(page.locator('.file-explorer-empty')).toHaveText('扫描范围内没有 Markdown 文件。');
   await expect(page.locator('.file-scan-status')).toContainText('超过 12 层的子文件夹未扫描。');
-  await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+  await setLanguage(page, 'en');
   await expect(page.locator('.file-explorer-empty')).toHaveText('No Markdown files were found within the scan limits.');
 });

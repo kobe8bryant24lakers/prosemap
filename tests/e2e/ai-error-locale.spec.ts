@@ -68,7 +68,7 @@ for (const item of cases) {
     await expect(dialog.getByRole('button', { name: 'Accept and replace', exact: true })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Reject', exact: true }).click();
     // The UI helper uses the current locale's Save label separately.
-    await page.getByRole('button', { name: 'Manage models', exact: true }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await settings.getByRole('combobox', { name: 'Interface language', exact: true }).selectOption('zh-CN');
     await settings.getByRole('button', { name: '取消', exact: true }).click();
     expect(await savedSource(page)).toBe(original);

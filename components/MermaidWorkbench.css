@@ -1,9 +1,5 @@
 .mermaid-workbench-backdrop { z-index: 49; padding: 16px; }
 
-.editor-ai-actions .mermaid-workbench-quick { border: 1px solid var(--line); background: var(--page); color: var(--muted); }
-.diagram-workbench-chip { height: 28px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--page); color: var(--muted); font-size: var(--font-ui); font-weight: 600; }
-.diagram-workbench-chip:hover { border-color: var(--accent-line); color: var(--accent); }
-
 .mermaid-workbench {
   width: min(1240px, 100%);
   height: min(820px, calc(100dvh - 32px));

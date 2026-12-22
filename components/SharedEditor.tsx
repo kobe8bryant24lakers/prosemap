@@ -3,9 +3,9 @@ import { Eye, ListTree, Maximize2, PenLine, Sparkles, Workflow } from 'lucide-re
 import { t } from '@/lib/i18n';
 import { countDocumentCharacters, findMermaidTarget, type MermaidTarget } from '@/lib/editor';
 import { Compartment, EditorState, Prec } from '@codemirror/state';
-import { EditorView, keymap, lineNumbers, drawSelection, highlightActiveLine, highlightActiveLineGutter } from '@codemirror/view';
+import { EditorView, keymap, drawSelection, highlightActiveLine, highlightActiveLineGutter } from '@codemirror/view';
 import { defaultKeymap } from '@codemirror/commands';
-import { foldGutter, foldKeymap, bracketMatching } from '@codemirror/language';
+import { foldKeymap, bracketMatching } from '@codemirror/language';
 import { autocompletion, closeBrackets, completionKeymap, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { openSearchPanel, searchKeymap } from '@codemirror/search';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
@@ -67,7 +67,7 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
     const undo = locked ? false : new UndoManager(session.body, { trackedOrigins: new Set([session.confirmedEdit]) });
     const view = new EditorView({ parent: host.current!, state: EditorState.create({
       doc: session.body.toString(),
-      extensions: [lineNumbers(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), language.of([]), appearance.of([]), foldGutter(), bracketMatching(), ...baseEditorExtensions,
+      extensions: [drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), language.of([]), appearance.of([]), bracketMatching(), ...baseEditorExtensions,
         ...(locked ? [] : [autocompletion(), closeBrackets()]), EditorState.readOnly.of(locked), EditorView.editable.of(!locked),
         EditorView.updateListener.of(update => {
           if (!update.selectionSet && !update.docChanged) return;
@@ -177,11 +177,11 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
       if (shown === 'preview') setRevealHeading({ line: h.line });
       else view.focus();
     }}/>}<div className="shared-panes" data-layout={shown}>
-    <section className="editor-pane"><header className="pane-header editor-header"><span className="pane-title"><PenLine size={15}/>{t('Markdown 正文')}</span>
+    <section className="editor-pane"><header className="pane-header"><span className="pane-title"><PenLine size={15}/>{t('Markdown 正文')}</span>
       <button className="header-button" disabled={locked || !session.state.guardedEdits} title={!session.state.guardedEdits ? t('请先连接新版服务并等待正文同步。') : undefined}
         onClick={openAi}><Sparkles size={14}/>{t('AI 改写')}</button>
       <button className="header-button" disabled={locked || !session.state.guardedEdits} onClick={() => openDiagram()}><Workflow size={14}/>{t('Mermaid 可视化画布')}</button>
-      <MarkdownFormattingToolbar locked={locked} optionsId="shared-format-options" history={forward => { if (forward) history.current?.redo(); else history.current?.undo(); editor.current?.focus(); }}
+      </header><MarkdownFormattingToolbar locked={locked} history={forward => { if (forward) history.current?.redo(); else history.current?.undo(); editor.current?.focus(); }}
         search={() => { if (editor.current) openSearchPanel(editor.current); }} formatCurrentCodeBlock={() => void formatBlock()}
         formatSelection={(before, after, placeholder) => format(inlineCommand(before, after, placeholder))}
         formatLines={style => format(view => { const { anchor, head } = view.state.selection.main; applyMarkdownEdit(view, lineMarkdownEdit(view.state.doc.toString(), anchor, head, style, t('文字'))); })}
@@ -189,7 +189,7 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
         insertBlock={block => format(view => { const { from, to } = view.state.selection.main; const doc = view.state.doc;
           const insert = (from && doc.sliceString(from - 1, from) !== '\n' ? '\n\n' : '') + block + (to < doc.length && doc.sliceString(to, to + 1) !== '\n' ? '\n\n' : '\n');
           applyMarkdownEdit(view, { from, to, insert, anchor: from + insert.length, head: from + insert.length }); })}/>
-      </header><div ref={host} className="editor-surface"/><div className="shared-editor-stats">{t('第 {0} 行 · {1} 字符', cursorLine, readableCharacters.toLocaleString(locale))}</div></section>
+      <div ref={host} className="editor-surface"/><div className="shared-editor-stats">{t('第 {0} 行 · {1} 字符', cursorLine, readableCharacters.toLocaleString(locale))}</div></section>
     <section className="preview-pane"><header className="pane-header"><span className="pane-title"><Eye size={15}/>{t('可视化预览')}</span>
       {shown === 'preview' && <button className="header-button" disabled={locked || !session.state.guardedEdits} onClick={openAi}><Sparkles size={14}/>{t('AI 改写')}</button>}
       <button className="header-button" disabled={locked || !session.state.guardedEdits} onClick={() => openDiagram(null)}><Workflow size={14}/>{t('新建图表')}</button></header>

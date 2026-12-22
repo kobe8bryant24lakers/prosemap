@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument } from './helpers';
+import { launchDocument, mod } from './helpers';
 
 // Synthetic document/model data only; no keychain or external model request.
 async function showSuggestion(page: Page, original: string, modified: string) {
@@ -84,6 +84,6 @@ test('sparse changes link to the matching source in the full comparison without 
   await dialog.getByRole('button', { name: '只看改动', exact: true }).click();
   await expect(content.getByRole('heading')).toHaveCount(2);
   await dialog.getByRole('button', { name: '拒绝', exact: true }).click();
-  await page.getByRole('button', { name: '保存', exact: true }).click();
+  await page.keyboard.press(`${mod}+s`);
   await expect.poll(() => page.evaluate(() => (window as any).__acceptance.saved.at(-1)?.content)).toBe(original);
 });

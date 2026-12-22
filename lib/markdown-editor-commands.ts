@@ -1,9 +1,9 @@
-import { EditorView, keymap } from '@codemirror/view';
+import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { indentWithTab, isolateHistory } from '@codemirror/commands';
 import { search } from '@codemirror/search';
-import { indentUnit, syntaxHighlighting } from '@codemirror/language';
-import { markdown as markdownLanguage } from '@codemirror/lang-markdown';
+import { foldGutter, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { classHighlighter } from '@lezer/highlight';
 import { languages } from './code-blocks';
 import { inlineMarkdownEdit, type MarkdownEdit } from './markdown-editing';
@@ -22,14 +22,24 @@ export function inlineCommand(before: string, after = before, placeholder = '文
     return applyMarkdownEdit(view, inlineMarkdownEdit(view.state.doc.toString(), anchor, head, before, after, t(placeholder)));
   };
 }
+/** Line numbers, then fold arrows, which show while the pointer is over them (see globals.css). */
+const gutters = [lineNumbers(), foldGutter({
+  markerDOM(open) {
+    const arrow = document.createElement('span');
+    arrow.className = open ? 'fold-arrow' : 'fold-arrow is-folded';
+    arrow.title = t(open ? '折叠此段' : '展开此段');
+    return arrow;
+  },
+})];
+
 // Keep search state installed when React reconfigures the editor (e.g. locale changes).
 // Markdown commands take precedence over default bindings such as Mod-i
 // (selectParentSyntax), while remaining scoped to this editor's focus.
-export const baseEditorExtensions = [search(), Prec.high(keymap.of([
+export const baseEditorExtensions = [gutters, search(), Prec.high(keymap.of([
   { key: 'Mod-b', run: inlineCommand('**') },
   { key: 'Mod-i', run: inlineCommand('*') },
   { key: 'Mod-k', run: inlineCommand('[', '](https://)', '链接文字') },
-])), markdownLanguage({ codeLanguages: languages }), indentUnit.of('  '), syntaxHighlighting(classHighlighter), keymap.of([indentWithTab]), EditorView.lineWrapping];
+])), markdown({ base: markdownLanguage, codeLanguages: languages }), indentUnit.of('  '), syntaxHighlighting(classHighlighter), keymap.of([indentWithTab]), EditorView.lineWrapping];
 
 /** Tells CodeMirror which theme is on, and gives its own popups and matches the app's colours. */
 export function editorTheme(theme: Theme): Extension {

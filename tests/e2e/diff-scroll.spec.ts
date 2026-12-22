@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument, mod } from './helpers';
+import { launchDocument, mod, setLanguage } from './helpers';
 
 const longLine = 'SYNTHETIC_LONG_START ' + 'abcdef0123456789_'.repeat(100) + ' SYNTHETIC_LONG_END\n';
 const original = '# SYNTHETIC DIFF SCROLL\n' + Array.from({ length: 120 }, (_, i) => `SYNTHETIC A ${i}: Review.\n`).join('') + longLine + 'SYNTHETIC_END\n';
@@ -25,7 +25,7 @@ async function prepare(page: Page, locale: 'en' | 'zh-CN') {
   await page.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
   await page.getByRole('button', { name: '安全保存', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  if (locale === 'en') await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+  if (locale === 'en') await setLanguage(page, 'en');
 }
 
 async function geometry(page: Page) {

@@ -31,7 +31,7 @@ async function assertFileShortcutsBlocked(page: Page) {
 
 test('settings owns initial focus, loops both directions, blocks background shortcuts and restores its opener', async ({ page }, testInfo) => {
   await launchDocument(page, '# Focus fixture\n\nOriginal text.');
-  const opener = page.getByRole('button', { name: '管理模型', exact: true });
+  const opener = page.getByRole('button', { name: '设置', exact: true });
   await opener.click();
   const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
   await expect(dialog).toBeVisible();
@@ -62,7 +62,7 @@ test('settings nested over workbench isolates focus and Escape returns to its wo
 
 async function openDiff(page: Page, streaming = false) {
   await launchDocument(page, '# Focus fixture\n\nOriginal text.');
-  await page.getByRole('button', { name: '管理模型', exact: true }).click();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByLabel('模型名称', { exact: true }).fill('acceptance-model');
   await page.getByLabel('API 密钥', { exact: true }).fill('test-only-not-a-secret');
   await page.getByRole('button', { name: '安全保存', exact: true }).click();

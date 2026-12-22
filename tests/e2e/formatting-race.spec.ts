@@ -84,7 +84,7 @@ for (const outcome of ['success', 'error'] as const) {
       await info.attach('real-format-delivery', { body: JSON.stringify(await page.evaluate(() => (window as any).__formatRace.events)), contentType: 'application/json' });
       expect(await editorText(page)).toBe(expected);
       await expect(page.locator('.toast')).toHaveText(changedMessage);
-      await expect(page.locator('.saved-state')).toContainText(transition === 'continue typing' ? '未保存' : '已保存到本地');
+      await expect(page.locator('.saved-state')).toContainText(transition === 'continue typing' ? '未保存' : '已保存');
       expect(await savedSource(page)).toBe(expected);
       const destination = transition === 'continue typing' ? 'A' : 'B';
       expect(await page.evaluate(() => (window as any).__acceptance.saved.at(-1).path)).toBe(`/acceptance/SYNTHETIC_FORMAT_${destination}.md`);

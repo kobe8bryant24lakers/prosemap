@@ -59,7 +59,7 @@ test('Mermaid shortcut uses the diagram at the current cursor and refreshes afte
 
 test('Mermaid shortcut remains available from non-editing application controls', async ({ page }) => {
   await launchDocument(page, source, 'synthetic-mermaid-shortcut.md');
-  await page.getByRole('button', { name: '保存', exact: true }).focus();
+  await page.getByRole('button', { name: '设置', exact: true }).focus();
   await page.keyboard.press(shortcut);
   await expect(page.locator('.assistant-panel .compose-context')).toContainText('将在光标位置创建新图');
   expect(await savedSource(page)).toBe(source);
@@ -78,7 +78,7 @@ test('Mermaid shortcut does not open the assistant from the document name field'
 
 test('Mermaid shortcut does not switch actions while writing assistant instructions', async ({ page }) => {
   await launchDocument(page, source, 'synthetic-mermaid-shortcut.md');
-  await page.getByRole('button', { name: '润色', exact: true }).click();
+  await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
   const panel = page.locator('.assistant-panel');
   const instruction = panel.getByLabel('补充要求', { exact: true });
   await instruction.fill('SYNTHETIC instruction remains unchanged');

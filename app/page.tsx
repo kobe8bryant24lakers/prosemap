@@ -4,7 +4,7 @@ import { initialDocument } from '@/lib/localized-content';
 import { maxSharedTextBytes } from '@/lib/collaboration-limits';
 import { documentLineEndings, normalizeDocumentText, serializeDocument } from '@/lib/document-line-endings';
 import { minimalDocumentChanges } from '@/lib/document-changes';
-import { t, uiMessage, setLocale } from '@/lib/i18n';
+import { t, uiMessage } from '@/lib/i18n';
 import { desktopHost, localHostRunning, subscribeLocalHost } from '@/lib/desktop-host';
 import { useLocale } from '@/lib/use-locale';
 import { useTheme } from '@/lib/use-theme';
@@ -17,34 +17,8 @@ import { openSearchPanel } from '@codemirror/search';
 import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
 import { undo, redo, indentMore, isolateHistory } from '@codemirror/commands';
 import { findCodeBlock, formatCode, UnsupportedCodeLanguageError } from '@/lib/code-blocks';
-import {
-  ArrowLeft,
-  ListTree,
-  Bot,
-  Braces,
-  Check,
-  Circle,
-  Eye,
-  Scan,
-  FileDown,
-  FilePlus2,
-  FileText,
-  Folder,
-  FolderOpen,
-  LogIn,
-  LoaderCircle,
-  PanelLeft,
-  PenLine,
-  RefreshCw,
-  Save,
-  Settings2,
-  Sparkles,
-  Users,
-  TextQuote,
-  Workflow,
-  X,
-} from 'lucide-react';
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Check, FileDown, FilePlus2, FileText, Folder, FolderOpen, LogIn, RefreshCw, Sparkles, Users, Workflow, X } from 'lucide-react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import AssistantPanel from '@/components/AssistantPanel';
 import AiContextPanel from '@/components/AiContextPanel';
 import AiConversation from '@/components/AiConversation';
@@ -56,6 +30,8 @@ import DiffModal from '@/components/DiffModal';
 import MarkdownPreview from '@/components/MarkdownPreview';
 import HeaderMenu from '@/components/HeaderMenu';
 import MarkdownFormattingToolbar from '@/components/MarkdownFormattingToolbar';
+import SplitDivider from '@/components/SplitDivider';
+import TopBar, { type ViewMode } from '@/components/TopBar';
 import DocumentOutline from '@/components/DocumentOutline';
 import FileExplorer from '@/components/FileExplorer';
 import type { OutlineHeading } from '@/lib/document-outline';
@@ -100,17 +76,32 @@ import {
   type LocalWorkspace,
 } from '@/lib/local-desktop';
 import { includeSavedFile } from '@/lib/local-workspace';
+import { shortcut } from '@/lib/shortcuts';
 
 const CollaborationFlow = lazy(() => import('@/components/CollaborationFlow'));
 const CollaborationServers = lazy(() => import('@/components/CollaborationServers'));
-
-type ViewMode = 'split' | 'editor' | 'preview';
 
 function restoredViewMode(): ViewMode {
   try {
     const saved = window.localStorage.getItem('prosemap.viewMode');
     return saved === 'editor' || saved === 'preview' ? saved : 'split';
   } catch { return 'split'; }
+}
+
+const SIDEBAR_STORAGE_KEY = 'prosemap.sidebarOpen';
+
+// Narrower than this, the sidebar lies over the text instead of beside it (see globals.css).
+const sidebarCovers = () => window.matchMedia('(max-width: 820px)');
+
+/** Open where there is room for it, until someone chooses. An outline left open before there was a sidebar counts as a choice. */
+function restoredSidebar(): boolean {
+  if (sidebarCovers().matches) return false;
+  try {
+    const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    if (saved !== null) return saved === 'true';
+    if (window.localStorage.getItem('prosemap.outlineOpen') === 'true') return true;
+  } catch { /* The width decides. */ }
+  return window.innerWidth >= 1100;
 }
 
 // Layout changes rewrap prose and can reset WebKit's scroll box. Use the
@@ -153,7 +144,8 @@ type EditorSelection = {
   head: number;
 };
 
-const editorBasicSetup = { lineNumbers: true, highlightActiveLine: true, highlightActiveLineGutter: true, foldGutter: true, autocompletion: true, bracketMatching: true, closeBrackets: true, history: true };
+// The shared extensions bring their own gutters.
+const editorBasicSetup = { lineNumbers: false, foldGutter: false };
 
 function normalizeMermaidStream(value: string): string {
   return value
@@ -206,6 +198,7 @@ function Home() {
   const [focusMode, setFocusMode] = useState(false);
   const focusToggleRef = useRef<HTMLButtonElement>(null);
   const focusReadingRef = useRef<number | null>(null);
+  const leavingFocusRef = useRef(false);
   const viewMode = focusMode && workspaceView === 'split' ? 'editor' : workspaceView;
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [focusAssistantOpen, setFocusAssistantOpen] = useState(false);
@@ -247,18 +240,13 @@ function Home() {
   const [dragging, setDragging] = useState(false);
   const [localPath, setLocalPath] = useState<string | null>(null);
   const [localWorkspace, setLocalWorkspace] = useState<LocalWorkspace | null>(null);
-  const [navigationPanel, setNavigationPanel] = useState<'files' | 'outline' | null>(() => {
-    try { return window.localStorage.getItem('prosemap.outlineOpen') === 'true' ? 'outline' : null; }
-    catch { return null; }
-  });
-  const fileExplorerOpen = navigationPanel === 'files';
-  const outlineOpen = navigationPanel === 'outline';
-  const [previewOutlineLine, setPreviewOutlineLine] = useState(1);
-  const outlineToggleRef = useRef<HTMLButtonElement>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(restoredSidebar);
   useEffect(() => {
-    try { window.localStorage.setItem('prosemap.outlineOpen', String(outlineOpen)); }
-    catch { /* Keep the panel usable when storage is unavailable. */ }
-  }, [outlineOpen]);
+    const query = sidebarCovers(), change = () => setSidebarOpen(restoredSidebar());
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
+  const [previewOutlineLine, setPreviewOutlineLine] = useState(1);
   const projectContext = useAiProjectContext();
   const resetProjectContext = projectContext.reset;
   const validateAttachmentCount = projectContext.validateAttachmentCount;
@@ -311,7 +299,7 @@ function Home() {
     focusReadingRef.current = workspaceView === 'preview' && preview && view ? previewPosition(preview, view.state.doc.lines) : null;
     setFocusAssistantOpen(false);
     setFocusMode(next);
-    if (!next) window.requestAnimationFrame(() => focusToggleRef.current?.focus({ preventScroll: true }));
+    leavingFocusRef.current = !next;
   }, [workspaceView]);
 
   useLayoutEffect(() => {
@@ -324,6 +312,9 @@ function Home() {
     if (focusMode) {
       if (viewMode === 'preview') preview?.focus({ preventScroll: true });
       else view?.focus();
+    } else if (leavingFocusRef.current) {
+      leavingFocusRef.current = false;
+      focusToggleRef.current?.focus({ preventScroll: true });
     }
     const savedLine = focusReadingRef.current;
     focusReadingRef.current = null;
@@ -579,8 +570,8 @@ function Home() {
     if (document === 'new') {
       applyLocalDocument({ path: null, name: t('未命名文档'), content: '' }, t('已新建空白文档'));
       // In narrow windows the side panels cover the writing surface.
-      if (window.matchMedia('(max-width: 820px)').matches) {
-        setNavigationPanel(null);
+      if (sidebarCovers().matches) {
+        setSidebarOpen(false);
         setAssistantOpen(false);
         setFocusAssistantOpen(false);
       }
@@ -738,7 +729,8 @@ function Home() {
     };
   }, [saveDocument, showToast]);
 
-  useEffect(() => {
+  // With the commit, not after it: the next key press already sees a file just saved or opened.
+  useLayoutEffect(() => {
     function guardNativeEditorInput(event: Event) {
       const view = editorRef.current?.view;
       const active = document.activeElement;
@@ -832,7 +824,7 @@ function Home() {
             void commitDocumentReplacement(requestId, target.document);
           } else {
             setLocalWorkspace(target.workspace);
-            setNavigationPanel('files');
+            setSidebarOpen(true);
             showToast('success', t("已打开文件夹 {0}", target.workspace.name));
           }
         }, (message) => {
@@ -845,7 +837,7 @@ function Home() {
           await commitDocumentReplacement(launchRequestId, target.document, false);
         } else {
           setLocalWorkspace(target.workspace);
-          setNavigationPanel('files');
+          setSidebarOpen(true);
         }
       } catch (reason) {
         if (active) showToast('error', uiMessage(typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t("无法读取启动文件")));
@@ -1014,7 +1006,7 @@ function Home() {
   // Reading in preview mode has no editor selection; track its visible heading.
   useEffect(() => {
     const preview = previewScrollRef.current;
-    if (!outlineOpen || viewMode !== 'preview' || !preview) return;
+    if (!sidebarOpen || viewMode !== 'preview' || !preview) return;
     let frame: number | null = null;
     const update = () => {
       frame = null;
@@ -1031,7 +1023,7 @@ function Home() {
     preview.addEventListener('scroll', onScroll, { passive: true });
     update();
     return () => { preview.removeEventListener('scroll', onScroll); if (frame !== null) window.cancelAnimationFrame(frame); };
-  }, [outlineOpen, viewMode, previewContent]);
+  }, [sidebarOpen, viewMode, previewContent]);
 
   function navigateToHeading(heading: OutlineHeading) {
     const view = editorRef.current?.view;
@@ -1064,6 +1056,22 @@ function Home() {
       previewReadingLineRef.current = null;
     }
     setViewMode(nextMode);
+  }
+
+  function chooseView(nextMode: ViewMode, event: MouseEvent<HTMLButtonElement>) {
+    // A pointer return from reading resumes writing at the retained selection.
+    // Keyboard and assistive activation keep focus on the control.
+    const resume = nextMode === 'editor' && viewMode === 'preview' && event.detail > 0;
+    event.currentTarget.focus({ preventScroll: true });
+    changeViewMode(nextMode);
+    if (resume) returnToDocument();
+  }
+
+  function toggleSidebar() {
+    setSidebarOpen(!sidebarOpen);
+    if (sidebarCovers().matches) return;
+    try { window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(!sidebarOpen)); }
+    catch { /* The choice lasts for this session. */ }
   }
 
   function readEditorSnapshot(): EditorSnapshot {
@@ -1173,7 +1181,7 @@ function Home() {
       const workspace = await pickMarkdownFolder();
       if (!workspace) return;
       setLocalWorkspace(workspace);
-      setNavigationPanel('files');
+      setSidebarOpen(true);
       showToast('success', t("已打开文件夹 {0}", workspace.name));
     } catch (reason) {
       showToast('error', typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t("文件夹打开失败，请重试"));
@@ -1190,13 +1198,6 @@ function Home() {
     } catch (reason) {
       showToast('error', typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t("文件读取失败，请重试"));
     }
-  }
-
-  function openAssistant(action: AssistAction, opener: HTMLButtonElement) {
-    assistantOpener.current = opener;
-    setAssistantMode('edit');
-    setAssistantAction(action);
-    setAssistantOpen(true);
   }
 
   function closeAssistant() {
@@ -1220,18 +1221,20 @@ function Home() {
     window.requestAnimationFrame(() => editorRef.current?.view?.focus());
   }
 
+  const resumeWriting = useCallback(() => editorRef.current?.view?.focus(), []);
+
   function captureWorkbenchInsertion() {
     workbenchOpenSnapshotRef.current = readEditorSnapshot();
   }
 
-  function openMermaidWorkbench(createNew = false) {
+  function openMermaidWorkbench() {
     // Capture on pointer-down, before blur/selection updates caused by toolbar
     // focus. Keyboard activation reads the current CodeMirror selection.
     const captured = workbenchOpenSnapshotRef.current;
     workbenchOpenSnapshotRef.current = null;
     const current = readEditorSnapshot();
     const snapshot = captured?.document === current.document ? captured : current;
-    openMermaidTarget(createNew ? null : findMermaidTarget(snapshot.document, snapshot.head), snapshot);
+    openMermaidTarget(findMermaidTarget(snapshot.document, snapshot.head), snapshot);
   }
 
   function openMermaidTarget(target: MermaidTarget, editorSnapshot = readEditorSnapshot()) {
@@ -1442,7 +1445,16 @@ function Home() {
       if (focusMode) setFocusAssistantOpen(open => !open);
       else setAssistantOpen(open => !open);
       if (!assistantVisible) requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('#writing-assistant .assistant-mode-switch [aria-pressed="true"]')?.focus({ preventScroll: true }));
-    }}><Bot size={15} aria-hidden="true" />{t('AI 助手')}</button>;
+    }}><Sparkles size={15} aria-hidden="true" /><span className="wide-label">{t('AI 助手')}</span><span className="compact-label">AI</span></button>;
+
+  const share = roomInBackground ? <button type="button" className="header-button share-return" aria-label={t('返回共享文档')} title={t('返回共享文档')} onClick={() => setRoomInBackground(false)}><Users size={16} aria-hidden="true" /><span>{t('返回共享文档')}</span></button>
+    : <HeaderMenu className="share-menu" label={t(hostRunning ? '本机开房中' : '共享')} icon={<Users size={16} aria-hidden="true" />} items={[
+      { id: 'share', label: t(hostRunning ? '管理本机协作服务' : '共享此文档'), icon: <Users size={15} aria-hidden="true" />,
+        onSelect: () => setSharingDraft({ title: safeDocumentName(documentName), markdown: editorRef.current?.view?.state.doc.toString() ?? content }) },
+      { id: 'join', label: t('加入共享文档'), icon: <LogIn size={15} aria-hidden="true" />, onSelect: () => setSharingDraft('join') },
+    ]} />;
+
+  const diagramAction = mermaidTarget ? t('编辑当前图表') : t('新建图表');
 
   return (<>
     <main
@@ -1452,129 +1464,59 @@ function Home() {
       onDragLeave={(event) => { if (event.currentTarget === event.target) setDragging(false); }}
       onDrop={(event) => { event.preventDefault(); setDragging(false); const file = event.dataTransfer.files[0]; if (file) void loadFile(file); }}
     >
-      <header className="topbar">
-        {focusMode ? <button type="button" className="focus-exit" onClick={() => changeFocus(false)} aria-label={t('退出专注')} aria-keyshortcuts="Escape">
-          <ArrowLeft size={16} aria-hidden="true" />{t('退出专注')}<kbd aria-hidden="true">Esc</kbd>
-        </button> : <div className="brand">
-          <span className="brand-mark">P</span>
-          <div><strong>ProseMap</strong><small>Markdown &amp; Mermaid</small></div>
+      <TopBar name={documentName} onNameChange={setDocumentName} path={localPath} dirty={isDirty} saving={isSaving}
+        onSave={() => void saveDocument()} onSaved={resumeWriting}
+        fileItems={[
+          { id: 'new-document', label: t('新建文档'), icon: <FilePlus2 size={15} aria-hidden="true" />, shortcut: shortcut('Mod+N'), onSelect: newDocument },
+          { id: 'open-file', label: t('打开文件'), icon: <FolderOpen size={15} aria-hidden="true" />, shortcut: shortcut('Mod+O'), onSelect: () => void openFile() },
+          { id: 'open-folder', label: t('打开文件夹'), icon: <Folder size={15} aria-hidden="true" />, onSelect: () => void openFolder() },
+          { id: 'save-as', label: t('另存为'), icon: <FileDown size={15} aria-hidden="true" />, shortcut: shortcut('Mod+Shift+S'), disabled: isSaving, onSelect: () => void saveDocument(true) },
+          ...(localPath ? [{ id: 'reload', label: t('重新载入'), icon: <RefreshCw size={15} aria-hidden="true" />, title: t('重新读取磁盘文件；未保存的修改会先确认'), onSelect: () => void reloadDocument() }] : []),
+        ]}
+        view={viewMode} onViewChange={chooseView}
+        focusMode={focusMode} onFocusChange={changeFocus} focusToggle={focusToggleRef}
+        sidebarOpen={sidebarOpen} onSidebarToggle={toggleSidebar}
+        share={share} assistant={assistantToggle} onSettings={() => setSettingsOpen(true)} />
+
+      <section className={`workspace ${assistantVisible ? 'with-assistant' : ''}`}>
+        {sidebarOpen && <div id="sidebar" className="sidebar">
+          <FileExplorer key={localWorkspace?.root ?? 'empty'} workspace={localWorkspace} activePath={localPath}
+            onNewDocument={newDocument} onOpen={entry => void openWorkspaceFile(entry)} onChooseFolder={() => void openFolder()} />
+          <DocumentOutline key={documentSessionRef.current} markdown={previewContent}
+            activeLine={viewMode === 'preview' ? previewOutlineLine : cursorLine} onNavigate={navigateToHeading} />
         </div>}
 
-        <div className="document-control">
-          <FileText size={15} aria-hidden="true" />
-          <input value={documentName} title={documentName} onChange={(event) => setDocumentName(event.target.value)} aria-label={t("文档名称")} />
-          <span className={`saved-state ${isDirty ? 'dirty' : ''}`} role="status" aria-atomic="true">
-            {isSaving ? <LoaderCircle size={12} className="is-spinning" aria-hidden="true" /> : isDirty || !localPath ? <Circle size={8} aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
-            <span className="saved-state-label">{isSaving ? t("正在保存…") : isDirty ? t("未保存") : localPath ? t("已保存到本地") : t("本机内存")}</span>
-          </span>
-        </div>
-
-        <div className="top-actions">
-          {focusMode && assistantToggle}
-          <select className="language-switcher" aria-label={t('界面语言')} title={t('界面语言')} value={locale} onChange={(event) => setLocale(event.target.value === 'zh-CN' ? 'zh-CN' : 'en')}>
-            <option value="en" lang="en">EN</option>
-            <option value="zh-CN" lang="zh-CN">中文</option>
-          </select>
-          <div className="header-model-switcher"><ModelSwitcher settings={modelProfiles} disabled={modelsLoading || modelsSaving || settingsOpen} onSelect={(id) => void switchModel(id)} onManage={() => setSettingsOpen(true)} /></div>
-          <HeaderMenu className="file-menu" label={t('文件')} icon={<FolderOpen size={15} aria-hidden="true" />} items={[
-            { id: 'new-document', label: t('新建文档'), icon: <FilePlus2 size={15} aria-hidden="true" />, shortcut: '⌘/Ctrl N', onSelect: newDocument },
-            { id: 'open-file', label: t('打开文件'), icon: <FolderOpen size={15} aria-hidden="true" />, shortcut: '⌘/Ctrl O', onSelect: () => void openFile() },
-            { id: 'open-folder', label: t('打开文件夹'), icon: <Folder size={15} aria-hidden="true" />, onSelect: () => void openFolder() },
-            { id: 'save-as', label: t('另存为'), icon: <FileDown size={15} aria-hidden="true" />, shortcut: '⌘/Ctrl Shift S', disabled: isSaving, onSelect: () => void saveDocument(true) },
-            ...(localPath ? [{ id: 'reload', label: t('重新载入'), icon: <RefreshCw size={15} aria-hidden="true" />, title: t('重新读取磁盘文件；未保存的修改会先确认'), onSelect: () => void reloadDocument() }] : []),
-          ]} />
-          {roomInBackground ? <button type="button" className="header-button" onClick={() => setRoomInBackground(false)}><Users size={15}/>{t('返回共享文档')}</button>
-            : <HeaderMenu className="share-menu" label={t(hostRunning ? '本机开房中' : '共享')} icon={<Users size={15} aria-hidden="true" />} items={[
-              { id: 'share', label: t(hostRunning ? '管理本机协作服务' : '共享此文档'), icon: <Users size={15} aria-hidden="true" />,
-                onSelect: () => setSharingDraft({ title: safeDocumentName(documentName), markdown: editorRef.current?.view?.state.doc.toString() ?? content }) },
-              { id: 'join', label: t('加入共享文档'), icon: <LogIn size={15} aria-hidden="true" />, onSelect: () => setSharingDraft('join') },
-            ]} />}
-          <button type="button" className="header-primary" disabled={isSaving} aria-busy={isSaving} onClick={() => void saveDocument()} title={`${t("保存")} (⌘/Ctrl S)`} aria-label={t("保存")}>
-            {isSaving ? <LoaderCircle size={15} className="is-spinning" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}<span>{t("保存")}</span>
-          </button>
-          <button type="button" className="icon-button header-settings" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }} aria-label={t("设置")} title={t("设置")}><Settings2 size={17} /></button>
-        </div>
-      </header>
-
-      <div className="view-controls" role="group" aria-label={t("编辑器视图")}>
-        <div className="navigation-controls">
-        <button type="button" className={`files-toggle ${fileExplorerOpen ? 'active' : ''}`} aria-expanded={fileExplorerOpen} aria-controls="local-files" onClick={() => setNavigationPanel(current => current === 'files' ? null : 'files')}><FolderOpen size={14} aria-hidden="true" /> {t("本地文件")}</button>
-        <button ref={outlineToggleRef} type="button" className={outlineOpen ? 'active' : ''} aria-expanded={outlineOpen} aria-controls="document-outline" onClick={() => setNavigationPanel(current => current === 'outline' ? null : 'outline')}><ListTree size={14} /> {t("大纲")}</button>
-        {!focusMode && assistantToggle}
-        </div>
-        <div className="view-mode-switch" role="group" aria-label={t("文档布局")}>
-        <button type="button" aria-pressed={viewMode === 'editor'} className={viewMode === 'editor' ? 'active' : ''} onClick={(event) => {
-          // A pointer return from reading resumes writing at the retained selection.
-          // Keyboard and assistive activation keep focus on the control.
-          const resume = viewMode === 'preview' && event.detail > 0;
-          event.currentTarget.focus({ preventScroll: true }); changeViewMode('editor');
-          if (resume) returnToDocument();
-        }}><PenLine size={14} />  {t("纯编辑")}</button>
-        <button type="button" aria-pressed={viewMode === 'preview'} className={viewMode === 'preview' ? 'active' : ''} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); changeViewMode('preview'); }}><Eye size={14} />  {t("纯预览")}</button>
-        <button type="button" aria-pressed={viewMode === 'split'} className={viewMode === 'split' ? 'active' : ''} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); changeViewMode('split'); }}><PanelLeft size={14} aria-hidden="true" /><span className="wide-label">{t("左编辑右预览")}</span><span className="compact-label">{t("编辑与预览")}</span></button>
-        </div>
-        <div className="view-utilities">
-          <button ref={focusToggleRef} type="button" className="focus-toggle" onClick={() => changeFocus(true)} aria-label={workspaceView === 'preview' ? t('专注阅读') : t('专注写作')} title={workspaceView === 'preview' ? t('专注阅读') : t('专注写作')}><Scan size={15} aria-hidden="true" /><span>{workspaceView === 'preview' ? t('专注阅读') : t('专注写作')}</span></button>
-        </div>
-      </div>
-
-      <section className={`workspace ${assistantVisible ? 'with-assistant' : ''} ${navigationPanel && !focusMode ? 'with-files' : ''}`}>
-
-        {fileExplorerOpen && <FileExplorer key={localWorkspace?.root ?? 'empty'} workspace={localWorkspace} activePath={localPath}
-          onNewDocument={newDocument} onOpen={entry => void openWorkspaceFile(entry)} onChooseFolder={() => void openFolder()} onClose={() => setNavigationPanel(null)} />}
-
-        {outlineOpen && <DocumentOutline key={documentSessionRef.current} markdown={previewContent}
-          activeLine={viewMode === 'preview' ? previewOutlineLine : cursorLine}
-          onNavigate={navigateToHeading} onClose={() => { setNavigationPanel(null); outlineToggleRef.current?.focus(); }} />}
-
-        <section className="editor-pane">
-          <header className="pane-header editor-header">
-            <div className="pane-title"><PenLine size={14} aria-hidden="true" /> {t("编辑器")} <small>Markdown</small></div>
-            <div className="editor-ai-actions">
-              <button type="button" title={t("润色")} onClick={event => openAssistant('polish', event.currentTarget)}><Sparkles size={14} /> {t("润色")}</button>
-              <button type="button" title={t("续写")} onClick={event => openAssistant('continue', event.currentTarget)}><PenLine size={14} /> {t("续写")}</button>
-              <button type="button" title={t("总结")} onClick={event => openAssistant('summarize', event.currentTarget)}><TextQuote size={14} /> {t("总结")}</button>
-              <button type="button" className="mermaid-quick" title={t("智能绘图")} onClick={event => openAssistant('mermaid', event.currentTarget)}><Workflow size={14} /> {t("智能绘图")}</button>
-              <button type="button" className="mermaid-workbench-quick" title={mermaidTarget ? t("编辑当前图表") : t("新建图表")} onPointerDown={captureWorkbenchInsertion} onPointerCancel={() => { workbenchOpenSnapshotRef.current = null; }} onKeyDown={() => { workbenchOpenSnapshotRef.current = null; }} onMouseDown={(event) => event.preventDefault()} onClick={() => openMermaidWorkbench()}><Braces size={14} /> {mermaidTarget ? t("编辑当前图表") : t("新建图表")}</button>
-            </div>
+        <div className="panes">
+          <section className="editor-pane">
             <MarkdownFormattingToolbar history={forward => editorAction(forward ? redo : undo)} search={() => { const view = editorRef.current?.view; if (view) openSearchPanel(view); }}
               formatLines={formatLines} formatSelection={formatSelection} indentSelection={indentSelection} insertBlock={insertBlock} formatCurrentCodeBlock={formatCurrentCodeBlock}
-              diagram={<button type="button" className="compact-insert-diagram" onPointerDown={captureWorkbenchInsertion} onPointerCancel={() => { workbenchOpenSnapshotRef.current = null; }} onKeyDown={() => { workbenchOpenSnapshotRef.current = null; }} onClick={() => openMermaidWorkbench()} aria-label={mermaidTarget ? t('编辑当前图表') : t('新建图表')} title={mermaidTarget ? t('编辑当前图表') : t('新建图表')}><Workflow size={15} /></button>}/>
+              diagram={<button type="button" className="format-diagram" aria-label={diagramAction} title={diagramAction}
+                onPointerDown={captureWorkbenchInsertion} onPointerCancel={() => { workbenchOpenSnapshotRef.current = null; }} onKeyDown={() => { workbenchOpenSnapshotRef.current = null; }}
+                onClick={() => openMermaidWorkbench()}><Workflow size={15} aria-hidden="true" /><span>{t('图表')}</span></button>} />
+            <div className="editor-surface">
+              <CodeMirror
+                key={documentSessionRef.current}
+                ref={editorRef}
+                onCreateEditor={handleEditorCreated}
+                value={content}
+                height="100%"
+                extensions={editorExtensions}
+                basicSetup={editorBasicSetup}
+                onChange={handleEditorChange}
+                onUpdate={handleEditorUpdate}
+                theme="none"
+                aria-label={t("Markdown 编辑器")}
+              />
+            </div>
+            <p className="statusbar">{t('第 {0} 行 · {1} 字', cursorLine, readableCharacters.toLocaleString(locale))}</p>
+          </section>
 
-          </header>
+          {viewMode === 'split' && <SplitDivider />}
 
-          <div className="editor-surface">
-            <CodeMirror
-              key={documentSessionRef.current}
-              ref={editorRef}
-              onCreateEditor={handleEditorCreated}
-              value={content}
-              height="100%"
-              extensions={editorExtensions}
-              basicSetup={editorBasicSetup}
-              onChange={handleEditorChange}
-              onUpdate={handleEditorUpdate}
-              theme="none"
-              aria-label={t("Markdown 编辑器")}
-            />
-          </div>
-          <footer className="statusbar">
-            <span>{viewMode === 'split' ? <><i className="live-dot" /> {t("实时预览已开启")}</> : <><PenLine size={12} aria-hidden="true" /> {t("纯编辑")}</>}</span>
-            <span>{t("行")} {cursorLine} · {readableCharacters.toLocaleString('zh-CN')}  {t("字 · UTF-8")}</span>
-          </footer>
-        </section>
-
-        <section className="preview-pane">
-          <header className="pane-header preview-header">
-            <div className="pane-title"><Eye size={14} aria-hidden="true" /> {t("可视化预览")}</div>
-            {/* With the editor visible, its action row and toolbar own these entries. */}
-            {viewMode === 'preview' && <div className="preview-tools">
-              <button type="button" className="diagram-workbench-chip" onPointerDown={captureWorkbenchInsertion} onPointerCancel={() => { workbenchOpenSnapshotRef.current = null; }} onKeyDown={() => { workbenchOpenSnapshotRef.current = null; }} onMouseDown={(event) => event.preventDefault()} onClick={() => openMermaidWorkbench(true)}><Braces size={13} />  {t("新建图表")}</button>
-              <button type="button" className="ai-chip" onClick={event => openAssistant('custom', event.currentTarget)}><Sparkles size={13} aria-hidden="true" />{t("AI 改写")}</button>
-            </div>}
-          </header>
-          <div ref={previewScrollRef} className="preview-scroll" role="region" aria-label={t('可视化预览')} tabIndex={focusMode && viewMode === 'preview' ? 0 : undefined}><MarkdownPreview key={JSON.stringify([documentSessionRef.current, localPath])} markdown={previewContent} documentPath={localPath} revealHeading={previewHeading} onEditMermaid={deferredPreview.session === documentSession ? editPreviewMermaid : undefined} /></div>
-        </section>
+          <section className="preview-pane">
+            <div ref={previewScrollRef} className="preview-scroll" role="region" aria-label={t('可视化预览')} tabIndex={focusMode && viewMode === 'preview' ? 0 : undefined}><MarkdownPreview key={JSON.stringify([documentSessionRef.current, localPath])} markdown={previewContent} documentPath={localPath} revealHeading={previewHeading} onEditMermaid={deferredPreview.session === documentSession ? editPreviewMermaid : undefined} /></div>
+          </section>
+        </div>
 
         {(assistantOpen || assistantVisible) ? (
           <AssistantPanel

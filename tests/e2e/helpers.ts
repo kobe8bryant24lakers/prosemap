@@ -23,7 +23,8 @@ export async function launchDocument(page: Page, content: string, name = 'accept
       nextFile: document, saveError: '', cancelSave: false,
       disk: { [document.path]: content } as Record<string, string>, readError: '', pauseRead: false,
       releaseRead: null as null | (() => void),
-      modelLoad, releaseModelLoad: null as null | (() => void),
+      modelLoad, releaseModelLoad: null as null | (() => void), modelsLoaded: false,
+      saveAsName: '', fullscreen: false,
       emit(event: string, payload: unknown) {
         for (const [id, listener] of listeners) if (listener.event === event) callbacks.get(listener.handler)?.({ event, id, payload });
       },
@@ -41,8 +42,11 @@ export async function launchDocument(page: Page, content: string, name = 'accept
         if (command === 'load_model_profiles') {
           if (state.modelLoad === 'pending') await new Promise<void>(resolve => { state.releaseModelLoad = resolve; });
           if (state.modelLoad === 'failed') throw '测试：读取系统配置失败';
+          state.modelsLoaded = true;
           return null;
         }
+        if (command === 'plugin:window|is_fullscreen') return state.fullscreen;
+        if (command === 'plugin:window|set_theme') return;
         if (command === 'read_launch_target') return options.unsaved ? null : { kind: 'file', document };
         if (command === 'plugin:event|listen') { const id = nextId++; listeners.set(id, args); return id; }
         if (command === 'plugin:event|unlisten') { listeners.delete(args.eventId); return; }
@@ -51,7 +55,8 @@ export async function launchDocument(page: Page, content: string, name = 'accept
           if (state.saveError) throw new Error(state.saveError);
           if (state.cancelSave) return null;
           if (args.path && state.disk[args.path] !== args.expectedContent) throw '文件已被外部修改，未覆盖磁盘内容。请重新载入，或另存为以保留当前修改。';
-          const saved = { path: args.path ?? `/acceptance/${args.suggestedName}`, name: args.suggestedName, content: args.content };
+          const name = args.path ? args.suggestedName : state.saveAsName || args.suggestedName;
+          const saved = { path: args.path ?? `/acceptance/${name}`, name, content: args.content };
           state.disk[saved.path] = saved.content;
           state.saved.push(saved); return saved;
         }
@@ -78,7 +83,16 @@ export async function launchDocument(page: Page, content: string, name = 'accept
     await page.locator('.cm-content').fill(content);
   }
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue(name.replace(/\.md$/, ''));
-  if (modelLoad === 'ready') await expect(page.getByRole('button', { name: '管理模型', exact: true })).toBeEnabled();
+  if (modelLoad === 'ready') {
+    await expect.poll(() => page.evaluate(() => (window as any).__acceptance.modelsLoaded)).toBe(true);
+    // The answer reaches the interface with the next frames.
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  }
+}
+
+/** The name typed into the system's save dialog, where a saved document gets a new one. */
+export async function nameInSavePicker(page: Page, name: string) {
+  await page.evaluate(name => { (window as any).__acceptance.saveAsName = name; }, name);
 }
 
 export async function editorSource(page: Page) {
@@ -90,7 +104,8 @@ export async function editorSource(page: Page) {
 
 export async function savedSource(page: Page) {
   const count = await page.evaluate(() => (window as any).__acceptance.saved.length);
-  await page.getByRole('button', { name: '保存', exact: true }).click();
+  // The Save button gives way to Saved once the file is up to date; the shortcut always saves.
+  await page.keyboard.press(`${mod}+s`);
   await expect.poll(() => page.evaluate(() => (window as any).__acceptance.saved.length)).toBe(count + 1);
   return page.evaluate<string>(() => (window as any).__acceptance.saved.at(-1).content);
 }
@@ -127,4 +142,41 @@ export async function shareAction(page: Page, item: string) {
   const trigger = page.locator('.share-menu .header-menu-trigger');
   if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click();
   await page.locator('.share-menu .header-menu-popover').getByRole('button', { name: item, exact: true }).click();
+}
+
+export async function setView(page: Page, view: 'write' | 'split' | 'read') {
+  const names = { write: /^(编辑|Write)$/, split: /^(双栏|Split)$/, read: /^(阅读|Read)$/ };
+  await page.locator('.view-mode-switch').getByRole('button', { name: names[view] }).click();
+}
+
+export async function setLanguage(page: Page, locale: 'en' | 'zh-CN') {
+  await page.getByRole('button', { name: /^(设置|Settings)$/ }).click();
+  await page.locator('#interface-language').selectOption(locale);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.settings-modal')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('lang', locale);
+}
+
+// A dialog keeps settings out of reach, but its messages must still follow a language change.
+export async function setLanguageBehindDialog(page: Page, locale: 'en' | 'zh-CN') {
+  await page.evaluate(async locale => {
+    const url = performance.getEntriesByType('resource').map(entry => entry.name).find(name => /\/lib\/i18n\.ts(\?|$)/.test(name))!;
+    (await import(url)).setLocale(locale);
+  }, locale);
+  await expect(page.locator('html')).toHaveAttribute('lang', locale);
+}
+
+// Formatting sits in the bar, or in More when the editor is too narrow for its group.
+export async function formatAction(page: Page, name: string) {
+  const bar = page.locator('.editor-pane .format-bar');
+  const direct = bar.locator('.format-group').getByRole('button', { name, exact: true });
+  if (await direct.isVisible()) { await direct.click(); return; }
+  await bar.getByRole('button', { name: /^(更多格式|More formatting)$/ }).click();
+  await bar.locator('.header-menu-popover').getByRole('button', { name, exact: true }).click();
+}
+
+export async function showSidebar(page: Page, open = true) {
+  const toggle = page.getByRole('button', { name: /^(侧边栏|Sidebar)$/ });
+  if (await toggle.getAttribute('aria-expanded') !== String(open)) await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', String(open));
 }

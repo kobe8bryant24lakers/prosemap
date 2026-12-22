@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { launchDocument, openDiagram } from './helpers';
+import { launchDocument, openDiagram, setView } from './helpers';
 
 const source = ['# Synthetic reading layout', '', '| Item | Count |', '| --- | --- |', '| Drawing | 1 |',
   '', '```mermaid', 'flowchart TD', ' Start --> Review', ' Review --> Pack', ' Pack --> Travel',
@@ -10,13 +10,13 @@ test('preview uses the available width and the writing assistant is visible in e
   const ai = page.getByRole('button', { name: 'AI 文字助手', exact: true });
   for (const viewport of [{ width: 1500, height: 1000 }, { width: 900, height: 600 }, { width: 375, height: 740 }]) {
     await page.setViewportSize(viewport);
-    await page.getByRole('button', { name: '纯预览', exact: true }).click();
+    await setView(page, 'read');
     const pane = (await page.locator('.preview-scroll').boundingBox())!;
     const paper = (await page.locator('.markdown-body').boundingBox())!;
     const table = (await page.locator('.markdown-body table').boundingBox())!;
     expect(paper.width).toBeGreaterThan(pane.width - 24);
     expect(table.width).toBeGreaterThan(paper.width * .88);
-    await page.getByRole('button', { name: '纯编辑', exact: true }).click();
+    await setView(page, 'write');
     await expect(ai).toContainText('AI 助手');
     await expect(ai).toBeInViewport({ ratio: .99 });
     await ai.click();
@@ -24,7 +24,7 @@ test('preview uses the available width and the writing assistant is visible in e
     await expect(page.locator('#document-question')).toBeInViewport();
     await page.getByRole('button', { name: '关闭 AI 助手', exact: true }).click();
     await expect(ai).toBeFocused();
-    await expect(page.getByRole('button', { name: '纯编辑', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: '编辑', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: '专注写作', exact: true }).click();
     await ai.click();
     await expect(page.locator('#document-question')).toBeInViewport();

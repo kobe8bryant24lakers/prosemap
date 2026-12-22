@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { editorSource, fixture, launchDocument, savedSource, mod } from './helpers';
+import { editorSource, fixture, launchDocument, mod, savedSource, setView } from './helpers';
 
 const source = fixture('synthetic-mixed-scroll.md');
 const editor = '.cm-scroller';
@@ -142,7 +142,7 @@ test('returning from preview keeps its latest reading section', async ({ page },
   await launchDocument(page, source, 'SYNTHETIC_scroll.md');
   await expect(page.locator('.mermaid-svg svg')).toBeVisible();
   await revealEditor(page, 'SYNTHETIC_SECTION_04');
-  await page.getByRole('button', { name: '纯预览', exact: true }).click();
+  await setView(page, 'read');
   const heading = page.getByRole('heading', { name: 'SYNTHETIC_SECTION_13', exact: true });
   await heading.evaluate(el => {
     const scroll = el.closest('.preview-scroll')!;
@@ -150,7 +150,7 @@ test('returning from preview keeps its latest reading section', async ({ page },
   });
   await settled(page);
   const before = await headingOffset(page, 'SYNTHETIC_SECTION_13');
-  await page.getByRole('button', { name: '左编辑右预览', exact: true }).click();
+  await setView(page, 'split');
   await settled(page);
   const after = await headingOffset(page, 'SYNTHETIC_SECTION_13');
   await info.attach('view-transition', { body: JSON.stringify({ before, after }), contentType: 'application/json' });
@@ -167,7 +167,7 @@ test('preview reading inside a tall code block survives returning to split', asy
   await expect(page.locator('.mermaid-svg svg')).toBeVisible();
   await page.locator(editor).evaluate(el => { el.scrollTop = 1800; });
   await settled(page);
-  await page.getByRole('button', { name: '纯预览', exact: true }).click();
+  await setView(page, 'read');
   await settled(page);
   await page.locator(preview).hover();
   await page.mouse.wheel(0, 900);
@@ -179,7 +179,7 @@ test('preview reading inside a tall code block survives returning to split', asy
     return blocks.filter(block => block.offset <= 1).at(-1)!;
   });
   const before = await readingBlock();
-  await page.getByRole('button', { name: '左编辑右预览', exact: true }).click();
+  await setView(page, 'split');
   await settled(page);
   const after = await readingBlock();
   await info.attach('code-block-reading-transition', { body: JSON.stringify({ before, after }), contentType: 'application/json' });

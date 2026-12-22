@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorSource, launchDocument, mod, savedSource } from './helpers';
+import { editorSource, launchDocument, mod, savedSource, setLanguageBehindDialog } from './helpers';
 
 // Synthetic documents and model IPC only. This tests application safeguards,
 // not a live model's ability to interpret natural-language editing scope.
@@ -174,7 +174,7 @@ test('edit validation errors retranslate without losing the draft', async ({ pag
   await setup(page);
   await generate(page, 'SYNTHETIC incomplete replacement');
   await expect(page.locator('.diff-error')).toContainText('局部修改格式无效');
-  await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+  await setLanguageBehindDialog(page, 'en');
   await expect(page.locator('.diff-error')).toContainText('The AI returned invalid edits');
   await expect(page.getByRole('button', { name: 'Accept and replace', exact: true })).toBeDisabled();
   expect(await editorSource(page)).toBe(normalize(original));

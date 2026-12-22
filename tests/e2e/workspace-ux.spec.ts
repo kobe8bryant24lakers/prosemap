@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { editorSource, fileAction, launchDocument, mod, setLanguage, setView, showSidebar } from './helpers';
+import { editorSource, fileAction, findFiles, launchDocument, mod, setLanguage, setView, showSidebar } from './helpers';
 
 // Synthetic documents and IPC responses only; no real filesystem or model calls.
 const source = '# Synthetic UX document\n\nA paragraph to keep intact.\n';
@@ -18,17 +18,18 @@ test('file search finds relative paths, recovers from no results and keeps keybo
   await fileAction(page, '打开文件夹');
   const search = page.getByRole('textbox', { name: '查找文件', exact: true });
   const files = page.locator('.file-list');
-  await search.fill('  NOTES/  ');
+  await findFiles(page, '  NOTES/  ');
   await expect(files.getByRole('button')).toHaveCount(2);
   await expect(page.locator('.file-scan-status')).toContainText('找到 2 / 3 个文件');
   await search.fill('中文');
-  await expect(files.getByRole('button')).toHaveText(['notes/中文.md']);
+  await expect(files.locator('.file-row span')).toHaveText(['中文']);
+  await expect(files.locator('.file-row small')).toHaveText(['notes']);
   await search.fill('no-synthetic-match');
   await expect(page.getByText('没有匹配的文件', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '清除搜索', exact: true }).click();
   await expect(search).toBeFocused();
-  await expect(files.getByRole('button')).toHaveCount(3);
-  await expect(files.getByRole('button', { name: 'synthetic-ux.md', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(files.locator('.file-row')).toHaveCount(3);
+  await expect(files.getByRole('button', { name: 'synthetic-ux', exact: true })).toHaveAttribute('aria-current', 'page');
   await search.fill('Synthetic-plan');
   await search.press('Escape');
   await expect(search).toHaveValue('');
@@ -56,6 +57,7 @@ test('saving shows pending feedback and retains edits made during the write', as
   await expect(save).toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('.saved-state')).toHaveText('正在保存…');
   await page.locator('.cm-content').fill(source + 'A newer edit');
+  await expect.poll(() => page.evaluate(() => typeof (window as any).finishUxSave)).toBe('function');
   await page.evaluate(() => (window as any).finishUxSave());
   await expect(save).toBeEnabled();
   await expect(save).toHaveAttribute('aria-busy', 'false');

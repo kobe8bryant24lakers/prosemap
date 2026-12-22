@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { editorSource, fileAction, launchDocument, mod, setLanguage, setView } from './helpers';
+import { editorSource, fileAction, findFiles, launchDocument, mod, setLanguage, setView } from './helpers';
 
 const draft = '# Synthetic writing session\n\nA paragraph to revise.\n';
 
@@ -10,7 +10,7 @@ test('focus writing retains the selection, file filter, AI draft, save and undo 
   await page.keyboard.press(`${mod}+Home`);
   await page.keyboard.press('Shift+End');
   await fileAction(page, '打开文件夹');
-  await page.getByLabel('查找文件', { exact: true }).fill('synthetic-focus');
+  await findFiles(page, 'synthetic-focus');
   await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
   await page.locator('.assistant-compose textarea').fill('Synthetic unfinished instructions');
   const enter = page.getByRole('button', { name: '专注写作', exact: true });

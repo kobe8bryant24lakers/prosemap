@@ -12,12 +12,12 @@ test('saving into the open workspace adds and highlights the file without duplic
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('new-copy');
   await showSidebar(page);
   const files = page.locator('.file-list');
-  await expect(files.getByRole('button', { name: 'new-copy.md', exact: true })).toHaveClass('active');
+  await expect(files.getByRole('button', { name: 'new-copy', exact: true })).toHaveAttribute('aria-current', 'page');
   expect(await savedSource(page)).toBe(source);
   expect(await savedSource(page)).toBe(source);
   await expect(files.getByRole('button')).toHaveCount(2);
-  await expect(files.getByRole('button').first()).toHaveText('acceptance.md');
-  await files.getByRole('button', { name: 'acceptance.md', exact: true }).click();
+  await expect(files.getByRole('button').first()).toHaveText('acceptance');
+  await files.getByRole('button', { name: 'acceptance', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('acceptance');
   expect(await savedSource(page)).toBe(source);
 
@@ -36,7 +36,7 @@ test('saving into the open workspace adds and highlights the file without duplic
 test('a save finishing after the workspace changes cannot add a file to the wrong folder', async ({ page }) => {
   await launchDocument(page, source);
   await fileAction(page, '打开文件夹');
-  await expect(page.locator('.file-list').getByRole('button', { name: 'acceptance.md', exact: true })).toBeVisible();
+  await expect(page.locator('.file-list').getByRole('button', { name: 'acceptance', exact: true })).toBeVisible();
   await page.evaluate(() => {
     const w = window as any, invoke = w.__TAURI_INTERNALS__.invoke;
     w.__TAURI_INTERNALS__.invoke = async (command: string, args: any) => {
@@ -54,13 +54,13 @@ test('a save finishing after the workspace changes cannot add a file to the wron
   await page.evaluate(() => (window as any).finishWorkspaceSave());
   await expect(page.locator('.toast')).toContainText('已保存为 late-copy.md');
   await expect(page.locator('.file-explorer')).toContainText('此文件夹中没有 Markdown 文件');
-  await expect(page.locator('.file-explorer').getByRole('button', { name: 'late-copy.md', exact: true })).toHaveCount(0);
+  await expect(page.locator('.file-explorer').getByRole('button', { name: 'late-copy', exact: true })).toHaveCount(0);
 });
 
 test('native string errors retain the file rejection reason and retranslate with the UI', async ({ page }) => {
   await launchDocument(page, source);
   await fileAction(page, '打开文件夹');
-  await expect(page.locator('.file-list').getByRole('button', { name: 'acceptance.md', exact: true })).toBeVisible();
+  await expect(page.locator('.file-list').getByRole('button', { name: 'acceptance', exact: true })).toBeVisible();
   await page.evaluate(() => {
     const w = window as any, invoke = w.__TAURI_INTERNALS__.invoke;
     w.__TAURI_INTERNALS__.invoke = (command: string, args: any) => {
@@ -70,11 +70,11 @@ test('native string errors retain the file rejection reason and retranslate with
     };
   });
   await fileAction(page, '打开文件夹');
-  await expect(page.locator('.file-list').getByRole('button', { name: 'rejected.md', exact: true })).toBeVisible();
+  await expect(page.locator('.file-list').getByRole('button', { name: 'rejected', exact: true })).toBeVisible();
   for (const [zh, en] of [
     ['仅支持 UTF-8 编码的 Markdown 文件', 'Markdown files must use UTF-8 encoding'],
     ['Markdown 文件不能超过 16 MB', 'Markdown files must be no larger than 16 MB'],
-  ]) for (const entry of ['打开文件', 'rejected.md']) {
+  ]) for (const entry of ['打开文件', 'rejected']) {
     await page.evaluate(reason => { (window as any).fileRejection = reason; }, zh);
     if (entry === '打开文件') await fileAction(page, entry);
     else await page.getByRole('button', { name: entry, exact: true }).click();

@@ -74,3 +74,31 @@ export function activeOutlineHeading(headings: OutlineHeading[], line: number): 
   visit(headings);
   return active;
 }
+
+export type RouteStop = { heading: OutlineHeading; depth: number; state: 'passed' | 'current' | 'ahead' };
+
+export function findOutlineHeading(headings: OutlineHeading[], id: string): OutlineHeading | null {
+  for (const heading of headings) {
+    const found = heading.id === id ? heading : findOutlineHeading(heading.children, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The visible headings in reading order, as stops before, at and after the current one. */
+export function outlineRoute(headings: OutlineHeading[], activeId: string | null, collapsed: ReadonlySet<string>): RouteStop[] {
+  const stops: RouteStop[] = [];
+  let current = -1;
+  const visit = (nodes: OutlineHeading[], depth: number) => {
+    for (const heading of nodes) {
+      const closed = collapsed.has(heading.id);
+      // A collapsed section stands in for the current section inside it.
+      if (activeId !== null && (heading.id === activeId || (closed && findOutlineHeading(heading.children, activeId)))) current = stops.length;
+      stops.push({ heading, depth, state: 'ahead' });
+      if (!closed) visit(heading.children, depth + 1);
+    }
+  };
+  visit(headings, 0);
+  for (let index = 0; index <= current; index++) stops[index].state = index === current ? 'current' : 'passed';
+  return stops;
+}

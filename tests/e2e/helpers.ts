@@ -180,3 +180,9 @@ export async function showSidebar(page: Page, open = true) {
   if (await toggle.getAttribute('aria-expanded') !== String(open)) await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', String(open));
 }
+
+export async function findFiles(page: Page, query: string) {
+  const input = page.locator('.file-search input');
+  if (!await input.isVisible()) await page.getByRole('button', { name: /^(搜索文件|Find a file)$/ }).click();
+  await input.fill(query);
+}

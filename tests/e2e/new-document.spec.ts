@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorSource, fileAction, launchDocument, mod, nameInSavePicker, openFileMenu, savedSource, setLanguage, setView } from './helpers';
+import { editorSource, fileAction, findFiles, launchDocument, mod, nameInSavePicker, openFileMenu, savedSource, setLanguage, setView } from './helpers';
 
 const original = '# Synthetic source\r\n\r\nOriginal on disk.\r\n';
 const name = (page: Page) => page.locator('.document-name input');
@@ -34,10 +34,10 @@ test('New from preview starts a focused blank draft, then Save and Save as keep 
   await page.evaluate(() => { (window as any).__acceptance.cancelSave = false; });
   await name(page).fill('synthetic-new.md');
   expect(await savedSource(page)).toBe(draft);
-  await expect(page.locator('.file-list button.active')).toHaveText('synthetic-new.md');
+  await expect(page.locator('.file-list button.active')).toHaveText('synthetic-new');
   await nameInSavePicker(page, 'synthetic-copy.md');
   await page.keyboard.press(`${mod}+Shift+s`);
-  await expect(page.locator('.file-list button.active')).toHaveText('synthetic-copy.md');
+  await expect(page.locator('.file-list button.active')).toHaveText('synthetic-copy');
   expect((await saves(page))[2]).toMatchObject({
     path: null, expectedContent: null, pickerContext: '/acceptance/synthetic-new.md', content: draft,
   });
@@ -76,18 +76,24 @@ test('New protects edits, preserves the current session on cancel and clears its
   expect(await saves(page)).toEqual([]);
 });
 
+async function rightClickBelowFiles(page: Page) {
+  const list = (await page.locator('.file-list').boundingBox())!;
+  await page.mouse.click(list.x + list.width / 2, list.y + list.height - 8, { button: 'right' });
+}
+
 test('only the local list background opens the context menu, including empty search results', async ({ page }) => {
   await launchDocument(page, original);
   await fileAction(page, '打开文件夹');
   const menu = page.getByRole('menu', { name: '本地文件' });
   const item = menu.getByRole('menuitem', { name: '新建文档' });
+  await findFiles(page, '');
   for (const selector of ['.file-list button span', '.file-search input', '.file-explorer header', '.cm-content', '.preview-scroll']) {
     const prevented = await page.locator(selector).evaluate(element => !element.dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })));
     expect(prevented, selector).toBe(false);
     await expect(menu).toHaveCount(0);
   }
-  await page.locator('.file-list').click({ button: 'right' });
+  await rightClickBelowFiles(page);
   await expect(item).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
@@ -98,12 +104,12 @@ test('only the local list background opens the context menu, including empty sea
   await expect(menu).toHaveCount(0);
   await page.locator('.file-search input').press('Escape');
   await page.locator('.cm-content').fill('Synthetic pending changes');
-  await page.locator('.file-list').click({ button: 'right' });
+  await rightClickBelowFiles(page);
   await item.click();
   await expect(menu).toHaveCount(0);
   await page.getByRole('button', { name: '继续编辑', exact: true }).click();
   expect(await editorSource(page)).toBe('Synthetic pending changes');
-  await page.locator('.file-list').click({ button: 'right' });
+  await rightClickBelowFiles(page);
   await item.press('Enter');
   await page.getByRole('button', { name: '放弃并新建', exact: true }).click();
   await expect(page.locator('.cm-content')).toBeFocused();

@@ -72,7 +72,7 @@
 .shared-workspace[hidden] { display: none; }
 .shared-editor-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .shared-editing-area { min-height: 0; flex: 1; display: flex; position: relative; }
-.shared-editing-area .document-outline { width: min(220px, 28vw); flex: none; border-right: 1px solid var(--line); }
+.shared-editing-area .document-outline { width: min(220px, 28vw); flex: none; padding-top: 6px; border-right: 1px solid var(--line); background: var(--side); }
 .shared-editor-options, .shared-view-options { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; }
 .shared-editor-options { padding: 4px 12px; border-bottom: 1px solid var(--line); }
 .shared-editor-options > button, .shared-view-options button { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding-inline: 7px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--muted); font-size: var(--font-caption); }
@@ -88,7 +88,7 @@
 .shared-panes[data-layout=editor] .preview-pane, .shared-panes[data-layout=preview] .editor-pane { display: none; }
 .shared-workspace:has(.shared-editor-shell[data-focus=true]) :is(.shared-header,.shared-subbar,.shared-footer) { display: none; }
 @media (max-width: 680px) {
-  .shared-editing-area .document-outline { position: absolute; inset: 0 auto 0 0; width: min(260px, 85vw); z-index: 4; background: var(--page); }
+  .shared-editing-area .document-outline { position: absolute; inset: 0 auto 0 0; width: min(260px, 85vw); z-index: 4; box-shadow: var(--shadow-md); }
 }
 /* When the actions do not fit beside the title, they wrap to a second row instead of squeezing the title. */
 @media (min-width: 681px) {

@@ -42,6 +42,11 @@ export async function pickMarkdownFolder(): Promise<LocalWorkspace | null> {
   return desktopInvoke<LocalWorkspace | null>('pick_markdown_folder');
 }
 
+/** Lists the folder again. Only a folder the user picked is allowed. */
+export async function refreshMarkdownFolder(root: string): Promise<LocalWorkspace> {
+  return desktopInvoke<LocalWorkspace>('refresh_markdown_folder', { root });
+}
+
 export async function pickAiContextFiles(): Promise<AiContextDocument[]> {
   if (!(await isDesktopRuntime())) return [];
   return desktopInvoke<AiContextDocument[]>('pick_ai_context_files');

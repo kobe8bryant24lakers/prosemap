@@ -43,9 +43,9 @@ test('synthetic outline updates with edits and undo, resets on file switch and p
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();
   await page.locator('.cm-content').fill('# Synthetic updated\n\n## Child');
-  await expect(page.locator('.outline-link')).toHaveText(['H1Synthetic updated', 'H2Child']);
+  await expect(page.locator('.outline-link')).toHaveText(['H1 Synthetic updated', 'H2 Child']);
   await page.getByRole('button', { name: '撤销', exact: true }).click();
-  await expect(page.locator('.outline-link')).toHaveText(['H1Synthetic original']);
+  await expect(page.locator('.outline-link')).toHaveText(['H1 Synthetic original']);
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await page.locator('.cm-content').fill('Synthetic plain text');
@@ -54,7 +54,7 @@ test('synthetic outline updates with edits and undo, resets on file switch and p
   await page.evaluate(() => { (window as any).__acceptance.nextFile = { path: '/acceptance/synthetic-next.md', name: 'synthetic-next.md', content: '# Synthetic next' }; });
   await fileAction(page, '打开文件');
   await page.getByRole('button', { name: '放弃并打开', exact: true }).click();
-  await expect(page.locator('.outline-link')).toHaveText(['H1Synthetic next']);
+  await expect(page.locator('.outline-link')).toHaveText(['H1 Synthetic next']);
   await toggle.click();
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');

@@ -33,7 +33,7 @@ import MarkdownFormattingToolbar from '@/components/MarkdownFormattingToolbar';
 import SplitDivider from '@/components/SplitDivider';
 import TopBar, { type ViewMode } from '@/components/TopBar';
 import DocumentOutline from '@/components/DocumentOutline';
-import FileExplorer from '@/components/FileExplorer';
+import FileTree from '@/components/FileTree';
 import type { OutlineHeading } from '@/lib/document-outline';
 import MermaidWorkbench from '@/components/MermaidWorkbench';
 import SettingsModal from '@/components/SettingsModal';
@@ -69,6 +69,7 @@ import {
   listenLocalOpened,
   readLaunchTarget,
   readLocalMarkdown,
+  refreshMarkdownFolder,
   saveLocalMarkdown,
   savePastedImage,
   type LocalDocument,
@@ -240,6 +241,7 @@ function Home() {
   const [dragging, setDragging] = useState(false);
   const [localPath, setLocalPath] = useState<string | null>(null);
   const [localWorkspace, setLocalWorkspace] = useState<LocalWorkspace | null>(null);
+  const [refreshingFiles, setRefreshingFiles] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(restoredSidebar);
   useEffect(() => {
     const query = sidebarCovers(), change = () => setSidebarOpen(restoredSidebar());
@@ -1188,6 +1190,21 @@ function Home() {
     }
   }
 
+  async function refreshFiles() {
+    const root = localWorkspace?.root;
+    if (!root || refreshingFiles) return;
+    setRefreshingFiles(true);
+    try {
+      const refreshed = await refreshMarkdownFolder(root);
+      // Another folder may have been opened meanwhile.
+      setLocalWorkspace(current => current?.root === root ? refreshed : current);
+    } catch (reason) {
+      showToast('error', uiMessage(typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t('无法刷新文件夹')));
+    } finally {
+      setRefreshingFiles(false);
+    }
+  }
+
   async function openWorkspaceFile(entry: LocalFileEntry) {
     const requestId = ++documentOpenRequestRef.current;
     // Reselecting the current file still supersedes an earlier pending open.
@@ -1480,8 +1497,8 @@ function Home() {
 
       <section className={`workspace ${assistantVisible ? 'with-assistant' : ''}`}>
         {sidebarOpen && <div id="sidebar" className="sidebar">
-          <FileExplorer key={localWorkspace?.root ?? 'empty'} workspace={localWorkspace} activePath={localPath}
-            onNewDocument={newDocument} onOpen={entry => void openWorkspaceFile(entry)} onChooseFolder={() => void openFolder()} />
+          <FileTree key={localWorkspace?.root ?? 'empty'} workspace={localWorkspace} activePath={localPath} refreshing={refreshingFiles}
+            onNewDocument={newDocument} onOpen={entry => void openWorkspaceFile(entry)} onChooseFolder={() => void openFolder()} onRefresh={() => void refreshFiles()} />
           <DocumentOutline key={documentSessionRef.current} markdown={previewContent}
             activeLine={viewMode === 'preview' ? previewOutlineLine : cursorLine} onNavigate={navigateToHeading} />
         </div>}

@@ -9,7 +9,7 @@ for (const method of ['backdrop', 'Escape', 'close button'] as const) {
     const opener = page.getByRole('button', { name: '全屏查看图表', exact: true }).nth(1);
     await expect(opener).toBeEnabled();
     await showSidebar(page);
-    const backgroundToggle = page.getByRole('button', { name: '收起 Synthetic fullscreen focus', exact: true });
+    const backgroundToggle = page.getByRole('button', { name: '大纲', exact: true });
     const backdropPoint = await backgroundToggle.evaluate(element => {
       const rect = element.getBoundingClientRect();
       const point = { x: Math.min(14, rect.right - 1), y: rect.top + rect.height / 2 };

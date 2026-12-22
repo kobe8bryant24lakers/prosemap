@@ -1,6 +1,6 @@
 # Chart redesign
 
-Date: 2026-12-22. Status: waiting for approval.
+Date: 2026-12-22. Status: approved.
 
 ## Why
 

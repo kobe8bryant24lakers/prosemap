@@ -18,11 +18,12 @@ import { useSharedModels } from './SharedModels';
 import SharedMermaidWorkbench, { type DiagramDraft } from './SharedMermaidWorkbench';
 import MarkdownFormattingToolbar from './MarkdownFormattingToolbar';
 import DocumentOutline from './DocumentOutline';
-import { applyMarkdownEdit, baseEditorExtensions, inlineCommand, searchLocale } from '@/lib/markdown-editor-commands';
+import { applyMarkdownEdit, baseEditorExtensions, editorTheme, inlineCommand, searchLocale } from '@/lib/markdown-editor-commands';
 import { lineMarkdownEdit } from '@/lib/markdown-editing';
 import { findCodeBlock, formatCode } from '@/lib/code-blocks';
 import { markdownScrollTarget } from '@/lib/markdown-scroll';
 import { useLocale } from '@/lib/use-locale';
+import { useTheme } from '@/lib/use-theme';
 
 export default function SharedEditor({ session, locked }: { session: SharedSession; locked: boolean }) {
   const host = useRef<HTMLDivElement>(null);
@@ -34,7 +35,9 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
   const [revealHeading, setRevealHeading] = useState<{ line: number }>();
   const [cursorLine, setCursorLine] = useState(1);
   const locale = useLocale();
+  const theme = useTheme();
   const [language] = useState(() => new Compartment());
+  const [appearance] = useState(() => new Compartment());
   const focusToggle = useRef<HTMLButtonElement>(null);
   const models = useSharedModels();
   const [ai, setAi] = useState<SharedRange | null>(null);
@@ -64,7 +67,7 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
     const undo = locked ? false : new UndoManager(session.body, { trackedOrigins: new Set([session.confirmedEdit]) });
     const view = new EditorView({ parent: host.current!, state: EditorState.create({
       doc: session.body.toString(),
-      extensions: [lineNumbers(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), language.of([]), foldGutter(), bracketMatching(), ...baseEditorExtensions,
+      extensions: [lineNumbers(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), language.of([]), appearance.of([]), foldGutter(), bracketMatching(), ...baseEditorExtensions,
         ...(locked ? [] : [autocompletion(), closeBrackets()]), EditorState.readOnly.of(locked), EditorView.editable.of(!locked),
         EditorView.updateListener.of(update => {
           if (!update.selectionSet && !update.docChanged) return;
@@ -80,11 +83,12 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
     setReadableCharacters(countDocumentCharacters(view.state.doc));
     history.current = undo || null;
     return () => { history.current = null; editor.current = null; view.destroy(); if (undo) undo.destroy(); };
-  }, [session, locked, language]);
+  }, [session, locked, language, appearance]);
   useLayoutEffect(() => {
     if (layout !== 'preview') editor.current?.requestMeasure();
   }, [focused, layout, outline]);
   useLayoutEffect(() => { editor.current?.dispatch({ effects: language.reconfigure(searchLocale(locale)) }); }, [locale, language, locked, session]);
+  useLayoutEffect(() => { editor.current?.dispatch({ effects: appearance.reconfigure(editorTheme(theme)) }); }, [theme, appearance, locked, session]);
   useEffect(() => {
     const view = editor.current;
     const left = editor.current?.scrollDOM, right = previewPane.current;

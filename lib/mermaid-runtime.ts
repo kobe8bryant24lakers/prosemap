@@ -1,4 +1,6 @@
-import type { MermaidConfig } from 'mermaid';
+import type { MermaidConfig, RenderResult } from 'mermaid';
+import { mermaidThemeVariables } from './mermaid-palette';
+import type { Theme } from './theme';
 
 const MERMAID_CONFIG: MermaidConfig = {
   startOnLoad: false,
@@ -6,40 +8,18 @@ const MERMAID_CONFIG: MermaidConfig = {
   suppressErrorRendering: true,
   theme: 'base',
   fontFamily: 'Inter, PingFang SC, Microsoft YaHei, sans-serif',
-  themeVariables: {
-    primaryColor: '#e6f3ec',
-    primaryTextColor: '#183b2e',
-    primaryBorderColor: '#76a590',
-    lineColor: '#527463',
-    secondaryColor: '#f7f4ec',
-    tertiaryColor: '#eef7f2',
-    clusterBkg: '#f7faf8',
-    clusterBorder: '#cbd8d1',
-    // The base theme lightens primaryColor for active tasks, which turns our
-    // already light green white. Keep task states visible on a white timeline.
-    activeTaskBkgColor: '#b7dfcc',
-    activeTaskBorderColor: '#2f7055',
-    doneTaskBkgColor: '#e3e7e4',
-    doneTaskBorderColor: '#738479',
-    critBkgColor: '#f5b9b4',
-    critBorderColor: '#b3483e',
-    taskTextColor: '#183b2e',
-    taskTextDarkColor: '#183b2e',
-    taskTextLightColor: '#183b2e',
-    fontSize: '14px',
-  },
   flowchart: { curve: 'basis', htmlLabels: true, padding: 16 },
 };
 
 let mermaidPromise: Promise<typeof import('mermaid')['default']> | null = null;
+let configuredTheme: Theme | null = null;
+let renders: Promise<unknown> = Promise.resolve();
 
 async function getMermaid() {
-  if (!mermaidPromise) {
-    mermaidPromise = import('mermaid').then(({ default: mermaid }) => {
-      mermaid.initialize(MERMAID_CONFIG);
-      return mermaid;
-    });
-  }
+  mermaidPromise ??= import('mermaid').then(({ default: mermaid }) => {
+    mermaid.initialize(MERMAID_CONFIG);
+    return mermaid;
+  });
   return mermaidPromise;
 }
 
@@ -48,7 +28,17 @@ export async function parseMermaid(source: string) {
   return mermaid.parse(source);
 }
 
-export async function renderMermaid(id: string, source: string) {
-  const mermaid = await getMermaid();
-  return mermaid.render(id, source);
+/** Mermaid keeps one global theme. Renders take turns, so none starts in one theme and ends in another. */
+export function renderMermaid(id: string, source: string, theme: Theme): Promise<RenderResult> {
+  const turn = async () => {
+    const mermaid = await getMermaid();
+    if (configuredTheme !== theme) {
+      mermaid.initialize({ ...MERMAID_CONFIG, themeVariables: mermaidThemeVariables(theme) });
+      configuredTheme = theme;
+    }
+    return mermaid.render(id, source);
+  };
+  const result = renders.then(turn, turn);
+  renders = result.catch(() => {});
+  return result;
 }

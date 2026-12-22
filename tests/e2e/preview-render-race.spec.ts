@@ -17,15 +17,15 @@ async function holdFirstRender(page: Page) {
   await page.route(/\/lib\/mermaid-runtime\.ts(?:\?.*)?$/, async route => {
     const response = await route.fetch();
     const body = await response.text();
-    const signature = 'export async function renderMermaid(id, source)';
+    const signature = 'export function renderMermaid(id, source, theme)';
     expect(body).toContain(signature);
-    await route.fulfill({ response, body: body.replace(signature, 'async function renderMermaidUncontrolled(id, source)') + `
-export async function renderMermaid(id, source) {
+    await route.fulfill({ response, body: body.replace(signature, 'function renderMermaidUncontrolled(id, source, theme)') + `
+export async function renderMermaid(id, source, theme) {
   const state = window.__renderRace;
   const held = source.includes('SYNTHETIC_HOLD') && state.remaining-- > 0;
   state.events.push({ phase: 'started', id, source, held });
   let result, error, failed = false;
-  try { result = await renderMermaidUncontrolled(id, source); }
+  try { result = await renderMermaidUncontrolled(id, source, theme); }
   catch (reason) { error = reason; failed = true; }
   if (held) {
     state.events.push({ phase: 'held', id, source, failed });

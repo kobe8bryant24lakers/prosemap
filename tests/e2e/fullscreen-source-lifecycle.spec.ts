@@ -49,13 +49,13 @@ async function openFullscreen(page: Page) {
 async function holdFullscreen(page: Page) {
   await page.route(/\/lib\/mermaid-runtime\.ts(?:\?.*)?$/, async route => {
     const response = await route.fetch(), body = await response.text();
-    const signature = 'export async function renderMermaid(id, source)';
+    const signature = 'export function renderMermaid(id, source, theme)';
     expect(body).toContain(signature);
-    await route.fulfill({ response, body: body.replace(signature, 'async function realRenderMermaid(id, source)') + `
-export async function renderMermaid(id, source) {
+    await route.fulfill({ response, body: body.replace(signature, 'function realRenderMermaid(id, source, theme)') + `
+export async function renderMermaid(id, source, theme) {
  const state = window.__fullscreenAI, held = state?.armed && id.includes('fullscreen');
  if (held) state.armed = false;
- const result = await realRenderMermaid(id, source);
+ const result = await realRenderMermaid(id, source, theme);
  if (held) { state.events.push({ phase: 'held', id, source }); await new Promise(resolve => { state.release = resolve; }); }
  state?.events.push({ phase: 'delivered', held, id, source }); return result;
 }

@@ -6,6 +6,7 @@ import { useModalFocus } from '@/lib/use-modal-focus';
 
 import { Check, Eye, EyeOff, KeyRound, LockKeyhole, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
+import AppearancePicker from './AppearancePicker';
 import { emptyModelConfig, normalizeModelProfiles, removeModelProfile, type ModelProfile, type ModelProfiles } from '@/lib/model-profiles';
 import { ANTHROPIC_BASE_URL, OPENAI_BASE_URL, type ProviderKind } from '@/lib/editor';
 import type { ModelConfigStorage } from '@/lib/model-config';
@@ -119,6 +120,7 @@ export default function SettingsModal({ settings, storage, onCollaborationServer
         <div className="settings-scroll">
         <fieldset className="settings-body" disabled={saving}>
           <div className="profile-manager-heading"><strong>{t('文档协作')}</strong><button type="button" className="secondary-button" onClick={onCollaborationServers}>{t('配置远程服务器')}</button></div>
+          <AppearancePicker />
           <div className="language-settings field-group">
             <label htmlFor="interface-language">{t('界面语言')}</label>
             <select id="interface-language" value={locale} onChange={(event) => setLocale(event.target.value === 'zh-CN' ? 'zh-CN' : 'en')}>

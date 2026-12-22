@@ -544,7 +544,7 @@ test('Gantt: rendered task states remain distinct and active tasks do not disapp
     fill: getComputedStyle(element).fill, stroke: getComputedStyle(element).stroke,
     width: element.getBoundingClientRect().width, className: element.getAttribute('class'),
   }])));
-  expect(styles.current.fill).toBe('rgb(183, 223, 204)');
+  expect(styles.current.fill).toBe('rgb(201, 226, 236)');
   expect(new Set(['normal', 'current', 'finished', 'urgent'].map(id => styles[id].fill)).size).toBe(4);
   expect(styles.current.stroke).not.toBe(styles.current.fill);
   expect(styles.currentUrgent.stroke).toBe(styles.urgent.stroke);

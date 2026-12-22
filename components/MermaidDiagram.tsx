@@ -18,7 +18,9 @@ import {
   mermaidReadableInlineWidth,
   zoomMermaidViewport,
 } from '@/lib/mermaid-preview';
+import { diagramSetsColours } from '@/lib/mermaid-palette';
 import { renderMermaid } from '@/lib/mermaid-runtime';
+import { useTheme } from '@/lib/use-theme';
 
 type MermaidDiagramProps = {
   code: string;
@@ -44,6 +46,10 @@ const EMPTY_RENDER_STATE: MermaidRenderState = {
 
 export default function MermaidDiagram({ code, onEdit, fillPane = false }: MermaidDiagramProps) {
   useLocale();
+  const theme = useTheme();
+  // Colours chosen in the source were chosen for a light page, so keep one under them.
+  const paper = diagramSetsColours(code) ? 'light' : undefined;
+  const diagramTheme = paper ?? theme;
   const reactId = useId();
   const fullscreenTitleId = `mermaid-fullscreen-${reactId.replace(/:/g, '')}`;
   const fullscreenBackdropRef = useRef<HTMLDivElement>(null);
@@ -98,7 +104,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
     const timer = window.setTimeout(async () => {
       try {
         const id = `prosemap-mermaid-${reactId.replace(/:/g, '')}-${Date.now()}`;
-        const rendered = await renderMermaid(id, code);
+        const rendered = await renderMermaid(id, code, diagramTheme);
         if (!active) return;
         const clean = sanitizeMermaidSvg(rendered.svg);
         const dimensions = readMermaidSvgDimensions(clean);
@@ -114,7 +120,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
       active = false;
       window.clearTimeout(timer);
     };
-  }, [code, reactId]);
+  }, [code, diagramTheme, reactId]);
 
   useEffect(() => {
     if (!fullscreenOpen) return;
@@ -124,7 +130,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
     const timer = window.setTimeout(async () => {
       try {
         const id = `prosemap-mermaid-fullscreen-${reactId.replace(/:/g, '')}-${Date.now()}-${renderSequence}`;
-        const rendered = await renderMermaid(id, code);
+        const rendered = await renderMermaid(id, code, diagramTheme);
         if (!active || fullscreenRenderSequenceRef.current !== renderSequence) return;
         const clean = sanitizeMermaidSvg(rendered.svg);
         const dimensions = readMermaidSvgDimensions(clean);
@@ -140,7 +146,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
       active = false;
       window.clearTimeout(timer);
     };
-  }, [code, fullscreenOpen, reactId]);
+  }, [code, diagramTheme, fullscreenOpen, reactId]);
 
   useEffect(() => {
     if (!fullscreenOpen) return;
@@ -450,7 +456,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
 
   return (
     <>
-      <span className="mermaid-diagram" role="figure" aria-label={t("Mermaid 图表")}>
+      <span className="mermaid-diagram" data-theme={paper} role="figure" aria-label={t("Mermaid 图表")}>
         <span className="mermaid-toolbar">
           <span className="diagram-label"><span className="live-dot" />Mermaid</span>
           <span className="diagram-actions">
@@ -475,7 +481,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
             <button type="button" onClick={copySource} aria-label={t("复制 Mermaid 源码")} title={copyState === 'failed' ? t("复制失败") : t("复制源码")}>
               {copyState === 'copied' ? <Check size={14} /> : <Copy size={14} />}
             </button>
-            <span role="status" style={copyState === 'failed' ? { color: 'var(--red)' } : undefined}>{copyState === 'failed' ? t("复制失败") : copyState === 'copied' ? t("已复制") : ''}</span>
+            <span role="status" style={copyState === 'failed' ? { color: 'var(--danger)' } : undefined}>{copyState === 'failed' ? t("复制失败") : copyState === 'copied' ? t("已复制") : ''}</span>
           </span>
         </span>
         {currentRender?.error ? (
@@ -543,7 +549,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
                 </button>
               </div>
             </header>
-            <div ref={fullscreenStageRef} className={`mermaid-fullscreen-stage${panning ? ' is-panning' : ''}`} title={t("滚动鼠标缩放，按住鼠标拖动画布")}
+            <div ref={fullscreenStageRef} data-theme={paper} className={`mermaid-fullscreen-stage${panning ? ' is-panning' : ''}`} title={t("滚动鼠标缩放，按住鼠标拖动画布")}
               {...previewPointerHandlers}
             >
               <div className="mermaid-fullscreen-stage-inner">

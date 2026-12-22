@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { launchDocument, openDiagram, shareAction, showCanvas } from './helpers';
 
-const ink = 'rgb(32, 36, 44)';
-const accent = 'rgb(54, 95, 157)';
-const accentLine = 'rgb(189, 205, 229)';
+const ink = 'rgb(15, 39, 51)';
+const accent = 'rgb(10, 99, 136)';
+const accentLine = 'rgb(158, 199, 216)';
 const draft = '# Synthetic polish check\n\n> Synthetic quoted line.\n\n```mermaid\nflowchart LR\n  A[Synthetic start] --> B[Synthetic end]\n```\n';
 const style = (locator: Locator, property: string) => locator.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
 
@@ -28,7 +28,7 @@ test('primary actions share the Save style', async ({ page }) => {
   await showCanvas(page);
   await add.click();
   await page.getByRole('button', { name: '关闭图表工作台', exact: true }).click();
-  expect(await style(page.locator('.confirmation-submit.destructive'), 'background-color')).toBe('rgb(169, 79, 72)');
+  expect(await style(page.locator('.confirmation-submit.destructive'), 'background-color')).toBe('rgb(166, 58, 53)');
 });
 
 async function saveModel(page: Page, name: string) {

@@ -1,5 +1,5 @@
 import { EditorView, keymap } from '@codemirror/view';
-import { EditorState, Prec } from '@codemirror/state';
+import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { indentWithTab, isolateHistory } from '@codemirror/commands';
 import { search } from '@codemirror/search';
 import { indentUnit, syntaxHighlighting } from '@codemirror/language';
@@ -8,6 +8,7 @@ import { classHighlighter } from '@lezer/highlight';
 import { languages } from './code-blocks';
 import { inlineMarkdownEdit, type MarkdownEdit } from './markdown-editing';
 import { t } from './i18n';
+import type { Theme } from './theme';
 
 export function applyMarkdownEdit(view: EditorView, edit: MarkdownEdit) {
   view.dispatch({ changes: { from: edit.from, to: edit.to, insert: edit.insert }, selection: { anchor: edit.anchor, head: edit.head }, scrollIntoView: true, userEvent: 'input.format', annotations: isolateHistory.of('full') });
@@ -29,6 +30,19 @@ export const baseEditorExtensions = [search(), Prec.high(keymap.of([
   { key: 'Mod-i', run: inlineCommand('*') },
   { key: 'Mod-k', run: inlineCommand('[', '](https://)', '链接文字') },
 ])), markdownLanguage({ codeLanguages: languages }), indentUnit.of('  '), syntaxHighlighting(classHighlighter), keymap.of([indentWithTab]), EditorView.lineWrapping];
+
+/** Tells CodeMirror which theme is on, and gives its own popups and matches the app's colours. */
+export function editorTheme(theme: Theme): Extension {
+  return EditorView.theme({
+    '.cm-tooltip': { border: '1px solid var(--line-strong)', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--raised)', color: 'var(--ink)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' },
+    '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' },
+    '.cm-searchMatch': { borderRadius: '3px', backgroundColor: 'var(--sand)', boxShadow: 'inset 0 0 0 1px var(--sand-line)' },
+    '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--sand-strong)' },
+    '.cm-selectionMatch': { backgroundColor: 'var(--accent-soft)' },
+    '&.cm-focused .cm-matchingBracket': { backgroundColor: 'var(--selection)', color: 'inherit' },
+    '.cm-foldPlaceholder': { border: '1px solid var(--line-strong)', backgroundColor: 'var(--tint)', color: 'var(--muted)' },
+  }, { dark: theme === 'dark' });
+}
 
 export function searchLocale(locale: string) {
   return EditorState.phrases.of(locale === 'zh-CN' ? {

@@ -7,9 +7,10 @@ import { minimalDocumentChanges } from '@/lib/document-changes';
 import { t, uiMessage, setLocale } from '@/lib/i18n';
 import { desktopHost, localHostRunning, subscribeLocalHost } from '@/lib/desktop-host';
 import { useLocale } from '@/lib/use-locale';
+import { useTheme } from '@/lib/use-theme';
 
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
-import { applyMarkdownEdit, inlineCommand, baseEditorExtensions, searchLocale } from '@/lib/markdown-editor-commands';
+import { applyMarkdownEdit, inlineCommand, baseEditorExtensions, editorTheme, searchLocale } from '@/lib/markdown-editor-commands';
 import { lineMarkdownEdit, type MarkdownLineStyle } from '@/lib/markdown-editing';
 import { Prec } from '@codemirror/state';
 import { openSearchPanel } from '@codemirror/search';
@@ -188,6 +189,7 @@ export default function AppEntry() {
 
 function Home() {
   const locale = useLocale();
+  const theme = useTheme();
   const documentSessionRef = useRef(0);
   const documentSession = documentSessionRef.current;
   const [content, setContent] = useState(initialDocument);
@@ -397,9 +399,9 @@ function Home() {
       imagePasteHandlerRef.current?.(files, view);
       return true;
     },
-  }), searchLocale(locale), keymap.of([
+  }), searchLocale(locale), editorTheme(theme), keymap.of([
     { key: 'Mod-Shift-f', run: () => { void formatCurrentCodeBlock(); return true; } },
-  ])], [formatCurrentCodeBlock, locale, rawDocument]);
+  ])], [formatCurrentCodeBlock, locale, rawDocument, theme]);
 
   const replaceAiContextDocuments = useCallback((documents: AiContextDocument[]) => {
     aiContextDocumentsRef.current = documents;
@@ -1552,7 +1554,7 @@ function Home() {
               basicSetup={editorBasicSetup}
               onChange={handleEditorChange}
               onUpdate={handleEditorUpdate}
-              theme="light"
+              theme="none"
               aria-label={t("Markdown 编辑器")}
             />
           </div>

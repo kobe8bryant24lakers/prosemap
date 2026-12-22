@@ -6,6 +6,7 @@ import { foldGutter, indentUnit, syntaxHighlighting } from '@codemirror/language
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { classHighlighter } from '@lezer/highlight';
 import { languages } from './code-blocks';
+import { searchPanel } from './editor-search-panel';
 import { inlineMarkdownEdit, type MarkdownEdit } from './markdown-editing';
 import { t } from './i18n';
 import type { Theme } from './theme';
@@ -35,7 +36,7 @@ const gutters = [lineNumbers(), foldGutter({
 // Keep search state installed when React reconfigures the editor (e.g. locale changes).
 // Markdown commands take precedence over default bindings such as Mod-i
 // (selectParentSyntax), while remaining scoped to this editor's focus.
-export const baseEditorExtensions = [gutters, search(), Prec.high(keymap.of([
+export const baseEditorExtensions = [gutters, search({ top: true, createPanel: searchPanel }), Prec.high(keymap.of([
   { key: 'Mod-b', run: inlineCommand('**') },
   { key: 'Mod-i', run: inlineCommand('*') },
   { key: 'Mod-k', run: inlineCommand('[', '](https://)', '链接文字') },
@@ -54,11 +55,9 @@ export function editorTheme(theme: Theme): Extension {
   }, { dark: theme === 'dark' });
 }
 
+/** What CodeMirror itself reads out while searching; the find bar has its own labels. */
 export function searchLocale(locale: string) {
   return EditorState.phrases.of(locale === 'zh-CN' ? {
-    'Find': '查找', 'Replace': '替换为', 'next': '下一个', 'previous': '上一个', 'all': '全选匹配',
-    'match case': '区分大小写', 'regexp': '正则表达式', 'by word': '全词匹配',
-    'replace': '替换', 'replace all': '全部替换', 'close': '关闭查找',
-    'current match': '当前匹配', 'on line': '所在行', 'No matches': '没有匹配项',
+    'current match': '当前匹配', 'on line': '所在行', 'replaced match on line $': '已替换第 $ 行的匹配', 'replaced $ matches': '已替换 $ 处匹配',
   } : {});
 }

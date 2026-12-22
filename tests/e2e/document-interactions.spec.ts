@@ -137,7 +137,7 @@ test('search replace, options, locale change and undo keep the document consiste
   expect(await savedSource(page)).toBe('替换 Word words\n替换\n');
   await setLanguage(page, 'en');
   await expect(page.getByRole('textbox', { name: 'Find', exact: true })).toHaveValue('word');
-  await expect(page.getByRole('textbox', { name: 'Replace', exact: true })).toHaveValue('替换');
+  await expect(page.getByRole('textbox', { name: 'Replace with', exact: true })).toHaveValue('替换');
   await setLanguage(page, 'zh-CN');
   await page.getByRole('button', { name: '撤销', exact: true }).click();
   expect(await savedSource(page)).toBe('word Word words\nword\n');

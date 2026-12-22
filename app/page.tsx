@@ -937,7 +937,7 @@ function Home() {
     // must bring it back in line, not pull the first pane away.
     let lead: { pane: HTMLElement; until: number } | null = null;
     const leading = () => lead && performance.now() < lead.until ? lead.pane : null;
-    const takeLead = (pane: HTMLElement) => { lead = { pane, until: performance.now() + 300 }; };
+    const takeLead = (pane: HTMLElement) => { lead = { pane, until: performance.now() + 150 }; };
 
     function isVisibleScroller(element: HTMLElement) {
       return element.clientHeight > 0

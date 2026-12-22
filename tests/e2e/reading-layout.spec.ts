@@ -65,8 +65,7 @@ test('diagram AI fills its desktop pane and gives instructions or preview the fu
     await assertFillsPane(preview);
     const svg = preview.locator('.mermaid-svg > svg');
     await preview.getByRole('button', { name: '原始大小' }).click();
-    const actual = await svg.evaluate(el => ({ width: el.getBoundingClientRect().width, expected: (el as SVGSVGElement).viewBox.baseVal.width }));
-    expect(Math.abs(actual.width - actual.expected)).toBeLessThan(1);
+    await expect.poll(() => svg.evaluate(el => Math.abs(el.getBoundingClientRect().width - (el as SVGSVGElement).viewBox.baseVal.width)), `actual size at ${viewport.width}px`).toBeLessThan(1);
     await preview.getByRole('button', { name: /重置图表缩放/ }).click();
     await preview.getByRole('button', { name: '手动编辑' }).click();
     const field = preview.locator('textarea');

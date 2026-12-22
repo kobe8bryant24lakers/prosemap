@@ -1141,6 +1141,25 @@ test('invited writers attach files from the picker and readers open them from th
   await closeViewer(reader, '年 报.pdf');
   await expect(panel.getByRole('button',{ name:'Open attachment 资料/年 报.pdf' })).toBeFocused();
 });
+test('raster image data shows for owners and guests, and no other format can take its place', { timeout: 90000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-embedded-images-'));
+  const service = await serverProcess('remote', root); await service.start();
+  const browser = await chromium.launch(), second = await webkit.launch();
+  t.after(async () => { await browser.close(); await second.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  const owner = await browser.newPage(), reader = await second.newPage();
+  const png = 'data:image/png;base64,' + readFileSync('tests/fixtures/assets/中文 图标.png', 'base64');
+  const svg = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="24"/>').toString('base64');
+  const links = await openCopy(owner, service, 'remote', service.origin, { documentFile: `![Synthetic raster](${png})\n\n`
+    + `<picture><source srcset="${svg}"><img src="${png}" alt="Synthetic picture"></picture>\n\n![Synthetic vector](${svg})` });
+  await enter(reader, links.read);
+  for (const page of [owner, reader]) {
+    const body = page.locator('.shared-workspace .markdown-body');
+    // The raster is 32 pixels wide. The vector would be 48.
+    await expect.poll(() => body.locator('img').evaluateAll(images => images.map(img => img.naturalWidth))).toEqual([32, 32]);
+    await expect(body.getByRole('status')).toHaveText('Synthetic vector — Image data is damaged or its format is not supported.');
+  }
+});
+
 test('system clipboard images paste at the saved caret for owners and invited writers', { timeout: 100000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-system-paste-'));
   const service = await serverProcess('remote', root); await service.start();

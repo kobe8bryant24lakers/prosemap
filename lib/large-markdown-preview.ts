@@ -1,4 +1,5 @@
 import { legacyTextBytes } from './collaboration-limits.ts';
+import { liftEmbeddedImages } from './embedded-images.ts';
 
 const sectionSize = 48 * 1024;
 const sharedSectionSize = 24 * 1024;
@@ -95,7 +96,7 @@ function importOffsets(text: string) {
   return offsets;
 }
 
-export function previewSections(text: string, shared = false) {
+function textSections(text: string, shared: boolean) {
   if (shared) {
     const pages = sharedPages(text);
     if (pages) return pages;
@@ -104,4 +105,11 @@ export function previewSections(text: string, shared = false) {
   if (offsets.length === 1) return [{ offset: 0, linesBefore: 0 }];
   const count = lineCounter(text);
   return offsets.map(offset => ({ offset, linesBefore: count(offset) }));
+}
+
+// Image data does not count towards a page, so breaks fall between lines and
+// not inside an image.
+export function previewSections(source: string, shared = false) {
+  const { text, sourceOffset } = liftEmbeddedImages(source);
+  return textSections(text, shared).map(section => ({ ...section, offset: sourceOffset(section.offset) }));
 }

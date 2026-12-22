@@ -43,3 +43,12 @@ test('paged synthetic outlines preserve heading lines and repeated names near th
   const outline = documentOutline(text);
   assert.deepEqual(outline.map(h => [h.id, h.line]), [['synthetic-repeated', 1], ['synthetic-repeated-1', 3 + count * 2]]);
 });
+
+test('image data stays out of outline labels and leaves heading lines in place', () => {
+  const data = 'data:image/png;base64,' + Buffer.alloc(3 * 1024 * 1024, 'Synthetic pixels').toString('base64');
+  const outline = documentOutline(`# ![Logo](${data}) Synthetic\n\n![Figure](${data})\n\n## Written out: ${data}\n\nText\n\n## Last`);
+  assert.deepEqual([outline[0].title, outline[0].line], ['Logo Synthetic', 1]);
+  assert.deepEqual(outline[0].children.map(h => h.line), [5, 9]);
+  assert.match(outline[0].children[0].title, /^Written out: data:image\/png;base64,/);
+  assert.ok(outline[0].children[0].title.length < 60);
+});

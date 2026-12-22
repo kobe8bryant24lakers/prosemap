@@ -75,7 +75,7 @@ import { markdownScrollTarget } from '@/lib/markdown-scroll';
 import { clipboardImageFiles, imageMarkdown, MAX_PASTED_IMAGE_BYTES } from '@/lib/image-paste';
 import {
   ACTION_LABELS,
-  countReadableCharacters,
+  countDocumentCharacters,
   createMermaidDocumentEdit,
   findMermaidTarget,
   safeDocumentName,
@@ -269,6 +269,7 @@ function Home() {
   const [toast, setToast] = useState<{ kind: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [confirmation, setConfirmation] = useState<ActiveConfirmation | null>(null);
   const [editorView, setEditorView] = useState<EditorView | null>(null);
+  const [readableCharacters, setReadableCharacters] = useState(0);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const workbenchOpenSnapshotRef = useRef<EditorSnapshot | null>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
@@ -296,7 +297,6 @@ function Home() {
   const imagePasteQueueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingPastesRef = useRef(new Set<{ from: number; to: number; selected: string }>());
 
-  const readableCharacters = useMemo(() => countReadableCharacters(content), [content]);
   const mermaidTarget = useMemo(() => findMermaidTarget(content, selection.from), [content, selection.from]);
   const configured = Boolean(config.apiKey && config.model);
 
@@ -436,12 +436,21 @@ function Home() {
     setContent(value);
     updateDirtyState(true);
   }, [updateDirtyState]);
+  // Each opened document gets a new editor. Counting its text there and on edits
+  // reuses the counts of unchanged lines.
+  const handleEditorCreated = useCallback((view: EditorView) => {
+    setEditorView(view);
+    setReadableCharacters(countDocumentCharacters(view.state.doc));
+  }, []);
   const handleEditorUpdate = useCallback((update: ViewUpdate) => {
     if (!update.selectionSet && !update.docChanged) return;
-    if (update.docChanged) for (const paste of pendingPastesRef.current) {
-      const collapsed = paste.from === paste.to;
-      paste.from = update.changes.mapPos(paste.from, 1);
-      paste.to = collapsed ? paste.from : update.changes.mapPos(paste.to, -1);
+    if (update.docChanged) {
+      setReadableCharacters(countDocumentCharacters(update.state.doc));
+      for (const paste of pendingPastesRef.current) {
+        const collapsed = paste.from === paste.to;
+        paste.from = update.changes.mapPos(paste.from, 1);
+        paste.to = collapsed ? paste.from : update.changes.mapPos(paste.to, -1);
+      }
     }
     const main = update.state.selection.main;
     setSelection({ from: main.from, to: main.to, text: update.state.sliceDoc(main.from, main.to) });
@@ -1536,7 +1545,7 @@ function Home() {
             <CodeMirror
               key={documentSessionRef.current}
               ref={editorRef}
-              onCreateEditor={setEditorView}
+              onCreateEditor={handleEditorCreated}
               value={content}
               height="100%"
               extensions={editorExtensions}

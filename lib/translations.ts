@@ -505,6 +505,7 @@ export const english: Record<string, string> = {
   "左编辑右预览": "Side by side",
   "请在桌面端打开或保存 Markdown 文件以加载相对路径图片": "Open or save the Markdown file in the desktop app to load relative images.",
   "图片加载失败，请检查路径和文件是否存在": "Image could not be loaded. Check its path and that the file exists.",
+  "图片数据已损坏或格式不受支持": "Image data is damaged or its format is not supported.",
   "正在加载图片…": "Loading image…",
   "AI 返回的图表包含不允许的指令或 HTML，请调整要求后重试": "The generated diagram contains unsupported directives or HTML. Revise your request and try again.",
   "AI 返回的 Mermaid 语法未通过校验，请重试或简化要求": "The generated Mermaid syntax is invalid. Retry or simplify your request.",

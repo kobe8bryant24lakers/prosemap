@@ -2,6 +2,7 @@ import { markdownLanguage } from '@codemirror/lang-markdown';
 import type { Text } from '@codemirror/state';
 import { diffArrays } from 'diff';
 import { splitGraphemes } from 'unicode-segmenter/grapheme';
+import { withoutImageData } from './embedded-images.ts';
 
 export type ProviderKind = 'openai' | 'anthropic';
 export type AssistAction = 'polish' | 'continue' | 'summarize' | 'custom' | 'mermaid';
@@ -312,9 +313,10 @@ export function safeDocumentName(value: string): string {
 
 export function countReadableCharacters(value: string): number {
   // Count visible graphemes, not UTF-16 code units. Use the same Unicode rules
-  // on older WebViews that do not provide Intl.Segmenter.
+  // on older WebViews that do not provide Intl.Segmenter. Nobody reads the data
+  // of an embedded image, so it does not count.
   let count = 0;
-  for (const grapheme of splitGraphemes(value)) if (/\S/u.test(grapheme)) count += 1;
+  for (const grapheme of splitGraphemes(withoutImageData(value))) if (/\S/u.test(grapheme)) count += 1;
   return count;
 }
 

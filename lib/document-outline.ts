@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import remarkRehype from 'remark-rehype';
 import rehypeRaw from 'rehype-raw';
 import { previewHtmlSanitize } from './preview-html.ts';
+import { liftEmbeddedImages } from './embedded-images.ts';
 import { previewSections } from './large-markdown-preview.ts';
 import { uniqueHeadingId } from './preview-links.ts';
 import { previewLineBreaks } from './markdown-preview.ts';
@@ -33,6 +34,7 @@ function headingText(node: RootContent): string {
 }
 
 export function documentOutline(markdown: string): OutlineHeading[] {
+  markdown = liftEmbeddedImages(markdown).text;
   const usedIds = new Set<string>();
   const headings: OutlineHeading[] = [];
   const parents: OutlineHeading[] = [];

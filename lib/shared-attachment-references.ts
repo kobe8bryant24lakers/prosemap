@@ -7,13 +7,15 @@ import rehypeRaw from 'rehype-raw';
 import { previewHtmlSanitize } from './preview-html.ts';
 import { relativeFileLinks } from './relative-file-links.ts';
 import { referencedAttachment } from './collaboration-attachments.ts';
+import { liftEmbeddedImages } from './embedded-images.ts';
 import { previewSections } from './large-markdown-preview.ts';
 
 const parser = unified().use(remarkParse).use(relativeFileLinks, { roomImages: true });
 
-const htmlParser = unified().use(remarkParse).use(remarkRehype, { allowDangerousHtml: true }).use(rehypeRaw).use(previewHtmlSanitize, true);
+const htmlParser = unified().use(remarkParse).use(remarkRehype, { allowDangerousHtml: true }).use(rehypeRaw).use(previewHtmlSanitize, { shared: true });
 
 export function attachmentReferences(markdown: string): string[] {
+  markdown = liftEmbeddedImages(markdown).text;
   const paths = new Set<string>(), definitions = new Map<string, string>(), used = new Set<string>();
   function visit(node: RootContent) {
     if (node.type === 'definition') definitions.set(node.identifier, node.url);

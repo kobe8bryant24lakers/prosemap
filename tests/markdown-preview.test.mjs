@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { previewHtmlSanitize } from '../lib/preview-html.ts';
+import { previewHtmlSanitize, previewUrlTransform } from '../lib/preview-html.ts';
 import { previewHeadingIds } from '../lib/preview-links.ts';
 import { previewSourceLines } from '../lib/preview-source-lines.ts';
 import { compactJsonPreviewIndentation, previewLineBreaks } from '../lib/markdown-preview.ts';
@@ -41,6 +41,20 @@ test('preview filters executable HTML, event handlers and unsafe URLs', () => {
   assert.doesNotMatch(output, /script|iframe|onclick|onerror|javascript:|alert\(1\)/i);
   assert.match(output, /<a>链接<\/a>/);
   assert.match(output, /<img src="x"\/>/);
+});
+
+test('image data in the document reaches images in every Markdown form, and nothing else', () => {
+  const render = (markdown) => renderToStaticMarkup(createElement(ReactMarkdown, {
+    remarkPlugins: [remarkGfm], rehypePlugins: [rehypeRaw, previewHtmlSanitize], urlTransform: previewUrlTransform,
+  }, markdown));
+  const data = 'data:image/png;base64,U3ludGhldGlj';
+  for (const source of [`![Synthetic](${data})`, `![Synthetic][figure]\n\n[figure]: <${data}>`, `<p><img src="${data}" alt="Synthetic"></p>`]) {
+    assert.equal(render(source).trim(), `<p><img src="${data}" alt="Synthetic"/></p>`);
+  }
+  for (const source of [`[Synthetic](${data})`, `<a href="${data}">Synthetic</a>`, `<blockquote cite="${data}">Synthetic</blockquote>`,
+    '![Synthetic](javascript:alert(1))', '<img src="file:///synthetic.png">', `<iframe src="${data}"></iframe>`]) {
+    assert.doesNotMatch(render(source), /data:|javascript:|file:/);
+  }
 });
 
 test('preview preserves literal text and background colors on HTML spans', () => {

@@ -83,3 +83,29 @@ test('many short structural blocks stay within a shared page line budget', () =>
     assert.ok(section.length <= 24 * 1024);
   }
 });
+
+const image = (bytes) => 'data:image/png;base64,' + Buffer.alloc(bytes, 'Synthetic pixels').toString('base64');
+
+test('a short document stays on one page however much image data it holds', () => {
+  const inline = `## Synthetic\n\n![Figure](${image(300 * 1024)})\n\n`.repeat(8);
+  const reference = '![Figure][figure]\n\n'.repeat(8) + `[figure]: <${image(3 * 1024 * 1024)}>\n`;
+  for (const source of [inline, reference]) {
+    assert.ok(source.length > 3 * 1024 * 1024);
+    for (const shared of [false, true]) assert.deepEqual(previewSections(source, shared), [{ offset: 0, linesBefore: 0 }]);
+  }
+});
+
+test('pages of a long document never cut an image and keep source positions', () => {
+  const figure = `![Figure](${image(60 * 1024)})`;
+  const chapter = '# Synthetic chapter\n\n' + 'Synthetic text. '.repeat(400) + '\n\n';
+  const source = (chapter.repeat(10) + figure + '\n\n').repeat(35);
+  for (const shared of [false, true]) {
+    const pages = previewSections(source, shared);
+    const texts = pages.map((page, i) => source.slice(page.offset, pages[i + 1]?.offset));
+    assert.ok(pages.length > 1);
+    assert.equal(texts.join(''), source);
+    assert.equal(texts.reduce((count, text) => count + text.split(figure).length - 1, 0), 35);
+    assert.ok(texts.every(text => text.replaceAll(figure, '').length <= 2 * 48 * 1024));
+    assert.deepEqual(pages.map(page => page.linesBefore), pages.map(page => source.slice(0, page.offset).split('\n').length - 1));
+  }
+});

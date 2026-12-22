@@ -15,7 +15,8 @@ import { previewSections } from '@/lib/large-markdown-preview';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { previewHtmlSanitize } from '@/lib/preview-html';
+import { previewHtmlSanitize, previewUrlTransform } from '@/lib/preview-html';
+import { liftEmbeddedImages, restoreEmbeddedImages } from '@/lib/embedded-images';
 import { createMermaidTarget, type MermaidTarget } from '@/lib/editor';
 import { compactJsonPreviewIndentation, previewLineBreaks } from '@/lib/markdown-preview';
 import { relativeFileLinks } from '@/lib/relative-file-links';
@@ -32,8 +33,10 @@ type MarkdownPreviewProps = {
 
 const PreviewImg = ({ src, alt, title }: ImgHTMLAttributes<HTMLImageElement>) => {
   const { documentPath, shared } = useContext(PreviewContext);
-  if (shared) return <SharedAttachmentPreview src={typeof src === 'string' ? src : ''} alt={alt} image/>;
-  return <PreviewImage src={typeof src === 'string' ? src : undefined} alt={alt} title={title} documentPath={documentPath} />;
+  const source = typeof src === 'string' ? src : '';
+  // Rooms load files as attachments. Image data is already in the document.
+  if (shared && !source.startsWith('data:')) return <SharedAttachmentPreview src={source} alt={alt} image/>;
+  return <PreviewImage src={source} alt={alt} title={title} documentPath={documentPath} shared={shared} />;
 };
 
 const PreviewContext = createContext<MarkdownPreviewProps & { offset: number }>({ markdown: '', offset: 0 });
@@ -194,7 +197,8 @@ const PageContent = memo(function PageContent({ visible, linesBefore, shared, do
     table: PreviewTable,
   };
 
-  return <ReactMarkdown remarkPlugins={[remarkGfm, [relativeFileLinks, { roomImages: shared }], previewLineBreaks]} rehypePlugins={[rehypeRaw, [previewHtmlSanitize, shared], [previewHeadingIds, linesBefore], [previewSourceLines, linesBefore]]} components={components}>{visible}</ReactMarkdown>;
+  const lifted = liftEmbeddedImages(visible);
+  return <ReactMarkdown remarkPlugins={[remarkGfm, [relativeFileLinks, { roomImages: shared }], previewLineBreaks]} rehypePlugins={[rehypeRaw, [previewHtmlSanitize, { shared }], [restoreEmbeddedImages, lifted], [previewHeadingIds, linesBefore], [previewSourceLines, linesBefore]]} urlTransform={previewUrlTransform} components={components}>{lifted.text}</ReactMarkdown>;
 });
 
 export default memo(MarkdownPreview);

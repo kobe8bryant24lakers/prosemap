@@ -22,6 +22,8 @@ test('shared references identify explicit Markdown and passive HTML assets', asy
   assert.deepEqual(attachmentReferences('<details><summary>Synthetic</summary><img src="figures/example.png"></details>\n\n[report][doc]\n\n[doc]: files/report.pdf'), ['figures/example.png', 'files/report.pdf']);
   assert.equal(validAttachmentPath('create.key'), false);
   assert.deepEqual(attachmentReferences('![Synthetic image](资料/图 示.png)\n\n`![Example](资料/代码 示例.png)`'), ['资料/图 示.png']);
+  const embedded = 'data:image/png;base64,' + Buffer.alloc(3 * 1024 * 1024, 'Synthetic pixels').toString('base64');
+  assert.deepEqual(attachmentReferences(`![Embedded](${embedded})\n\n<img src="${embedded}"> [report](files/report.pdf)`), ['files/report.pdf']);
   for (const src of ['./资料/图%20示.png', '资料%5C图%20示.png', '资料/./图 示.png']) {
     assert.equal(referencedAttachment(src), '资料/图 示.png');
   }

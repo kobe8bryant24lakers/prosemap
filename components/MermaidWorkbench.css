@@ -402,7 +402,8 @@
 .workbench-preview > header > span { color: var(--faint); font-size: var(--font-ui); }
 .workbench-preview-canvas { min-height: 0; min-width: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--page); }
 .workbench-preview-canvas .mermaid-diagram { min-height: 0; flex: 1; display: flex; flex-direction: column; border: 0; border-radius: 0; }
-.workbench-preview-canvas .mermaid-toolbar { flex: none; background: var(--page); }
+.workbench-preview-canvas .mermaid-toolbar { position: static; flex: none; justify-content: flex-end; padding: 5px 10px; border-bottom: 1px solid var(--line); border-radius: 0; }
+.workbench-preview-canvas .diagram-tools { opacity: 1; }
 .workbench-preview-canvas .diagram-actual-size { width: auto; padding-inline: 6px; font-size: var(--font-caption); white-space: nowrap; }
 .workbench-preview-canvas .mermaid-canvas { container-type: size; flex: 1; min-height: 0; display: grid; place-items: center; padding: 12px; }
 .workbench-preview-canvas :is(.mermaid-loading, .mermaid-error) { flex: 1; min-height: 0; overflow: auto; }

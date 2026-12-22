@@ -410,55 +410,73 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 
 .preview-scroll { container-type: inline-size; container-name: preview; min-height: 0; flex: 1; overflow: auto; }
 .preview-pagination { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 10px; background: var(--page); border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--font-caption); }
-.markdown-body { width: 100%; max-width: 860px; min-height: 100%; margin-inline: auto; padding: 36px 36px 90px; background: var(--page); color: var(--body); font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }
-.view-preview:not(.focus-mode) .markdown-body { max-width: none; padding-inline: clamp(16px, 3cqi, 64px); }
-.view-preview:not(.focus-mode) .markdown-body > :is(p, ul, ol, blockquote) { max-inline-size: 76em; }
+.markdown-body { width: 100%; max-width: 860px; min-height: 100%; margin-inline: auto; padding: 40px 36px 80px; background: var(--page); color: var(--body); font-size: 15.5px; line-height: 1.72; overflow-wrap: anywhere; }
+/* While reading, text keeps a comfortable measure and tables, code and diagrams may grow past it. */
+.view-preview .markdown-body { max-width: none; padding: 52px 40px 96px; font-size: 16.5px; }
+.view-preview .markdown-body > * { max-width: 720px; margin-inline: auto; }
+.view-preview .markdown-body > :is(pre, .preview-code-block, .preview-table-scroll) { max-width: 1040px; }
 .markdown-body > :first-child { margin-top: 0; }
-.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 { color: var(--ink); font-family: inherit; font-weight: 600; line-height: 1.4; letter-spacing: -.015em; text-wrap: balance; }
-.markdown-body h1 { margin: 0 0 22px; font-size: 30px; line-height: 1.35; letter-spacing: -.02em; }
-.markdown-body h2 { margin: 34px 0 14px; padding-bottom: 9px; border-bottom: 1px solid var(--line); font-size: 21px; }
-.markdown-body h3 { margin: 31px 0 12px; font-size: 18px; }
-.markdown-body p { margin: 14px 0; color: var(--body); }
+.markdown-body :is(h1, h2, h3, h4, h5, h6) { color: var(--ink); font-family: inherit; font-weight: 600; line-height: 1.35; letter-spacing: -.012em; text-wrap: balance; }
+.markdown-body h1 { margin: 0 0 18px; font-size: 2em; font-weight: 700; line-height: 1.24; letter-spacing: -.022em; }
+.markdown-body h2 { margin: 32px 0 12px; font-size: 1.32em; }
+.markdown-body h3 { margin: 26px 0 10px; font-size: 1.12em; }
+.markdown-body :is(h4, h5, h6) { margin: 22px 0 8px; font-size: 1em; letter-spacing: 0; }
+.markdown-body p { margin: 12px 0; }
 .markdown-body strong { color: var(--ink); font-weight: 700; }
 .markdown-body a { color: var(--accent); text-decoration-color: var(--accent-line); text-underline-offset: 3px; }
 .markdown-body img { max-width: 100%; height: auto; }
-.markdown-body ul, .markdown-body ol { margin: 15px 0; padding-left: 1.45em; color: var(--body); }
-.markdown-body li { margin: 6px 0; padding-left: 3px; }
+.markdown-body :is(ul, ol) { margin: 12px 0; padding-left: 1.45em; }
+.markdown-body li { margin: 5px 0; padding-left: 3px; }
 .markdown-body li::marker { color: var(--muted); }
-.markdown-body input[type="checkbox"] { margin-right: 7px; accent-color: var(--accent); }
-.markdown-body blockquote { margin: 22px 0; padding: 2px 0 2px 16px; border: 0; border-left: 3px solid var(--line-strong); background: transparent; }
-.markdown-body blockquote p { margin: 0; color: var(--muted); }
-.markdown-body hr { margin: 34px 0; border: 0; border-top: 1px solid var(--line); }
-.markdown-body code { padding: 2px 5px; border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--well); color: var(--body); font: 13px/1.55 var(--font-mono); }
-.markdown-body pre { margin: 22px 0; overflow: auto; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--code); }
-.markdown-body pre code { padding: 0; border: 0; background: transparent; color: var(--body); font-size: var(--font-ui); }
+/* A checklist draws its own boxes: one mark for each item, not a bullet and a box. */
+.markdown-body .contains-task-list { padding-left: 0; }
+.markdown-body .task-list-item { position: relative; padding-left: 28px; list-style: none; }
+.markdown-body .task-list-item input[type="checkbox"] { position: absolute; top: calc(.86em - 8px); left: 0; width: 16px; height: 16px; margin: 0; border: 1.5px solid var(--faint); border-radius: var(--radius-xs); background: transparent; opacity: 1; appearance: none; -webkit-appearance: none; }
+.markdown-body .task-list-item input:checked { border-color: var(--accent); background: var(--accent); }
+.markdown-body .task-list-item input:checked::before { content: ""; position: absolute; top: .5px; left: 4px; width: 5px; height: 9px; box-sizing: border-box; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.markdown-body .task-list-item:has(> input:checked, > p > input:checked) { color: var(--muted); }
+.markdown-body .task-list-item > :is(ul, ol) { color: var(--body); }
+.markdown-body blockquote { margin: 18px 0; padding: 1px 0 1px 16px; border: 0; border-left: 2px solid var(--line-strong); background: transparent; color: var(--muted); }
+.markdown-body blockquote > :is(:first-child, :last-child) { margin-block: 0; }
+.markdown-body hr { margin: 32px 0; border: 0; border-top: 1px solid var(--line); }
+.markdown-body code { padding: 2px 5px; border-radius: var(--radius-xs); background: var(--well); color: var(--ink); font: .86em/1.5 var(--font-mono); }
+.markdown-body pre { margin: 20px 0; overflow: auto; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--code); }
+.markdown-body pre code { padding: 0; background: transparent; color: var(--body); font-size: 13px; line-height: 1.6; }
 .markdown-body pre code.language-json { tab-size: 2; }
-.preview-table-scroll { margin: 22px 0; overflow-x: auto; }
+.preview-table-scroll { margin: 20px 0; overflow-x: auto; }
 .preview-table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.markdown-body table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--page); font-size: var(--font-ui); }
-.markdown-body th, .markdown-body td { padding: 10px 13px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; }
-.markdown-body th { background: var(--well); color: var(--body); font-size: var(--font-ui); font-weight: 600; overflow-wrap: break-word; }
+.markdown-body table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--page); font-size: 14px; line-height: 1.5; }
+.markdown-body :is(th, td) { padding: 9px 14px; border-bottom: 1px solid var(--line); text-align: left; }
+.markdown-body th { background: var(--tint); color: var(--ink); font-weight: 600; overflow-wrap: break-word; }
 .markdown-body tr:last-child td { border-bottom: 0; }
-.markdown-body th:last-child, .markdown-body td:last-child { border-right: 0; }
 .preview-empty { height: 100%; min-height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); text-align: center; }
 .preview-empty > span { width: 52px; height: 52px; display: grid; place-items: center; border-radius: var(--radius-lg); background: var(--accent-soft); color: var(--accent); }
 .preview-empty strong { margin-top: 15px; font-size: 13px;  line-height: 1.5;}
 .preview-empty p { margin: 6px 0; color: var(--faint); font-size: var(--font-caption);  line-height: 1.5;}
 
-.markdown-body pre:has(.mermaid-diagram) { overflow: visible; margin: 25px 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
-.mermaid-diagram { min-width: 0; display: block; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--page); color: var(--ink); font-family: inherit; }
-.mermaid-toolbar { height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 9px 0 13px; border-bottom: 1px solid var(--line); background: var(--tint); font-family: var(--font-sans); }
-.diagram-label { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--font-ui); font-weight: 600; }
-.diagram-actions { display: flex; gap: 2px; }
-.diagram-actions button { width: 26px; height: 25px; display: grid; place-items: center; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); }
-.diagram-actions button:hover { background: var(--well); color: var(--accent); }
-.diagram-actions .diagram-edit-action { width: auto; display: inline-flex; gap: 5px; padding: 0 8px; border: 1px solid var(--line-strong); background: var(--accent-soft); color: var(--accent); font-size: var(--font-ui); font-weight: 600; }
-.diagram-actions .diagram-edit-action:hover { border-color: var(--accent-line); background: var(--accent-soft); }
-.diagram-actions .diagram-zoom-value { width: 42px; color: var(--muted); font-size: var(--font-ui); font-weight: 500; font-variant-numeric: tabular-nums; }
+.markdown-body pre:has(.mermaid-diagram) { overflow: visible; margin-block: 18px 24px; padding: 0; border: 0; background: transparent; }
+/* A plain card. Its controls lie in a strip the drawing leaves free. */
+.mermaid-diagram { position: relative; min-width: 0; display: block; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--page); color: var(--ink); font-family: var(--font-sans); }
+.mermaid-toolbar { position: absolute; z-index: 2; top: 5px; right: 6px; display: flex; align-items: center; gap: 2px; border-radius: var(--radius-sm); background: var(--page); font-family: var(--font-sans); }
+.diagram-tools { display: flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease); }
+.mermaid-diagram:is(:hover, :focus-within) .diagram-tools { opacity: 1; }
+@media (hover: none) { .diagram-tools { opacity: 1; } }
+.diagram-actions button { width: 28px; height: 27px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); }
+.diagram-actions button:not(:disabled):hover { background: var(--well); color: var(--ink); }
+.diagram-actions button:focus-visible { outline-offset: 0; }
+.diagram-actions .diagram-edit-action { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; font-size: 12.5px; font-weight: 500; }
+.diagram-actions .diagram-zoom-value { width: 42px; font-size: var(--font-caption); font-weight: 500; font-variant-numeric: tabular-nums; }
+.diagram-actions [role="status"] { font-size: var(--font-caption); }
 .live-dot { width: 6px; height: 6px; display: inline-block; border-radius: 50%; background: var(--success); }
-.mermaid-canvas { display: block; overflow: clip; padding: 30px; background-color: var(--page); background-image: radial-gradient(var(--line-strong) 0.6px, transparent 0.6px); background-size: 14px 14px; }
-.mermaid-canvas { cursor: grab; touch-action: none; user-select: none; }
+.mermaid-canvas { position: relative; display: block; overflow: clip; padding: 38px 12px 18px; cursor: grab; touch-action: pan-y; user-select: none; }
 .mermaid-canvas.is-panning { cursor: grabbing; }
+/* Too wide to stay readable: the cut edge fades, and a line says how to see the rest. */
+.mermaid-canvas.is-too-wide { padding-bottom: 36px; }
+.mermaid-canvas::before, .mermaid-canvas::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; width: 48px; opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease); }
+.mermaid-canvas::before { left: 0; background: linear-gradient(90deg, var(--page), transparent); }
+.mermaid-canvas::after { right: 0; background: linear-gradient(270deg, var(--page), transparent); }
+.mermaid-canvas[data-cut~="left"]::before, .mermaid-canvas[data-cut~="right"]::after { opacity: 1; }
+.diagram-hint { position: absolute; z-index: 1; right: 12px; bottom: 9px; left: 12px; color: var(--muted); font-size: var(--font-caption); line-height: 18px; text-align: center; pointer-events: none; }
 .mermaid-inline-frame { display: block; position: relative; margin-inline: auto; }
 .mermaid-svg { display: block; position: absolute; }
 .mermaid-svg > svg { width: 100%!important; max-width: none!important; height: auto!important; display: block; margin: 0 auto; }
@@ -472,6 +490,9 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 /* ER circles, cardinality bars and crow feet also remain continuous when the
    relationship itself is non-identifying (dashed). */
 :is(.mermaid-svg, .mermaid-fullscreen-svg) marker.er :is(path, circle) { stroke-dasharray: 1000 0!important; }
+/* Mermaid draws these two without its theme: Gantt grid lines and the hollow ER circle. */
+:is(.mermaid-svg, .mermaid-fullscreen-svg) .grid .tick line { stroke: var(--line-strong); }
+:is(.mermaid-svg, .mermaid-fullscreen-svg) marker.er circle { fill: var(--page); }
 .mermaid-loading { min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; color: var(--muted); font-size: var(--font-ui); }
 .mermaid-loading i { width: 23px; height: 23px; border: 2px solid var(--accent-line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
 .mermaid-error { display: flex; flex-direction: column; padding: 20px; background: var(--danger-soft); color: var(--danger); }
@@ -683,8 +704,8 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 
 @container preview (max-width: 460px) {
-  .markdown-body { padding: 26px 20px 64px; font-size: 14px; }
-  .markdown-body h1 { font-size: 26px; }
+  .markdown-body, .view-preview .markdown-body { padding: 26px 20px 64px; font-size: 15px; }
+  .markdown-body h1 { font-size: 1.75em; }
 }
 
 /* Beside a split view the assistant would squeeze the text, so it lies over the preview. */
@@ -730,7 +751,6 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
   .diff-footer { align-items: stretch; flex-direction: column; gap: 6px; }
   .diff-buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
   .diff-buttons button { min-height: 36px; padding-inline: 8px; }
-  .mermaid-canvas { padding: 20px 12px; }
   .mermaid-fullscreen-backdrop { padding: 0; }
   .mermaid-fullscreen-dialog { border: 0; border-radius: 0; }
   .mermaid-fullscreen-header { min-height: 46px; padding-inline: 10px 7px; }
@@ -753,6 +773,8 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 
 /* High-contrast modes draw the system arrow in system colours instead of the fixed chevron. */
 @media (forced-colors: active) {
+  .markdown-body .task-list-item input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; }
+  .markdown-body .task-list-item input:checked::before { display: none; }
   select { appearance: auto!important; -webkit-appearance: auto!important; background-image: none!important; }
 }
 

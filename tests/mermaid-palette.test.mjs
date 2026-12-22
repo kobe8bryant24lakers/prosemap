@@ -23,6 +23,28 @@ test('dark diagrams never fall back to Mermaid defaults for mind maps', () => {
   assert.equal(mermaidThemeVariables('light').darkMode, false);
 });
 
+const luminance = hex => {
+  const [r, g, b] = [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => { const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (high + 0.05) / (low + 0.05); };
+
+test('charts use the palette too: labels stay readable, and neighbouring slices differ', () => {
+  for (const theme of ['light', 'dark']) {
+    const v = mermaidThemeVariables(theme), palette = Object.values(diagramPalettes[theme]);
+    for (let index = 0; index < 8; index++) {
+      assert.ok(contrast(v[`git${index}`], v[`gitBranchLabel${index}`]) >= 4.5, `${theme} git branch ${index}`);
+      assert.ok(contrast(v[`cScale${index}`], v[`cScaleLabel${index}`]) >= 4.5, `${theme} scale ${index}`);
+    }
+    for (let index = 1; index <= 12; index++) {
+      assert.ok(contrast(v[`pie${index}`], v.pieSectionTextColor) >= 4.5, `${theme} pie ${index}`);
+      assert.notEqual(v[`pie${index}`], v[`pie${index % 12 + 1}`], `${theme} pie ${index} and the next`);
+    }
+    for (const colour of [...v.xyChart.plotColorPalette.split(', '), v.xyChart.titleColor, v.excludeBkgColor]) assert.ok(palette.includes(colour), `${theme} ${colour}`);
+    assert.ok(contrast(v.xyChart.plotColorPalette.split(', ')[0], diagramPalettes[theme].page) >= 3, `${theme} bars`);
+  }
+});
+
 test('a diagram that sets its own colours is recognised', () => {
   for (const source of [
     'flowchart LR\n  A --> B\n  style A fill:#f9f', 'flowchart LR\n  classDef hot fill:#f00\n  A:::hot', 'flowchart LR\n  A --> B\n  linkStyle 0 stroke:#f00',

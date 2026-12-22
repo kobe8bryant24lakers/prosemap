@@ -4,7 +4,7 @@ import { t, uiMessage } from '@/lib/i18n';
 import { useLocale } from '@/lib/use-locale';
 
 import DOMPurify from 'dompurify';
-import { Check, Copy, Maximize2, PencilRuler, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Check, Copy, Maximize2, PenLine, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -16,10 +16,14 @@ import {
   mermaidFullscreenZoomFromWheel,
   mermaidFullscreenZoomLimits,
   mermaidReadableInlineWidth,
+  onPinch,
+  wheelZoomDelta,
+  wheelZooms,
   zoomMermaidViewport,
 } from '@/lib/mermaid-preview';
 import { diagramSetsColours } from '@/lib/mermaid-palette';
 import { renderMermaid } from '@/lib/mermaid-runtime';
+import { finishMermaidSvg } from '@/lib/mermaid-svg';
 import { useTheme } from '@/lib/use-theme';
 
 type MermaidDiagramProps = {
@@ -66,6 +70,8 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
   const [renderState, setRenderState] = useState<MermaidRenderState>(EMPTY_RENDER_STATE);
   const [fullscreenRenderState, setFullscreenRenderState] = useState<MermaidRenderState>(EMPTY_RENDER_STATE);
   const [readableWidth, setReadableWidth] = useState({ code: '', width: 0 });
+  // Where the card cuts a diagram that is wider than it can be shown readably.
+  const [cut, setCut] = useState({ tooWide: false, edges: '' });
   const [zoom, setZoom] = useState(1);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [fullscreenZoom, setFullscreenZoom] = useState(1);
@@ -257,16 +263,19 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
     function handleWheel(event: WheelEvent) {
       event.preventDefault();
       if (!Number.isFinite(event.deltaY) || event.deltaY === 0) return;
-      // A zoom-out gesture in overview must not jump inward to the readable
-      // floor. Zooming in returns to the normal readable range.
-      if (fullscreenOverviewRef.current && event.deltaY > 0 && fullscreenZoomRef.current <= fullscreenLimitsRef.current.min) return;
-      const nextZoom = mermaidFullscreenZoomFromWheel(
+      zoomTo(mermaidFullscreenZoomFromWheel(
         fullscreenZoomRef.current,
-        event.deltaY,
+        wheelZoomDelta(event),
         event.deltaMode,
         activeStage.clientHeight,
         fullscreenLimitsRef.current,
-      );
+      ), event, event.deltaY > 0);
+    }
+
+    function zoomTo(nextZoom: number, event: { clientX: number; clientY: number }, out: boolean) {
+      // A zoom-out gesture in overview must not jump inward to the readable
+      // floor. Zooming in returns to the normal readable range.
+      if (fullscreenOverviewRef.current && out && fullscreenZoomRef.current <= fullscreenLimitsRef.current.min) return;
       if (nextZoom === fullscreenZoomRef.current) return;
       fullscreenOverviewRef.current = false;
       setFullscreenOverview(false);
@@ -283,17 +292,25 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
     }
 
     activeStage.addEventListener('wheel', handleWheel, { passive: false });
-    return () => activeStage.removeEventListener('wheel', handleWheel);
+    const stopPinch = onPinch(activeStage, () => fullscreenZoomRef.current, (zoom, at) => {
+      const { min, max } = fullscreenLimitsRef.current;
+      zoomTo(Math.max(min, Math.min(max, zoom)), at, zoom < fullscreenZoomRef.current);
+    });
+    return () => { activeStage.removeEventListener('wheel', handleWheel); stopPinch(); };
   }, [fullscreenOpen, fullscreenSvg]);
 
   useEffect(() => {
     const stage = inlineStageRef.current;
     if (!stage || !currentRender?.svg) return;
+    const limits = () => ({ min: MERMAID_PREVIEW_MIN_ZOOM, max: Math.max(MERMAID_PREVIEW_MAX_ZOOM, actualSizeZoom()) });
     function handleWheel(event: WheelEvent) {
+      // A diagram that fills its pane has no page behind it to scroll.
+      if (!fillPane && !wheelZooms(event)) return;
       if (!Number.isFinite(event.deltaY) || event.deltaY === 0) return;
       event.preventDefault();
-      const next = mermaidFullscreenZoomFromWheel(inlineZoomRef.current, event.deltaY, event.deltaMode, stage!.clientHeight,
-        { min: MERMAID_PREVIEW_MIN_ZOOM, max: Math.max(MERMAID_PREVIEW_MAX_ZOOM, actualSizeZoom()) });
+      zoomTo(mermaidFullscreenZoomFromWheel(inlineZoomRef.current, wheelZoomDelta(event), event.deltaMode, stage!.clientHeight, limits()), event);
+    }
+    function zoomTo(next: number, event: { clientX: number; clientY: number }) {
       const bounds = inlineFrameRef.current?.getBoundingClientRect();
       if (!bounds || next === inlineZoomRef.current) return;
       inlinePanRef.current = zoomMermaidViewport(inlinePanRef.current, inlineZoomRef.current, next, {
@@ -305,8 +322,12 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
       setZoom(next);
     }
     stage.addEventListener('wheel', handleWheel, { passive: false });
-    return () => stage.removeEventListener('wheel', handleWheel);
-  }, [currentRender?.svg, actualSizeZoom]);
+    const stopPinch = onPinch(stage, () => inlineZoomRef.current, (zoom, at) => {
+      const { min, max } = limits();
+      zoomTo(Math.max(min, Math.min(max, zoom)), at);
+    });
+    return () => { stage.removeEventListener('wheel', handleWheel); stopPinch(); };
+  }, [currentRender?.svg, actualSizeZoom, fillPane]);
 
   function changeInlineZoom(adjustment: number | 'fit' | 'actual' = 'fit') {
     const actual = actualSizeZoom();
@@ -450,6 +471,22 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
   }, [code, diagramSvg, intrinsicWidth, measuresReadableWidth]);
 
   const readableFloor = measuresReadableWidth && readableWidth.code === code ? readableWidth.width : 0;
+
+  useLayoutEffect(() => {
+    const stage = inlineStageRef.current;
+    if (!stage || !diagramSvg || fillPane) return;
+    const measure = () => {
+      const shown = stage.getBoundingClientRect(), drawing = stage.querySelector('.mermaid-svg')!.getBoundingClientRect();
+      const { paddingLeft, paddingRight } = getComputedStyle(stage);
+      const tooWide = inlineFrameRef.current!.offsetWidth > stage.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight) + 1;
+      const edges = [drawing.left < shown.left - 1 && 'left', drawing.right > shown.right + 1 && 'right'].filter(Boolean).join(' ');
+      setCut(previous => previous.tooWide === tooWide && previous.edges === edges ? previous : { tooWide, edges });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [diagramSvg, fillPane, readableFloor, zoom, inlinePan]);
   const inlineWidth = fillPane && currentRender?.intrinsicHeight && currentRender.intrinsicWidth
     ? `min(100cqw, ${100 * currentRender.intrinsicWidth / currentRender.intrinsicHeight}cqh, ${currentRender.intrinsicWidth}px)`
     : mermaidInlineWidth(currentRender, 1, portrait, readableFloor);
@@ -457,14 +494,9 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
   return (
     <>
       <span className="mermaid-diagram" data-theme={paper} role="figure" aria-label={t("Mermaid 图表")}>
-        <span className="mermaid-toolbar">
-          <span className="diagram-label"><span className="live-dot" />Mermaid</span>
-          <span className="diagram-actions">
-            {onEdit ? (
-              <button type="button" className="diagram-edit-action" onClick={onEdit} aria-label={t("在可视化画布中编辑图表")} title={t("在可视化画布中编辑")}>
-                <PencilRuler size={13} /><span>{t("画布编辑")}</span>
-              </button>
-            ) : null}
+        <span className="mermaid-toolbar diagram-actions">
+          {/* Shown on hover and keyboard focus, in room the card always keeps for them. */}
+          <span className="diagram-tools">
             <button type="button" onClick={() => changeInlineZoom(-0.15)} aria-label={t("缩小图表")} title={t("缩小")}>
               <ZoomOut size={14} />
             </button>
@@ -475,14 +507,17 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
               <ZoomIn size={14} />
             </button>
             {fillPane && <button type="button" className="diagram-actual-size" disabled={!diagramSvg} onClick={() => changeInlineZoom('actual')}>{t('原始大小')}</button>}
-            <button type="button" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); openFullscreen(); }} disabled={!diagramSvg} aria-label={t("全屏查看图表")} title={t("全屏查看")}>
-              <Maximize2 size={14} />
-            </button>
             <button type="button" onClick={copySource} aria-label={t("复制 Mermaid 源码")} title={copyState === 'failed' ? t("复制失败") : t("复制源码")}>
               {copyState === 'copied' ? <Check size={14} /> : <Copy size={14} />}
             </button>
             <span role="status" style={copyState === 'failed' ? { color: 'var(--danger)' } : undefined}>{copyState === 'failed' ? t("复制失败") : copyState === 'copied' ? t("已复制") : ''}</span>
           </span>
+          {onEdit && <button type="button" className="diagram-edit-action" onClick={onEdit} aria-label={t("在可视化画布中编辑图表")} title={t("在可视化画布中编辑")}>
+            <PenLine size={13} aria-hidden="true" /><span>{t("编辑图表")}</span>
+          </button>}
+          <button type="button" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); openFullscreen(); }} disabled={!diagramSvg} aria-label={t("全屏查看图表")} title={t("全屏查看")}>
+            <Maximize2 size={14} aria-hidden="true" />
+          </button>
         </span>
         {currentRender?.error ? (
           <span className="mermaid-error">
@@ -493,7 +528,8 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
         ) : diagramSvg ? (
           <span
             ref={inlineStageRef}
-            className={`mermaid-canvas${onEdit ? ' editable' : ''}${panning ? ' is-panning' : ''}`}
+            className={`mermaid-canvas${onEdit ? ' editable' : ''}${panning ? ' is-panning' : ''}${cut.tooWide ? ' is-too-wide' : ''}`}
+            data-cut={cut.edges || undefined}
             {...previewPointerHandlers}
             onDoubleClick={onEdit}
             title={onEdit ? t("双击进入可视化画布编辑") : undefined}
@@ -504,6 +540,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
                 top: `calc(${(1 - zoom) * 50}% + ${inlinePan.y}px)`,
               }} dangerouslySetInnerHTML={{ __html: diagramSvg }} />
             </span>
+            {cut.tooWide && <span className="diagram-hint">{t('拖动查看其余部分，或全屏打开')}</span>}
           </span>
         ) : (
           <span className="mermaid-loading"><i /><span>{t("正在绘制图表…")}</span></span>
@@ -665,6 +702,7 @@ function sanitizeMermaidSvg(svg: string) {
     anchor.removeAttribute('tabindex');
     if (anchor.getAttribute('role') === 'link') anchor.removeAttribute('role');
   }
+  finishMermaidSvg(clean);
   const container = document.createElement('div');
   container.append(clean);
   return container.innerHTML;

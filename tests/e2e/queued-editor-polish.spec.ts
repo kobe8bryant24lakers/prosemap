@@ -71,7 +71,11 @@ for (const fullscreen of [false, true]) {
     const stage = page.locator(fullscreen ? '.mermaid-fullscreen-stage' : '.mermaid-canvas');
     const svg = stage.locator('svg').first(); await expect(svg).toBeVisible();
     const before = (await svg.boundingBox())!;
-    await stage.hover(); await page.mouse.wheel(0, -180);
+    // In the page plain scrolling belongs to the page, so zooming needs a key there.
+    await stage.hover();
+    if (!fullscreen) await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -180);
+    await page.keyboard.up('Control');
     await expect.poll(async () => (await svg.boundingBox())!.width).toBeGreaterThan(before.width + 5);
     const enlarged = (await svg.boundingBox())!;
     const box = (await stage.boundingBox())!;

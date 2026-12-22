@@ -186,3 +186,21 @@ export async function findFiles(page: Page, query: string) {
   if (!await input.isVisible()) await page.getByRole('button', { name: /^(搜索文件|Find a file)$/ }).click();
   await input.fill(query);
 }
+
+// The same text-run walk as MermaidDiagram's minimumRenderedFontSize.
+export const smallestDiagramLabel = (page: Page) => page.locator('.preview-pane .mermaid-svg svg').evaluate((svg: SVGSVGElement) => {
+  let smallest = Infinity;
+  for (const label of svg.querySelectorAll<SVGGraphicsElement>('text, foreignObject')) {
+    for (const element of [label, ...label.querySelectorAll('*')]) {
+      if (![...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) continue;
+      const style = getComputedStyle(element);
+      const bounds = element.getBoundingClientRect();
+      if (style.display === 'none' || style.visibility !== 'visible' || style.opacity === '0' || !bounds.width || !bounds.height) continue;
+      const matrix = element instanceof SVGGraphicsElement ? element.getScreenCTM() : label.getScreenCTM();
+      if (!matrix) continue;
+      const size = Number.parseFloat(style.fontSize) * Math.min(Math.hypot(matrix.a, matrix.b), Math.hypot(matrix.c, matrix.d));
+      if (Number.isFinite(size) && size > 0) smallest = Math.min(smallest, size);
+    }
+  }
+  return smallest;
+});

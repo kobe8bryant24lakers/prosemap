@@ -932,6 +932,12 @@ function Home() {
     let animationFrame: number | null = null;
     let pendingSync: { source: HTMLElement; target: HTMLElement } | null = null;
     let suppressedScroll: { element: HTMLElement; expectedTop: number } | null = null;
+    // The pane someone scrolls leads for a moment. The other one can still move by itself
+    // afterwards, as lines drawn for the first time turn out taller than estimated. That
+    // must bring it back in line, not pull the first pane away.
+    let lead: { pane: HTMLElement; until: number } | null = null;
+    const leading = () => lead && performance.now() < lead.until ? lead.pane : null;
+    const takeLead = (pane: HTMLElement) => { lead = { pane, until: performance.now() + 300 }; };
 
     function isVisibleScroller(element: HTMLElement) {
       return element.clientHeight > 0
@@ -972,12 +978,21 @@ function Home() {
         }
         suppressedScroll = null;
       }
+      if (leading() === target) { scheduleSync(target, source); return; }
+      takeLead(source);
       scheduleSync(source, target);
     }
 
     const handleEditorScroll = () => handleScroll(editorScroller, previewScroller);
     const handlePreviewScroll = () => handleScroll(previewScroller, editorScroller);
-    const syncPreviewFromEditor = () => scheduleSync(editorScroller, previewScroller);
+    const syncPreviewFromEditor = () => leading() === previewScroller ? scheduleSync(previewScroller, editorScroller) : scheduleSync(editorScroller, previewScroller);
+    // Someone turning to the other pane takes the lead with them at once.
+    const inputs = ['wheel', 'pointerdown', 'touchstart', 'keydown'] as const;
+    const leadFromEditor = () => takeLead(editorScroller), leadFromPreview = () => takeLead(previewScroller);
+    for (const type of inputs) {
+      editorScroller.addEventListener(type, leadFromEditor, { capture: true, passive: true });
+      previewScroller.addEventListener(type, leadFromPreview, { capture: true, passive: true });
+    }
 
     editorScroller.addEventListener('scroll', handleEditorScroll, { passive: true });
     previewScroller.addEventListener('scroll', handlePreviewScroll, { passive: true });
@@ -991,6 +1006,10 @@ function Home() {
     return () => {
       editorScroller.removeEventListener('scroll', handleEditorScroll);
       previewScroller.removeEventListener('scroll', handlePreviewScroll);
+      for (const type of inputs) {
+        editorScroller.removeEventListener(type, leadFromEditor, { capture: true });
+        previewScroller.removeEventListener(type, leadFromPreview, { capture: true });
+      }
       resizeObserver.disconnect();
       if (animationFrame !== null) window.cancelAnimationFrame(animationFrame);
       if (syncPreviewFromEditorRef.current === syncPreviewFromEditor) {

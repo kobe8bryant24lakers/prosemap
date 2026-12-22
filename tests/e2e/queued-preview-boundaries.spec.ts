@@ -28,7 +28,10 @@ for (const fullscreen of [false, true]) {
     });
     expect(hit).toBe(true);
     const width = (await svg.boundingBox())!.width;
-    await page.mouse.move(start.x, start.y); await page.mouse.wheel(0, 180);
+    await page.mouse.move(start.x, start.y);
+    if (!fullscreen) await page.keyboard.down('Control');
+    await page.mouse.wheel(0, 180);
+    await page.keyboard.up('Control');
     await expect.poll(async () => (await svg.boundingBox())!.width).toBeLessThan(width - 5);
     await page.getByRole('button', { name: fullscreen ? /^重置全屏图表，当前/ : /^重置图表缩放，当前/ }).click();
     const reset = (await svg.boundingBox())!;

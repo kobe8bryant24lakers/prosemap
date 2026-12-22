@@ -7,8 +7,10 @@ const MERMAID_CONFIG: MermaidConfig = {
   securityLevel: 'strict',
   suppressErrorRendering: true,
   theme: 'base',
-  fontFamily: 'Inter, PingFang SC, Microsoft YaHei, sans-serif',
-  flowchart: { curve: 'basis', htmlLabels: true, padding: 16 },
+  // The interface's own fonts (--font-sans), which Mermaid needs by name to measure labels.
+  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
+  // Close enough that an ordinary diagram fits beside the editor with readable labels.
+  flowchart: { curve: 'basis', htmlLabels: true, padding: 6, nodeSpacing: 26, rankSpacing: 28, wrappingWidth: 120 },
 };
 
 let mermaidPromise: Promise<typeof import('mermaid')['default']> | null = null;

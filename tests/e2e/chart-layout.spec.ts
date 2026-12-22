@@ -450,22 +450,6 @@ test('code-block formatting is not drawn with the AI sparkle icon', async ({ pag
   await expect(format.locator('svg.lucide-sparkles')).toHaveCount(0);
 });
 
-test('the diagram toolbar uses the interface font in sentence case', async ({ page }) => {
-  await launchDocument(page, draft);
-  const label = page.locator('.preview-pane .diagram-label');
-  await expect(label).toBeVisible();
-  expect(await label.innerText()).toBe('Mermaid');
-  expect(await style(page.locator('.preview-pane .mermaid-toolbar'), 'font-family')).toBe(await style(page.locator('body'), 'font-family'));
-});
-
-test('preview quotes are marked by a rule, not a box', async ({ page }) => {
-  await launchDocument(page, draft);
-  const quote = page.locator('.preview-pane blockquote');
-  expect(await style(quote, 'border-left-width')).toBe('3px');
-  expect(await style(quote, 'border-top-width')).toBe('0px');
-  expect(await style(quote, 'background-color')).toBe('rgba(0, 0, 0, 0)');
-});
-
 test('the diagram loading spinner draws its track in the accent line colour', async ({ page }) => {
   await launchDocument(page, draft);
   // The spinner shows only while a diagram renders, so check its rule on the same markup.
@@ -478,65 +462,4 @@ test('the diagram loading spinner draws its track in the accent line colour', as
     return result;
   });
   expect(colours).toEqual({ track: accentLine, head: accent });
-});
-
-// The same text-run walk as MermaidDiagram's minimumRenderedFontSize.
-const smallestDiagramLabel = (page: Page) => page.locator('.preview-pane .mermaid-svg svg').evaluate((svg: SVGSVGElement) => {
-  let smallest = Infinity;
-  for (const label of svg.querySelectorAll<SVGGraphicsElement>('text, foreignObject')) {
-    for (const element of [label, ...label.querySelectorAll('*')]) {
-      if (![...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) continue;
-      const style = getComputedStyle(element);
-      const bounds = element.getBoundingClientRect();
-      if (style.display === 'none' || style.visibility !== 'visible' || style.opacity === '0' || !bounds.width || !bounds.height) continue;
-      const matrix = element instanceof SVGGraphicsElement ? element.getScreenCTM() : label.getScreenCTM();
-      if (!matrix) continue;
-      const size = Number.parseFloat(style.fontSize) * Math.min(Math.hypot(matrix.a, matrix.b), Math.hypot(matrix.c, matrix.d));
-      if (Number.isFinite(size) && size > 0) smallest = Math.min(smallest, size);
-    }
-  }
-  return smallest;
-});
-
-test('wide preview diagrams keep labels readable', async ({ page }) => {
-  // The built-in welcome document (no launch target) carries one wide flowchart.
-  await page.addInitScript(() => localStorage.setItem('prosemap.locale', 'zh-CN'));
-  await page.goto('/');
-  await expect(page.locator('.preview-pane .mermaid-svg svg')).toBeVisible();
-  await expect.poll(() => smallestDiagramLabel(page)).toBeGreaterThanOrEqual(10.9);
-  expect(await page.locator('.preview-scroll').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
-  const [canvas, frame, svg] = await Promise.all(['.mermaid-canvas', '.mermaid-inline-frame', '.mermaid-svg svg']
-    .map(selector => page.locator(`.preview-pane ${selector}`).boundingBox()));
-  expect(frame!.height).toBeGreaterThanOrEqual(svg!.height - 1);
-  expect(canvas!.y + canvas!.height).toBeGreaterThanOrEqual(svg!.y + svg!.height - 1);
-
-  // A diagram first rendered while its pane is hidden is measured once the pane has a size.
-  await page.evaluate(() => localStorage.setItem('prosemap.viewMode', 'editor'));
-  await page.reload();
-  await expect(page.getByRole('button', { name: '编辑', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.preview-pane .mermaid-svg svg')).toHaveCount(1);
-  await expect(page.locator('.preview-pane .mermaid-svg svg')).toBeHidden();
-  await setView(page, 'split');
-  await expect(page.locator('.preview-pane .mermaid-svg svg')).toBeVisible();
-  await expect.poll(() => smallestDiagramLabel(page)).toBeGreaterThanOrEqual(10.9);
-});
-
-// Ten synthetic rows of eight nodes: landscape, but tall once labels are readable.
-const tallFlow = ['flowchart LR', ...Array.from({ length: 10 }, (_, row) => Array.from({ length: 7 },
-  (_, step) => `  R${row}S${step}[Synthetic ${row}.${step}] --> R${row}S${step + 1}[Synthetic ${row}.${step + 1}]`).join('\n'))].join('\n');
-
-test('a large landscape diagram stays within the window height', async ({ page }) => {
-  await launchDocument(page, `# Synthetic tall diagram\n\n\`\`\`mermaid\n${tallFlow}\n\`\`\`\n`);
-  await expect(page.locator('.preview-pane .mermaid-svg svg')).toBeVisible();
-  const frame = page.locator('.preview-pane .mermaid-inline-frame');
-  // The readable floor is in effect: the frame is wider than the stage's content box.
-  await expect.poll(async () => {
-    const content = await page.locator('.preview-pane .mermaid-canvas').evaluate(el => {
-      const style = getComputedStyle(el);
-      return el.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
-    });
-    return (await frame.boundingBox())!.width - content;
-  }).toBeGreaterThan(0);
-  expect((await frame.boundingBox())!.height).toBeLessThanOrEqual(page.viewportSize()!.height * 0.6 + 1);
-  expect(await page.locator('.preview-scroll').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
 });

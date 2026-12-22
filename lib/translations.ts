@@ -580,6 +580,8 @@ export const english: Record<string, string> = {
   "刷新文件": "Refresh files",
   "无法刷新文件夹": "The folder could not be refreshed",
   "图表": "Diagram",
+  "编辑图表": "Edit",
+  "拖动查看其余部分，或全屏打开": "Drag to see the rest, or open it full screen",
   "更多格式": "More formatting",
   "折叠此段": "Fold this section",
   "展开此段": "Unfold this section",

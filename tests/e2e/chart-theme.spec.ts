@@ -48,8 +48,8 @@ test('a diagram with its own colours keeps a light page in dark mode', async ({ 
   const [ordinary, own] = [page.locator('.preview-pane .mermaid-diagram').nth(0), page.locator('.preview-pane .mermaid-diagram').nth(1)];
   await expect(own.locator('.mermaid-svg svg')).toBeVisible();
   await expect(ordinary.locator('.mermaid-svg svg')).toBeVisible();
-  expect(await style(own.locator('.mermaid-canvas'), 'background-color')).toBe(light.page);
-  expect(await style(ordinary.locator('.mermaid-canvas'), 'background-color')).toBe(dark.page);
+  expect(await style(own, 'background-color')).toBe(light.page);
+  expect(await style(ordinary, 'background-color')).toBe(dark.page);
   expect(await own.locator('.node > rect').evaluateAll(steps => steps.map(step => getComputedStyle(step).fill))).toEqual(['rgb(255, 255, 204)', light.step]);
   expect(await style(own.locator('.nodeLabel').first(), 'color')).toBe('rgb(15, 39, 51)');
 });

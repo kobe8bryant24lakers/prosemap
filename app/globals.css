@@ -132,7 +132,8 @@ button:not(:disabled):active { filter: brightness(.96); }
 .file-list button:hover { background: var(--paper-deep); color: var(--ink-soft); }
 .file-list button.active { background: var(--green-soft); color: var(--green); font-weight: 600; }
 .file-list button span { overflow: hidden; font-size: var(--font-ui); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-.file-explorer-empty { padding: 22px 14px; color: var(--muted); font-size: var(--font-caption); line-height: 1.6; }
+.file-list-menu { position: fixed; inset: auto; }
+.file-explorer-empty { min-height: 0; flex: 1; overflow: auto; padding: 22px 14px; color: var(--muted); font-size: var(--font-caption); line-height: 1.6; }
 .file-explorer-welcome { min-height: 0; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 25px; color: var(--green); text-align: center; }
 .file-explorer-welcome p { margin: 12px 0; color: var(--muted); font-size: var(--font-ui); line-height: 1.65; }
 .file-explorer-welcome button { min-height: 31px; padding: 0 11px; border: 1px solid var(--accent-line); border-radius: var(--radius-md); background: #fff; color: var(--green); font-size: var(--font-ui); font-weight: 600; }
@@ -664,6 +665,7 @@ button:not(:disabled):active { filter: brightness(.96); }
 @media (max-width: 360px) {
   .topbar { padding-inline: 8px; }
   .top-actions { gap: 2px; }
+  .file-menu .header-menu-popover { right: calc(100vw - 360px); }
 }
 @media (max-width: 560px) {
   .view-utilities .focus-toggle span { display: none; }

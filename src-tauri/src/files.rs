@@ -473,6 +473,21 @@ fn safe_suggested_name(suggested_name: &str) -> String {
     }
 }
 
+// The hint comes from an open workspace or document. Only the picker result
+// selects a destination, and a stale hint must not prevent saving elsewhere.
+fn save_picker_directory(context: &Path, state: &FileAccessState) -> Option<PathBuf> {
+    if !state.is_authorized(context) || fs::canonicalize(context).ok()? != context {
+        return None;
+    }
+    if context.is_dir() {
+        Some(context.to_owned())
+    } else if is_markdown(context) && context.is_file() {
+        context.parent().map(Path::to_owned)
+    } else {
+        None
+    }
+}
+
 #[derive(Serialize)]
 pub struct LocalImage {
     bytes: Vec<u8>,
@@ -939,6 +954,20 @@ fn recovery_notice(destination: &Path, displaced: &Path) -> String {
 const EXTERNAL_CHANGE: &str =
     "文件已被外部修改，未覆盖磁盘内容。请重新载入，或另存为以保留当前修改。";
 
+fn save_as_target(selected: PathBuf) -> Result<(PathBuf, Option<Vec<u8>>), String> {
+    if is_markdown(&selected) {
+        let baseline = save_as_baseline(&selected)?;
+        return Ok((selected, baseline));
+    }
+    // The picker did not confirm replacement of a different, inferred path.
+    // The atomic create also protects against a file appearing after this check.
+    let destination = selected.with_extension("md");
+    if destination.exists() {
+        return Err("补全 .md 扩展名后文件已存在，请选择其他文件名。".into());
+    }
+    Ok((destination, None))
+}
+
 fn save_as_baseline(destination: &Path) -> Result<Option<Vec<u8>>, String> {
     let file = match File::open(destination) {
         Ok(file) => file,
@@ -1056,6 +1085,7 @@ pub async fn save_local_markdown(
     suggested_name: String,
     content: String,
     expected_content: Option<String>,
+    picker_context: Option<String>,
     state: State<'_, FileAccessState>,
 ) -> Result<Option<LocalDocument>, String> {
     if content.len() as u64 > MAX_DOCUMENT_BYTES {
@@ -1076,19 +1106,19 @@ pub async fn save_local_markdown(
         }
         canonical
     } else {
-        let Some(handle) = rfd::AsyncFileDialog::new()
+        let mut picker = rfd::AsyncFileDialog::new()
             .add_filter("Markdown", MARKDOWN_EXTENSIONS)
-            .set_file_name(safe_suggested_name(&suggested_name))
-            .save_file()
-            .await
-        else {
+            .set_file_name(safe_suggested_name(&suggested_name));
+        if let Some(directory) = picker_context
+            .as_deref()
+            .and_then(|context| save_picker_directory(Path::new(context), &state))
+        {
+            picker = picker.set_directory(dunce::simplified(&directory));
+        }
+        let Some(handle) = picker.save_file().await else {
             return Ok(None);
         };
-        let mut selected = handle.path().to_path_buf();
-        if !is_markdown(&selected) {
-            selected.set_extension("md");
-        }
-        selected
+        handle.path().to_path_buf()
     };
 
     let _save_guard = state
@@ -1098,10 +1128,10 @@ pub async fn save_local_markdown(
     // Save As also needs a baseline for a replacement approved in the native
     // picker. A new target must be published without replacing a file that
     // another application creates while our temporary file is being written.
-    let expected = if existing_document {
-        expected_content.map(String::into_bytes)
+    let (destination, expected) = if existing_document {
+        (destination, expected_content.map(String::into_bytes))
     } else {
-        save_as_baseline(&destination)?
+        save_as_target(destination)?
     };
     write_document_atomically(&destination, content.as_bytes(), expected.as_deref())?;
     let canonical = canonical_existing(&destination)?;
@@ -1516,6 +1546,47 @@ mod tests {
     fn suggested_name_cannot_escape_the_picker_directory() {
         assert_eq!(safe_suggested_name("../../draft"), "draft.md");
         assert_eq!(safe_suggested_name("map.MD"), "map.MD");
+    }
+
+    #[test]
+    fn save_picker_starts_in_an_authorized_workspace_or_beside_an_open_document() {
+        let root = workspace_fixture();
+        let folder = root.join("synthetic-notes");
+        fs::create_dir(&folder).unwrap();
+        let file = folder.join("synthetic.md");
+        fs::write(&file, "Synthetic draft").unwrap();
+        let state = FileAccessState::default();
+        assert_eq!(save_picker_directory(&root, &state), None);
+        assert_eq!(save_picker_directory(&file, &state), None);
+        state.authorize_file(file.clone());
+        assert_eq!(save_picker_directory(&file, &state), Some(folder.clone()));
+        assert!(!state.is_authorized(&folder));
+        state.authorize_root(root.clone());
+        assert_eq!(save_picker_directory(&root, &state), Some(root.clone()));
+        assert_eq!(save_picker_directory(&file, &state), Some(folder));
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(save_picker_directory(&root, &state), None);
+        assert_eq!(save_picker_directory(&file, &state), None);
+    }
+
+    #[test]
+    fn save_as_only_replaces_the_exact_destination_selected_in_the_picker() {
+        let root = workspace_fixture();
+        let stem = root.join("synthetic-draft");
+        let target = stem.with_extension("md");
+        assert_eq!(
+            save_as_target(stem.clone()).unwrap(),
+            (target.clone(), None)
+        );
+        fs::write(&target, b"Synthetic original").unwrap();
+        assert!(save_as_target(stem).is_err());
+        assert!(save_as_target(target.with_extension("txt")).is_err());
+        assert_eq!(
+            save_as_target(target.clone()).unwrap(),
+            (target.clone(), Some(b"Synthetic original".to_vec()))
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"Synthetic original");
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

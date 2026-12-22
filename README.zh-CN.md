@@ -6,7 +6,7 @@
 
 **本地优先的 Markdown 与 Mermaid 桌面工作区。** 你可以独自写，也可以邀请同事一起改稿，把想法画成可编辑的图，并逐项审阅 AI 的修改建议。
 
-[浏览产品页](https://kobe8bryant24lakers.github.io/prosemap/zh/) · [下载 v0.20.0](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.20.0) · [使用指南（英文）](docs/guide.md)
+[浏览产品页](https://kobe8bryant24lakers.github.io/prosemap/zh/) · [下载 v0.21.0](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.21.0) · [使用指南（英文）](docs/guide.md)
 
 ## 一起写同一段 Markdown
 
@@ -53,21 +53,21 @@
 
 共享写作截图来自 v0.20.0 的两个真实协作会话，使用虚构文档。其他截图来自 v0.20.0 生产前端，文档和模型回答均为虚构示例。截图中的桌面文件操作使用模拟接口，不代表已安装桌面应用的完整验收。
 
-## 从已有的文件开始
+## 开始写作
 
 1. **安装桌面预览版**，或按指南从源码构建。
-2. **打开 Markdown 文件或文件夹。** 使用 **文件 → 打开文件** 或 **文件 → 打开文件夹**，再试试分栏预览、专注模式和 Mermaid 图表。本地编辑与渲染无需配置 AI。
+2. **新建或打开文档。** 在 **文件** 菜单选择 **新建文档**、**打开文件** 或 **打开文件夹**。本地编辑、分栏预览和 Mermaid 渲染无需配置 AI。
 3. **需要帮手时，再连接模型。** 在设置中添加 OpenAI 兼容 Chat Completions 或 Anthropic Messages 连接，可保存多组配置并随时切换。
 
-| 桌面平台 | v0.20.0 客户端下载 |
+| 桌面平台 | v0.21.0 客户端下载 |
 | --- | --- |
-| Windows 10/11 x64 | [EXE 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.20.0/ProseMap-Windows-x64-v0.20.0-setup.exe) · [MSI 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.20.0/ProseMap-Windows-x64-v0.20.0.msi)。当前为未签名预览包。 |
-| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.20.0/ProseMap-Linux-x64-v0.20.0.AppImage) · [DEB 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.20.0/ProseMap-Linux-x64-v0.20.0.deb)。原生 Linux 运行验收尚未完成。 |
-| macOS · Apple Silicon 和 Intel | [下载通用预览版 DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.20.0/ProseMap-macOS-Preview-universal-v0.20.0.dmg)。**ProseMap Preview** 使用临时签名，未经 Apple 公证。模型密钥仅在本次运行有效。[安装说明](docs/guide.md#macos)。 |
+| Windows 10/11 x64 | [EXE 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.21.0/ProseMap-Windows-x64-v0.21.0-setup.exe) · [MSI 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.21.0/ProseMap-Windows-x64-v0.21.0.msi)。当前为未签名预览包。 |
+| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.21.0/ProseMap-Linux-x64-v0.21.0.AppImage) · [DEB 安装包](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.21.0/ProseMap-Linux-x64-v0.21.0.deb)。原生 Linux 运行验收尚未完成。 |
+| macOS · Apple Silicon 和 Intel | [下载通用预览版 DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.21.0/ProseMap-macOS-Preview-universal-v0.21.0.dmg)。**ProseMap Preview** 使用临时签名，未经 Apple 公证。模型密钥仅在本次运行有效。[安装说明](docs/guide.md#macos)。 |
 
 **自己托管共享写作服务**可下载 Windows x64 或 Linux x64 的独立服务端，内含 Node 和浏览器编辑器。解压、填写服务地址，运行包内启动脚本即可。[服务端 v0.20.0 下载与校验文件](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.20.0) · [服务端部署指南](docs/server/README.zh-CN.md)。
 
-应用默认英文，点击 **EN / 中文** 可即时切换简体中文，不会改动文档内容。[版本页面](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.20.0)附有校验文件。移动端尚未实现。
+应用默认英文，点击 **EN / 中文** 可即时切换简体中文，不会改动文档内容。[版本页面](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.21.0)附有校验文件。移动端尚未实现。
 
 ## 文件在本地，模型由你选，修改由你定
 
@@ -80,7 +80,7 @@
 
 ## 当前版本
 
-顶栏把文件和共享操作收进 **文件** 与 **共享** 菜单，视图栏可打开本地文件、大纲和 AI 助手。较宽的 Mermaid 图表保持可读字号，可拖动或全屏查看其余部分。界面统一了字重、圆角和配色，共享会话顶栏会把操作换行，不再挤压标题。本版运行了浏览器和协议测试，CI 还启动了从发布分支构建的 Windows MSI，检查共享、邀请和房间恢复；macOS 和 Linux 安装包未启动，v0.19.2 中已失败的时序图画布测试仍然失败。[v0.20.0 验证范围](docs/releases/v0.20.0.md) · [20 人协作性能实测](docs/releases/v0.18.2.md)。
+按 `Cmd/Ctrl+N`，或右键点击 **本地文件** 列表的空白处，选择 **新建文档**。首次保存时，应用优先打开当前工作区文件夹。选择 **文件 → 另存为**（`Cmd/Ctrl+Shift+S`）创建副本，后续修改会保存到副本中。[v0.21.0 更新与验证范围](docs/releases/v0.21.0.md) · [20 人协作性能实测](docs/releases/v0.18.2.md)。
 
 ## 本地开发
 

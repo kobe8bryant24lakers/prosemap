@@ -572,7 +572,7 @@ export const english: Record<string, string> = {
   "无法刷新文件夹": "The folder could not be refreshed",
   "图表": "Diagram",
   "编辑图表": "Edit",
-  "拖动查看其余部分，或全屏打开": "Drag to see the rest, or open it full screen",
+  "字太小？可放大，或全屏查看": "Too small to read? Zoom in, or open it full screen",
   "更多格式": "More formatting",
   "快捷操作": "Quick actions",
   "保存对“{0}”的修改？": "Save changes to “{0}”?",

@@ -49,12 +49,12 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     assert.deepEqual(seen, { titleWeight: '700', readStarts: [seen.readStarts[0]], focusStarts: [seen.focusStarts[0]] });
   }));
 
-  test(`a table on a built page is as wide as the text, or has the one wide size (${name})`, () => onBuiltPage(engine, ['Synthetic text.', table(2, '3'), table(4, sentence), table(9, 'Planning ahead'), table(20, 'Synthetic value')].join('\n\n'), async (page, parts) => {
+  test(`every table on a built page is as wide as the text (${name})`, () => onBuiltPage(engine, ['Synthetic text.', table(2, '3'), table(4, sentence), table(9, 'Planning ahead'), table(20, 'Synthetic value')].join('\n\n'), async (page, parts) => {
     await expect(parts).toHaveCount(5);
     const widths = () => parts.evaluateAll(all => all.map(part => Math.round(part.getBoundingClientRect().width)));
     await read(page);
-    await expect.poll(widths).toEqual([720, 720, 720, 1040, 1040]);
+    await expect.poll(widths).toEqual(Array(5).fill(720));
     await page.locator('.focus-toggle').click();
-    await expect.poll(widths).toEqual([720, 720, 720, 720, 720]);
+    await expect.poll(widths).toEqual(Array(5).fill(720));
   }));
 }

@@ -10,10 +10,8 @@ import { createPortal } from 'react-dom';
 import {
   MERMAID_FULLSCREEN_MAX_ZOOM,
   MERMAID_FULLSCREEN_MIN_ZOOM,
-  MERMAID_INLINE_MAX_VIEWPORT_HEIGHT,
   MERMAID_PREVIEW_MAX_ZOOM,
   MERMAID_PREVIEW_MIN_ZOOM,
-  MERMAID_WIDE_FROM,
   mermaidFullscreenZoomFromWheel,
   mermaidFullscreenZoomLimits,
   mermaidReadableInlineWidth,
@@ -71,8 +69,8 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
   const [renderState, setRenderState] = useState<MermaidRenderState>(EMPTY_RENDER_STATE);
   const [fullscreenRenderState, setFullscreenRenderState] = useState<MermaidRenderState>(EMPTY_RENDER_STATE);
   const [readableWidth, setReadableWidth] = useState({ code: '', width: 0 });
-  // Where the card cuts a diagram that is wider than it can be shown readably.
-  const [cut, setCut] = useState({ tooWide: false, edges: '' });
+  // Whether fitting the diagram made its labels too small, and where the card cuts it once it is zoomed in.
+  const [fit, setFit] = useState({ small: false, cut: '' });
   const [zoom, setZoom] = useState(1);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [fullscreenZoom, setFullscreenZoom] = useState(1);
@@ -91,7 +89,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
   const currentRender = renderState.code === code ? renderState : null;
   const currentFullscreenRender = fullscreenRenderState.code === code ? fullscreenRenderState : null;
   const fullscreenSvg = currentFullscreenRender?.svg;
-  const naturalWidth = fillPane ? currentRender?.intrinsicWidth : undefined;
+  const naturalWidth = currentRender?.intrinsicWidth;
   const actualSizeZoom = useCallback(() => {
     const fittedWidth = inlineFrameRef.current?.getBoundingClientRect().width;
     return naturalWidth && fittedWidth ? Math.max(1, naturalWidth / fittedWidth) : 1;
@@ -456,8 +454,8 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
   useLayoutEffect(() => {
     const frame = inlineFrameRef.current;
     if (!measuresReadableWidth || !frame) return;
-    // Labels scale with the frame, so one measurement at any width fixes the
-    // floor for this source. A pane hidden during the first render (Editor
+    // Labels scale with the frame, so one measurement at any width gives the
+    // readable width of this source. A pane hidden during the first render (Editor
     // only) has no size yet: measure again once the frame has one.
     const measure = () => {
       const svg = frame.querySelector<SVGSVGElement>('.mermaid-svg > svg');
@@ -471,30 +469,29 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
     return () => observer.disconnect();
   }, [code, diagramSvg, intrinsicWidth, measuresReadableWidth]);
 
-  const readableFloor = measuresReadableWidth && readableWidth.code === code ? readableWidth.width : 0;
+  const readableFrom = measuresReadableWidth && readableWidth.code === code ? readableWidth.width : 0;
 
   useLayoutEffect(() => {
     const stage = inlineStageRef.current;
     if (!stage || !diagramSvg || fillPane) return;
     const measure = () => {
       const shown = stage.getBoundingClientRect(), drawing = stage.querySelector('.mermaid-svg')!.getBoundingClientRect();
-      const { paddingLeft, paddingRight } = getComputedStyle(stage);
-      const tooWide = inlineFrameRef.current!.offsetWidth > stage.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight) + 1;
-      const edges = [drawing.left < shown.left - 1 && 'left', drawing.right > shown.right + 1 && 'right'].filter(Boolean).join(' ');
-      setCut(previous => previous.tooWide === tooWide && previous.edges === edges ? previous : { tooWide, edges });
+      const small = inlineFrameRef.current!.offsetWidth < readableFrom - 1;
+      const cut = [drawing.left < shown.left - 1 && 'left', drawing.right > shown.right + 1 && 'right'].filter(Boolean).join(' ');
+      setFit(previous => previous.small === small && previous.cut === cut ? previous : { small, cut });
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [diagramSvg, fillPane, readableFloor, zoom, inlinePan]);
+  }, [diagramSvg, fillPane, readableFrom, zoom, inlinePan]);
   const inlineWidth = fillPane && currentRender?.intrinsicHeight && currentRender.intrinsicWidth
     ? `min(100cqw, ${100 * currentRender.intrinsicWidth / currentRender.intrinsicHeight}cqh, ${currentRender.intrinsicWidth}px)`
-    : mermaidInlineWidth(currentRender, 1, portrait, readableFloor);
+    : mermaidInlineWidth(currentRender, 1, portrait);
 
   return (
     <>
-      <span className="mermaid-diagram" data-theme={paper} data-wide={(!portrait && intrinsicWidth > MERMAID_WIDE_FROM) || undefined} role="figure" aria-label={t("Mermaid 图表")}>
+      <span className="mermaid-diagram" data-theme={paper} role="figure" aria-label={t("Mermaid 图表")}>
         <span className="mermaid-toolbar diagram-actions">
           {/* Shown on hover and keyboard focus, in room the card always keeps for them. */}
           <span className="diagram-tools">
@@ -529,8 +526,8 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
         ) : diagramSvg ? (
           <span
             ref={inlineStageRef}
-            className={`mermaid-canvas${onEdit ? ' editable' : ''}${panning ? ' is-panning' : ''}${cut.tooWide ? ' is-too-wide' : ''}`}
-            data-cut={cut.edges || undefined}
+            className={`mermaid-canvas${onEdit ? ' editable' : ''}${panning ? ' is-panning' : ''}${fit.small ? ' is-small' : ''}`}
+            data-cut={fit.cut || undefined}
             {...previewPointerHandlers}
             onDoubleClick={onEdit}
             title={onEdit ? t("双击进入可视化画布编辑") : undefined}
@@ -541,7 +538,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
                 top: `calc(${(1 - zoom) * 50}% + ${inlinePan.y}px)`,
               }} dangerouslySetInnerHTML={{ __html: diagramSvg }} />
             </span>
-            {cut.tooWide && <span className="diagram-hint">{t('拖动查看其余部分，或全屏打开')}</span>}
+            {fit.small && <span className="diagram-hint">{t('字太小？可放大，或全屏查看')}</span>}
           </span>
         ) : (
           <span className="mermaid-loading"><i /><span>{t("正在绘制图表…")}</span></span>
@@ -661,19 +658,11 @@ function readMermaidSvgDimensions(svg: string) {
   };
 }
 
-function mermaidInlineWidth(render: MermaidRenderState | null, zoom: number, portrait: boolean, readableFloor = 0) {
+function mermaidInlineWidth(render: MermaidRenderState | null, zoom: number, portrait: boolean) {
   const zoomedPercent = Math.round(zoom * 10000) / 100;
   if (!render?.intrinsicWidth) return `${zoomedPercent}%`;
   const zoomedNaturalWidth = Math.round(render.intrinsicWidth * zoom * 100) / 100;
-  if (!portrait) {
-    const width = `min(${zoomedPercent}%, ${zoomedNaturalWidth}px)`;
-    if (!(readableFloor > 0 && render.intrinsicHeight > 0)) return width;
-    // A wide diagram's frame may outgrow the column. The stage clips the rest
-    // and drag-to-pan reveals it; the aspect ratio keeps the full height, so
-    // the floor stops where that height would leave the window.
-    const heightCap = Math.round(MERMAID_INLINE_MAX_VIEWPORT_HEIGHT * render.intrinsicWidth / render.intrinsicHeight * 100) / 100;
-    return `max(${width}, min(${readableFloor}px, ${heightCap}vh))`;
-  }
+  if (!portrait) return `min(${zoomedPercent}%, ${zoomedNaturalWidth}px)`;
 
   const portraitPercent = Math.round(76 * zoom * 100) / 100;
   const portraitFloor = Math.round(320 * zoom * 100) / 100;

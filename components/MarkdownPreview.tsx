@@ -43,8 +43,8 @@ const PreviewImg = ({ src, alt, title, width, height }: ImgHTMLAttributes<HTMLIm
 const PreviewContext = createContext<MarkdownPreviewProps & { offset: number }>({ markdown: '', offset: 0 });
 
 const PreviewTable: Components['table'] = ({ node, ...props }) => (
-  <div className="preview-table-scroll" role="group" aria-label={t('表格')} tabIndex={0} data-source-line={node?.properties.dataSourceLine} data-wide={node?.properties.dataWide}>
-    <table {...props} data-source-line={undefined} data-wide={undefined} />
+  <div className="preview-table-scroll" role="group" aria-label={t('表格')} tabIndex={0} data-source-line={node?.properties.dataSourceLine} data-fit={node?.properties.dataFit}>
+    <table {...props} data-source-line={undefined} data-fit={undefined} />
   </div>
 );
 

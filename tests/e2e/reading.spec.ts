@@ -111,25 +111,33 @@ for (const locale of ['en', 'zh-CN']) {
 
 const wide = diagram(`flowchart LR\n${Array.from({ length: 11 }, (_, i) => `  S${i}[Synthetic step ${i}] --> S${i + 1}[Synthetic step ${i + 1}]`).join('\n')}`);
 
-test('a diagram too wide to read fades where it is cut and says how to see the rest', async ({ page }) => {
+test('a very wide diagram is shown whole, says how to see it larger, and zooms to its own size', async ({ page }) => {
   await launchDocument(page, wide);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(card(page).locator('.diagram-hint')).toHaveText('拖动查看其余部分，或全屏打开');
-  expect(await smallestDiagramLabel(page)).toBeGreaterThanOrEqual(9.95);
-  const stage = card(page).locator('.mermaid-canvas');
-  await expect(stage).toHaveAttribute('data-cut', 'right');
-  const last = drawing(page).locator('.node').last();
-  const edge = async () => { const [a, b] = [(await last.boundingBox())!, (await stage.boundingBox())!]; return a.x + a.width - b.x - b.width; };
-  expect(await edge()).toBeGreaterThan(0);
+  const stage = card(page).locator('.mermaid-canvas'), last = drawing(page).locator('.node').last(), hint = card(page).locator('.diagram-hint');
+  const sides = async () => { const [a, b] = [(await drawing(page).boundingBox())!, (await stage.boundingBox())!]; return { left: a.x - b.x, right: b.x + b.width - a.x - a.width }; };
+  for (const view of ['split', 'read'] as const) {
+    await setView(page, view);
+    await expect.poll(async () => { const { left, right } = await sides(); return left >= 0 && right >= 0; }, `${view}: nothing is cut off`).toBe(true);
+    await expect(stage).not.toHaveAttribute('data-cut');
+    await expect(hint).toHaveText('字太小？可放大，或全屏查看');
+  }
+  // Zoomed in, the letters have their own size, the cut edges fade and dragging shows the rest.
+  await stage.hover();
+  await page.keyboard.down('Control');
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -120);
+  await page.keyboard.up('Control');
+  await expect.poll(() => smallestDiagramLabel(page)).toBeGreaterThan(13.9);
+  await expect(stage).toHaveAttribute('data-cut', 'left right');
   const area = (await stage.boundingBox())!;
+  const edge = async () => { const a = (await last.boundingBox())!; return a.x + a.width - area.x - area.width; };
   while (await edge() > 0) {
     await page.mouse.move(area.x + area.width - 60, area.y + area.height / 2);
     await page.mouse.down();
     await page.mouse.move(area.x + 60, area.y + area.height / 2, { steps: 6 });
     await page.mouse.up();
   }
-  await expect(last).toBeInViewport({ ratio: 0.9 });
-  await expect(stage).toHaveAttribute('data-cut', /left/);
+  await expect(stage).toHaveAttribute('data-cut', 'left');
 });
 
 test('Edit and full screen are always there; zoom and copy appear on focus without moving anything', async ({ page }) => {
@@ -159,7 +167,7 @@ test('decisions are sand, other shapes are not, and colours chosen in the source
   expect(await corner('Rounded')).toBeGreaterThan(await corner('Step'));
 });
 
-test('while reading, text keeps a comfortable measure and tables may grow, both centred', async ({ page }) => {
+test('while reading, text, tables and diagrams keep one comfortable measure, all centred', async ({ page }) => {
   await launchDocument(page, `# Synthetic\n\n${'Synthetic words that fill a line. '.repeat(20)}\n\n- ${'Synthetic item text. '.repeat(20)}\n\n| ${Array.from({ length: 9 }, (_, i) => `Column ${i}`).join(' | ')} |\n|${' --- |'.repeat(9)}\n| ${Array.from({ length: 9 }, () => 'Synthetic cell text').join(' | ')} |\n\n${wide}`);
   await page.setViewportSize({ width: 1440, height: 900 });
   await showSidebar(page, false);
@@ -167,7 +175,7 @@ test('while reading, text keeps a comfortable measure and tables may grow, both 
   await expect(drawing(page)).toBeVisible();
   const pane = (await page.locator('.preview-scroll').boundingBox())!;
   const measure = async (selector: string) => { const r = (await page.locator(`.markdown-body > ${selector}`).first().boundingBox())!; return { width: r.width, offset: Math.abs(r.x + r.width / 2 - pane.x - pane.width / 2) }; };
-  for (const [selector, limit] of [['p', 720], ['ul', 720], ['h1', 720], ['.preview-table-scroll', 1040], ['pre', 1040]] as const) {
+  for (const [selector, limit] of [['p', 720], ['ul', 720], ['h1', 720], ['.preview-table-scroll', 720], ['pre', 720]] as const) {
     const { width, offset } = await measure(selector);
     expect(width, selector).toBeLessThanOrEqual(limit);
     expect(width, selector).toBeGreaterThan(limit - 1);
@@ -190,26 +198,52 @@ const tables = {
 const tableDocument = `Synthetic text.\n\n${Object.values(tables).join('\n\n')}\n`;
 const box = async (page: Page, selector: string, nth = 0) => { const { x, width } = (await page.locator(`.preview-pane ${selector}`).nth(nth).boundingBox())!; return { left: Math.round(x), width: Math.round(width) }; };
 
-test('while reading, a table is as wide as the text, and only one that cannot fit there gets the wide size', async ({ page }) => {
-  await launchDocument(page, tableDocument);
+test('while reading, every table and diagram is exactly as wide as the text', async ({ page }) => {
+  const steps = (count: number) => diagram(`flowchart LR\n${Array.from({ length: count }, (_, i) => `  M${i}[Synthetic step ${i}] --> M${i + 1}[Synthetic step ${i + 1}]`).join('\n')}`);
+  await launchDocument(page, `${tableDocument}\n${steps(1)}\n\n${steps(4)}\n\n${wide}`);
   await page.setViewportSize({ width: 1440, height: 900 });
   await showSidebar(page, false);
   await setView(page, 'read');
-  const seen = async () => Object.fromEntries(await Promise.all(Object.keys(tables).map(async (name, nth) => [name, await box(page, '.preview-table-scroll', nth)])));
-  const all = (value: unknown) => Object.fromEntries(Object.keys(tables).map(name => [name, value]));
-  const scrolls = (nth: number) => page.locator('.preview-table-scroll').nth(nth).evaluate(el => el.scrollWidth - el.clientWidth);
-  const text = await box(page, '.markdown-body > p');
-  expect(text.width).toBe(720);
-  const wide = { left: text.left - 160, width: 1040 };
-  await expect.poll(seen).toEqual({ ...all(text), nine: wide, twenty: wide });
-  expect(await box(page, '.preview-table-scroll table'), 'the rows fill it').toEqual(text);
-  expect(await Promise.all([0, 1, 2, 3, 4, 5].map(async nth => await scrolls(nth) > 0)), 'only the last one scrolls').toEqual([false, false, false, false, false, true]);
-  // Without room beside the text, and in the narrow column of focus reading, there is one width.
+  const drawings = page.locator('.preview-pane .mermaid-svg svg');
+  await expect(drawings).toHaveCount(3);
+  const names = [...Object.keys(tables), 'small diagram', 'medium diagram', 'long diagram'];
+  const seen = async () => Object.fromEntries(await Promise.all(names.map(async (name, nth) => [name, nth < 6 ? await box(page, '.preview-table-scroll', nth) : await box(page, '.mermaid-diagram', nth - 6)])));
+  const asText = async () => { const text = await box(page, '.markdown-body > p'); return Object.fromEntries(names.map(name => [name, text])); };
+  expect((await box(page, '.markdown-body > p')).width).toBe(720);
+  await expect.poll(seen, 'in Read').toEqual(await asText());
+  // Nine columns fit with smaller letters. Twenty cannot, and scroll inside the frame.
+  const frames = page.locator('.preview-pane .preview-table-scroll');
+  expect(await frames.evaluateAll(all => all.map(frame => frame.scrollWidth > frame.clientWidth))).toEqual([false, false, false, false, false, true]);
+  // The long diagram is whole too.
+  const [card, picture] = [await box(page, '.mermaid-canvas', 2), await box(page, '.mermaid-svg svg', 2)];
+  expect(picture.left).toBeGreaterThanOrEqual(card.left);
+  expect(picture.left + picture.width).toBeLessThanOrEqual(card.left + card.width);
+  const natural = await drawings.nth(1).evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width), shown = (await drawings.nth(1).boundingBox())!.width;
+  expect(shown / natural * 16, 'the labels of a drawing that is a little too wide stay readable').toBeGreaterThanOrEqual(12);
   await page.setViewportSize({ width: 900, height: 900 });
-  await expect.poll(seen).toEqual(all(await box(page, '.markdown-body > p')));
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(seen, 'in a small window').toEqual(await asText());
+  await page.setViewportSize({ width: 1900, height: 900 });
+  await expect.poll(seen, 'in a large window').toEqual(await asText());
   await page.getByRole('button', { name: '专注阅读', exact: true }).click();
-  await expect.poll(seen).toEqual(all(await box(page, '.markdown-body > p')));
+  await expect.poll(seen, 'in focus').toEqual(await asText());
+});
+
+test('a table that scrolls keeps its whole frame and shows a scroll bar', async ({ page, browserName }) => {
+  await launchDocument(page, `Synthetic text.\n\n${tables.small}\n\n${tables.twenty}\n`);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const view of ['split', 'read'] as const) {
+    await setView(page, view);
+    const text = await box(page, '.markdown-body > p');
+    const frames = await page.locator('.preview-pane .preview-table-scroll').evaluateAll(all => all.map(frame => {
+      const style = getComputedStyle(frame), table = getComputedStyle(frame.querySelector('table')!);
+      return { edges: [style.borderLeftWidth, style.borderRightWidth, table.borderLeftWidth, table.borderRightWidth].join(' '), round: style.borderTopRightRadius !== '0px', bar: (frame as HTMLElement).offsetHeight - frame.clientHeight - 2 };
+    }));
+    for (const nth of [0, 1]) expect(await box(page, '.preview-table-scroll', nth), view).toEqual(text);
+    expect(frames.map(({ edges, round }) => `${edges} ${round}`), view).toEqual(Array(2).fill('1px 1px 0px 0px true'));
+    expect(frames[0].bar, `${view}: nothing to scroll`).toBe(0);
+    // Chromium hides every scroll bar while it is tested without a window.
+    if (browserName === 'webkit') expect(frames[1].bar, `${view}: a bar of its own`).toBeGreaterThanOrEqual(8);
+  }
 });
 
 test('while reading, HTML that stands by itself starts where the text does', async ({ page }) => {
@@ -259,25 +293,6 @@ test('beside the editor, an ordinary table fits into the preview', async ({ page
   const frames = page.locator('.preview-pane .preview-table-scroll');
   await expect(frames).toHaveCount(4);
   await expect.poll(() => frames.evaluateAll(all => all.map(frame => frame.scrollWidth - frame.clientWidth))).toEqual([0, 0, 0, 0]);
-});
-
-test('while reading, a drawing is as wide as the text, unless its labels would be too small there', async ({ page }) => {
-  const steps = (count: number) => diagram(`flowchart LR\n${Array.from({ length: count }, (_, i) => `  M${i}[Synthetic step ${i}] --> M${i + 1}[Synthetic step ${i + 1}]`).join('\n')}`);
-  await launchDocument(page, `Synthetic text.\n\n${steps(1)}\n\n${steps(4)}\n\n${wide}`);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await showSidebar(page, false);
-  await setView(page, 'read');
-  const drawings = page.locator('.preview-pane .mermaid-svg svg');
-  await expect(drawings).toHaveCount(3);
-  const text = await box(page, '.markdown-body > p');
-  await expect.poll(() => box(page, '.mermaid-diagram'), 'a small one').toEqual(text);
-  await expect.poll(() => box(page, '.mermaid-diagram', 1), 'one that is a little too wide is made smaller').toEqual(text);
-  const natural = await drawings.nth(1).evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width), shown = (await drawings.nth(1).boundingBox())!.width;
-  expect(natural).toBeGreaterThan(720);
-  expect(shown / natural * 16, 'and its 16px labels stay readable').toBeGreaterThanOrEqual(12);
-  await expect.poll(() => box(page, '.mermaid-diagram', 2), 'a long one').toEqual({ left: text.left - 160, width: 1040 });
-  await page.setViewportSize({ width: 900, height: 900 });
-  await expect.poll(() => box(page, '.mermaid-diagram', 2), 'without room beside the text').toEqual(await box(page, '.markdown-body > p'));
 });
 
 test('headings and quotes stay plain', async ({ page }) => {

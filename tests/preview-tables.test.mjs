@@ -13,11 +13,15 @@ const render = markdown => renderToStaticMarkup(createElement(ReactMarkdown, {
 }, markdown));
 const table = (...rows) => [rows[0], rows[0].map(() => '---'), ...rows.slice(1)].map(row => `| ${row.join(' | ')} |`).join('\n');
 const kind = text => /<td data-cell="(\w+)">/.exec(render(table(['Synthetic'], [text])))?.[1];
-const isWide = (...rows) => /<table data-wide="true">/.test(render(table(...rows)));
+const fit = (...rows) => /<table data-fit="(\w+)">/.exec(render(table(...rows)))?.[1];
 const row = (count, text) => Array.from({ length: count }, (_, index) => `${text}${index}`);
 
 test('a short text in a table stays on one line, and so does a number, a date or a name', () => {
-  for (const text of ['3', 'Draft', 'Not yet', '100 GB', '负责人', '自动保存', '12,345.67', '2026-12-23', '2026-12-23T14:05', '`lib/tables.ts`', '**Done**', 'ProseMap_0.22.2.dmg', '`components/MarkdownPreview.tsx`']) assert.equal(kind(text), 'line', text);
+  for (const text of ['3', 'Draft', '负责人', '自动保存', '12,345.67', '2026-12-23', '2026-12-23T14:05', '`lib/tables.ts`', '**Done**', 'ProseMap_0.22.2.dmg', '`components/MarkdownPreview.tsx`']) assert.equal(kind(text), 'line', text);
+});
+
+test('so do a few short words, which only a crowded table may break', () => {
+  for (const text of ['Not yet', '100 GB', '¥99 每月', 'Signs it<br>and pack']) assert.equal(kind(text), 'words', text);
 });
 
 test('a phrase stays on one line too, if the whole table still fits', () => {
@@ -37,21 +41,19 @@ test('a word that may break does so after a slash if it can', () => {
   assert.doesNotMatch(render(table(['Synthetic'], ['`lib/tables.ts` and/or this'])), /wbr/);
 });
 
-test('a line break in a cell starts a new line, so each line counts by itself', () => {
-  assert.equal(kind('Signs it<br>and pack'), 'line');
-});
-
-test('a table is wide only if it cannot fit beside the text, even with its text wrapped', () => {
+test('a table that cannot fit at the usual size gets smaller letters, and breaks short words only if that makes it fit', () => {
   const sentence = 'Lets two people write in the same paragraph and shows where the other one is';
-  assert.equal(isWide(['Step', 'Days'], ['Draft', '3']), false);
-  assert.equal(isWide(row(6, 'Topic '), row(6, sentence)), false);
-  assert.equal(isWide(['名称', '类型', '必填', '默认值', '说明'], ['timeout', 'number', '否', '3000', '请求的最长等待时间，超过以后会自动取消并提示用户']), false);
-  assert.equal(isWide(row(9, 'Topic '), row(9, sentence)), true);
-  assert.equal(isWide(row(20, 'Column '), row(20, 'Value ')), true);
+  assert.equal(fit(['Step', 'Days'], ['Draft', '3']), undefined);
+  assert.equal(fit(row(6, 'Topic '), row(6, sentence)), undefined);
+  assert.equal(fit(['名称', '类型', '必填', '默认值', '说明'], ['timeout', 'number', '否', '3000', '请求的最长等待时间，超过以后会自动取消并提示用户']), undefined);
+  assert.equal(fit(row(9, 'Topic '), row(9, 'Planning ahead')), 'dense');
+  assert.equal(fit(row(12, 'Month '), row(12, '1234')), 'tight');
+  // Too much for any size: it scrolls, so nothing needs to be squeezed.
+  assert.equal(fit(row(20, 'Column '), row(20, 'Value ')), 'dense');
 });
 
 test('a document cannot claim these marks for itself', () => {
-  const output = render('<table data-wide="true"><tr><td data-cell="long">Synthetic</td><td></td></tr></table>');
-  assert.doesNotMatch(output, /data-wide|long/);
+  const output = render('<table data-fit="tight"><tr><td data-cell="long">Synthetic</td><td></td></tr></table>');
+  assert.doesNotMatch(output, /data-fit|long/);
   assert.match(output, /<td data-cell="line">Synthetic<\/td><td data-cell="line"><\/td>/);
 });

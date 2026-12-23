@@ -67,14 +67,14 @@ test('wheel deltas cannot bypass the readable lower bound', () => {
   }
 });
 
-test('inline readable width keeps the smallest label at 10px', () => {
-  assert.equal(MERMAID_INLINE_MIN_FONT_PX, 10);
+test('the readable width of an inline diagram shows its smallest label at 8px', () => {
+  assert.equal(MERMAID_INLINE_MIN_FONT_PX, 8);
   // A long flowchart as measured at a 1440px split view: 5.22px labels in a 585px frame.
-  assert.ok(Math.abs(mermaidReadableInlineWidth(1570.6, 585, 5.22) - 585 * 10 / 5.22) <= 1);
-  assert.equal(mermaidReadableInlineWidth(1000, 1000, 9), 1000, 'capped at the natural width');
-  assert.ok(mermaidReadableInlineWidth(800, 400, 14) <= 400, 'already readable: the existing width rule wins');
+  assert.ok(Math.abs(mermaidReadableInlineWidth(1570.6, 585, 5.22) - 585 * 8 / 5.22) <= 1);
+  assert.equal(mermaidReadableInlineWidth(1000, 1000, 7), 1000, 'capped at the natural width');
+  assert.ok(mermaidReadableInlineWidth(800, 400, 14) <= 400, 'already readable');
   for (const input of [[0, 585, 5], [1570, 0, 5], [1570, 585, Infinity], [1570, 585, NaN]]) {
-    assert.equal(mermaidReadableInlineWidth(...input), 0, `no floor for ${input.join(', ')}`);
+    assert.equal(mermaidReadableInlineWidth(...input), 0, `nothing to go by: ${input.join(', ')}`);
   }
 });
 

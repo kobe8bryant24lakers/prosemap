@@ -20,9 +20,9 @@ Edit the same paragraph, follow each other’s cursors and see the preview updat
 
 | When you want to… | ProseMap helps you… |
 | --- | --- |
-| Get an idea onto the page | Write with live preview, an outline, formatting shortcuts, syntax highlighting, and code-block formatting. Switch to focused writing or reading when you need room to think. |
+| Get an idea onto the page | Write with live preview, an outline that follows you, formatting shortcuts, syntax highlighting, and code-block formatting, in light or dark. Switch to focused writing or reading when you need room to think. |
 | Explain how something works | Build a Mermaid diagram from a template, source, or an AI draft. Move nodes, connect ideas, search objects, and edit their properties on the canvas. |
-| Understand a long document | Ask about the whole document or a selected passage, summarize it, and keep asking follow-up questions in **Document Q&A**. |
+| Understand a long document | Ask about the whole document or a selected passage, summarize it, and keep asking follow-up questions under **Ask a question**. |
 | Improve a draft without losing control | Compare original and suggested passages in **Changes**, inspect the full comparison, then accept the entire suggestion, reject it, or continue the conversation. |
 | Give AI useful project context | Explicitly select up to 12 reference or source files from a local folder. Use the same selected context for writing and diagram assistance. |
 | Keep your existing file workflow | Open Markdown files and folders, paste images into a sibling `images/` folder, and open relative attachments in their default apps. |
@@ -31,9 +31,9 @@ Edit the same paragraph, follow each other’s cursors and see the preview updat
 
 ## Give the idea a shape
 
-Write an architecture note and draw its relationships in the same place. The Mermaid workbench keeps **Canvas**, **Templates**, **AI assist**, and **Source** together. Flowcharts, sequence diagrams, state diagrams, class diagrams, ER models, mind maps, and Gantt plans have visual editing support.
+Write an architecture note and draw its relationships in the same place. The diagram editor keeps **Canvas**, **Templates**, **AI assist**, and **Source** together. Flowcharts, sequence diagrams, state diagrams, class diagrams, ER models, mind maps, and Gantt plans have visual editing support.
 
-![The Mermaid workbench with a selected decision node and its properties](website/assets/screenshots/canvas-en.webp)
+![The diagram editor with a selected decision node and its properties](website/assets/screenshots/canvas-en.webp)
 
 The diagram stays Mermaid source inside your Markdown. Manual canvas positions belong to the current editing session; rendered previews use automatic layout. See [canvas controls and limits](docs/guide.md#canvas-controls).
 
@@ -41,9 +41,9 @@ The diagram stays Mermaid source inside your Markdown. Manual canvas positions b
 
 ## Read it. Then ask it.
 
-Open **AI assistant → Document Q&A** to summarize, clarify a passage, or ask what to do next. Follow-ups use the current document and the ongoing conversation. Answers stay in the document session; choose **Edit document** when you want a proposed change.
+Open **AI assistant → Ask a question** to summarize, clarify a passage, or ask what to do next. Follow-ups use the current document and the ongoing conversation. Answers stay in the document session; choose **Edit document** when you want a proposed change.
 
-![Document Q&A beside the example plan, with a synthetic answer and a follow-up field](website/assets/screenshots/questions-en.webp)
+![Questions about the example plan beside it, with a synthetic answer and a follow-up field](website/assets/screenshots/questions-en.webp)
 
 ## Make every change a choice
 
@@ -67,7 +67,7 @@ The shared writing image shows two real v0.20.0 sessions editing a synthetic doc
 
 **Hosting shared writing?** The Windows x64 and Linux x64 server archives include Node and the browser editor. Extract the archive, set the service address and run the included launcher. [Server v0.20.0 downloads and checksums](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.20.0) · [Server setup](docs/server/README.md).
 
-The app starts in English; **EN / 中文** switches to Simplified Chinese immediately without changing your document. Checksums are attached to the [release](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.21.0). Mobile apps are not implemented.
+The app starts in Simplified Chinese on a Chinese system and in English on any other. **Settings → General** changes the language and the light or dark appearance without changing your document. Checksums are attached to the [release](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.21.0). Mobile apps are not implemented.
 
 ## Your files. Your model. Your decision.
 

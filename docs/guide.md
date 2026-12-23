@@ -17,7 +17,7 @@ The first button in the top bar opens the sidebar. **Local files** shows the fol
 
 **Write**, **Split** and **Read** switch the view. In Split, drag the line between the editor and the preview, or double-click it to centre it. The button to the right hides everything but the text. **Share** holds **Share this document** and **Join shared document**; while a shared room runs in the background, **Return to shared document** takes its place. **AI assistant** and **Settings** come last.
 
-A wide Mermaid diagram in the preview keeps its labels readable instead of shrinking to fit. It fades where it is cut off: drag it to see the rest, or view it full screen. Scrolling with the pointer over a diagram scrolls the page. To zoom the diagram, hold Cmd or Ctrl while scrolling, or pinch.
+A Mermaid diagram in the preview is as wide as the text and always shown whole. If that makes its letters very small, a hint offers to zoom in or to open it full screen. Once zoomed in, it fades where it is cut off, and you can drag it to see the rest. Scrolling with the pointer over a diagram scrolls the page. To zoom the diagram, hold Cmd or Ctrl while scrolling, or pinch.
 
 ## Shared editing sessions
 

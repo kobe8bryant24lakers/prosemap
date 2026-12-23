@@ -14,7 +14,7 @@ test('preview uses the available width and the writing assistant is visible in e
     await setView(page, 'read');
     const pane = (await page.locator('.preview-scroll').boundingBox())!;
     const paper = (await page.locator('.markdown-body').boundingBox())!;
-    const table = (await page.locator('.markdown-body table').boundingBox())!;
+    const table = (await page.locator('.markdown-body .preview-table-scroll').boundingBox())!;
     expect(paper.width).toBeGreaterThan(pane.width - 24);
     // A small table is as wide as the text, 720px; in a narrower window it uses what there is.
     expect(table.width).toBeGreaterThan(Math.min(719, paper.width * .86));

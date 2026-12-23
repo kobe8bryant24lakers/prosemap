@@ -81,16 +81,16 @@ Settings. In forced-colours mode the system's colours and controls win.
 
 ## Preview and diagrams
 
-- When reading, prose, tables and diagrams share one width, 720px. A table that cannot
-  fit there even with its text wrapped, or a diagram that would shrink below three
-  quarters, gets 1,040px if the window has room for it. There is nothing in between.
+- When reading, prose, tables and diagrams share one width, 720px, without exception.
+  The frame of a table and the card of a diagram always end where the text does.
 - In a table, words, dates and short labels stay whole and longer text wraps. Only a
-  path or web address may break, after a slash if it can. Beside the editor, tables
-  use 13px letters and less padding, so that an ordinary one fits.
+  path or web address may break, after a slash if it can. A table too crowded for 14px
+  letters gets 13px ones closer together, as every table does beside the editor. If it
+  still does not fit, it scrolls inside its frame, with a scroll bar that stays visible.
 - A diagram sits in a plain card with Edit and Full screen always visible. Zoom and
   copy appear on hover and keyboard focus, in space already kept for them.
-- Labels never shrink below 10px. A wider diagram fades at the cut edge and says how
-  to see the rest.
+- The whole diagram is always in view: it shrinks to fit its card. If its labels fall
+  below 8px, a line says how to see it larger. Zoomed in, the edges that are cut fade.
 - Scrolling over a diagram scrolls the page. ⌘ or Ctrl with the wheel, or a pinch,
   zooms.
 - Only true decisions are sand.

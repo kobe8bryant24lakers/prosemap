@@ -1,15 +1,10 @@
-import { READING_WIDTH } from './preview-tables.ts';
-
 export const MERMAID_PREVIEW_MIN_ZOOM = 0.65;
 export const MERMAID_PREVIEW_MAX_ZOOM = 1.8;
 export const MERMAID_FULLSCREEN_MIN_ZOOM = 0.5;
 export const MERMAID_FULLSCREEN_MAX_ZOOM = 3;
 export const MERMAID_FULLSCREEN_MIN_FONT_PX = 12;
-export const MERMAID_INLINE_MIN_FONT_PX = 10;
-/** A readable inline diagram grows no taller than this share of the window (vh). */
-export const MERMAID_INLINE_MAX_VIEWPORT_HEIGHT = 60;
-/** While reading, a drawing wider than this would shrink below three quarters in the width of the text, of which its card takes 26px. It gets the wide size instead. */
-export const MERMAID_WIDE_FROM = (READING_WIDTH - 26) / 0.75;
+/** A diagram always shrinks to fit the page. Once its labels are smaller than this, a line says how to see it larger. */
+export const MERMAID_INLINE_MIN_FONT_PX = 8;
 
 /** Fit-relative limits measured from the smallest visible diagram label. */
 export function mermaidFullscreenZoomLimits(fontSizeAtFit: number) {
@@ -26,7 +21,7 @@ export function mermaidFullscreenZoomLimits(fontSizeAtFit: number) {
  * Inline frame width in CSS px at which the smallest label renders at
  * MERMAID_INLINE_MIN_FONT_PX, capped at the diagram's natural width. Labels
  * scale with the rendered width, so one measurement at any width is enough.
- * Returns 0, meaning no floor, when the measurement is missing or invalid.
+ * Returns 0 when the measurement is missing or invalid.
  */
 export function mermaidReadableInlineWidth(intrinsicWidth: number, renderedWidth: number, smallestRenderedFontPx: number) {
   if (![intrinsicWidth, renderedWidth, smallestRenderedFontPx].every(value => Number.isFinite(value) && value > 0)) return 0;

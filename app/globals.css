@@ -420,13 +420,8 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .preview-scroll { container-type: inline-size; container-name: preview; min-height: 0; flex: 1; overflow: auto; }
 .preview-pagination { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 10px; background: var(--page); border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--font-caption); }
 .markdown-body { width: 100%; max-width: 860px; min-height: 100%; margin-inline: auto; padding: 40px 36px 80px; background: var(--page); color: var(--body); font-size: 15.5px; line-height: 1.72; overflow-wrap: anywhere; }
-/* While reading, the page's own margins leave one comfortable width for everything on it, loose HTML included.
-   Tables and diagrams that cannot fit there are marked, and reach into the margins for one wide size if the window
-   has room for it (see lib/preview-tables.ts and MERMAID_WIDE_FROM). */
+/* While reading, the page's own margins leave one comfortable width for everything on it: text, tables, diagrams and loose HTML. */
 .view-preview .markdown-body { max-width: none; padding: 52px max(40px, calc((100% - 720px) / 2)) 96px; font-size: 16.5px; }
-@container preview (min-width: 960px) {
-  .view-preview:not(.focus-mode) .markdown-body > :is([data-wide], pre:has(> [data-wide])) { margin-inline: max(-160px, calc((800px - 100cqi) / 2)); }
-}
 .markdown-body > :first-child { margin-top: 0; }
 .markdown-body :is(h1, h2, h3, h4, h5, h6) { color: var(--ink); font-family: inherit; font-weight: 600; line-height: 1.35; letter-spacing: -.012em; text-wrap: balance; }
 .markdown-body h1 { margin: 0 0 18px; font-size: 2em; font-weight: 700; line-height: 1.24; letter-spacing: -.022em; }
@@ -457,22 +452,25 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .markdown-body pre { margin: 20px 0; overflow: auto; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--code); }
 .markdown-body pre code { padding: 0; background: transparent; color: var(--body); font-size: 13px; line-height: 1.6; }
 .markdown-body pre code.language-json { tab-size: 2; }
-.preview-table-scroll { margin: 20px 0; overflow-x: auto; }
+/* The frame of a table is always as wide as the text. What does not fit scrolls inside it. */
+.preview-table-scroll { --letters: 14px; --cell: 9px 14px; --room: 6em; margin: 20px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--page); }
+/* A crowded table (see lib/preview-tables.ts), and every table beside the editor: smaller letters closer together. */
+.preview-table-scroll[data-fit] { --letters: 13px; --cell: 8px; --room: 4.5em; }
+@container preview (max-width: 700px) { .preview-table-scroll { --letters: 13px; --cell: 8px; --room: 4.5em; } }
+/* macOS hides scroll bars until something scrolls. This one stays, so that nobody takes the table for cut off. */
+.preview-table-scroll::-webkit-scrollbar { height: 12px; }
+.preview-table-scroll::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: var(--radius-sm); background: var(--line-strong) padding-box; }
 .preview-table-scroll:focus-visible { outline: var(--ring); outline-offset: 2px; }
-.markdown-body table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--page); font-size: 14px; line-height: 1.5; }
-.markdown-body :is(th, td) { box-sizing: content-box; padding: 9px 14px; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: break-word; }
+.markdown-body table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--letters); line-height: 1.5; }
+.markdown-body :is(th, td) { box-sizing: content-box; padding: var(--cell); border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: break-word; }
 .markdown-body th { background: var(--tint); color: var(--ink); font-weight: 600; }
-/* How a cell may wrap (see lib/preview-tables.ts): not at all; only in a narrow page; with room for a few words on each line; or even inside a long address. */
-.markdown-body [data-cell="line"] { white-space: nowrap; }
-.markdown-body :is([data-cell="phrase"], [data-cell="text"]) { min-width: 6em; }
+/* How a cell may wrap (see lib/preview-tables.ts): not at all; only if that makes the table fit; only in a narrow page;
+   with room for a few words on each line; or even inside a long address. */
+.markdown-body :is([data-cell="line"], [data-cell="words"]) { white-space: nowrap; }
+.markdown-body [data-fit="tight"] [data-cell="words"] { white-space: normal; word-break: keep-all; }
+.markdown-body :is([data-cell="phrase"], [data-cell="text"]) { min-width: var(--room); }
 .markdown-body [data-cell="long"] { min-width: 12em; overflow-wrap: anywhere; }
 @container preview (min-width: 800px) { .markdown-body [data-cell="phrase"] { white-space: nowrap; } }
-/* Beside the editor, smaller letters closer together keep the columns of an ordinary table in view. */
-@container preview (max-width: 700px) {
-  .markdown-body table { font-size: 13px; }
-  .markdown-body :is(th, td) { padding: 8px; }
-  .markdown-body :is([data-cell="phrase"], [data-cell="text"]) { min-width: 5em; }
-}
 .markdown-body tr:last-child td { border-bottom: 0; }
 .preview-empty { height: 100%; min-height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); text-align: center; }
 .preview-empty > span { width: 52px; height: 52px; display: grid; place-items: center; border-radius: var(--radius-lg); background: var(--accent-soft); color: var(--accent); }
@@ -495,8 +493,8 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .live-dot { width: 6px; height: 6px; display: inline-block; border-radius: 50%; background: var(--success); }
 .mermaid-canvas { position: relative; display: block; overflow: clip; padding: 38px 12px 18px; cursor: grab; touch-action: pan-y; user-select: none; }
 .mermaid-canvas.is-panning { cursor: grabbing; }
-/* Too wide to stay readable: the cut edge fades, and a line says how to see the rest. */
-.mermaid-canvas.is-too-wide { padding-bottom: 36px; }
+/* A diagram always shrinks to fit. If its letters get too small, a line says how to see it larger. Zoomed in, the cut edges fade. */
+.mermaid-canvas.is-small { padding-bottom: 36px; }
 .mermaid-canvas::before, .mermaid-canvas::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; width: 48px; opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease); }
 .mermaid-canvas::before { left: 0; background: linear-gradient(90deg, var(--page), transparent); }
 .mermaid-canvas::after { right: 0; background: linear-gradient(270deg, var(--page), transparent); }

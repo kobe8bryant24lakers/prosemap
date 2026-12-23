@@ -1,0 +1,247 @@
+{
+ "origin": "ProseMap v0.22.4 production frontend, captured with synthetic documents, model answers and file access. No image generation or retouching. See docs/marketing-assets.md.",
+ "version": "0.22.4",
+ "sourceCommit": "f6de58bef4a562c58c4697d1bb46adb76378b499",
+ "pictures": {
+  "screenshots/canvas-en.webp": {
+   "width": 2880,
+   "height": 1800,
+   "captured": "2026-12-23T23:28:21Z",
+   "sha256": "349e88def3094c06bc9fff0330d2a81bfd58d15d6330dfb05b9228e302339e5c"
+  },
+  "screenshots/canvas-phone-en.webp": {
+   "width": 1120,
+   "height": 900,
+   "captured": "2026-12-23T23:28:22Z",
+   "sha256": "72aa904ef55b0b16cf05bb3a4fc029ce426950a1c09714c644cca06bacd854df"
+  },
+  "screenshots/canvas-phone-zh-CN.webp": {
+   "width": 1120,
+   "height": 900,
+   "captured": "2026-12-23T23:28:41Z",
+   "sha256": "28f1f67b0bbecfe8d16f4c20a512ef98d704228335497096207b4b57fab97d27"
+  },
+  "screenshots/canvas-zh-CN.webp": {
+   "width": 2880,
+   "height": 1800,
+   "captured": "2026-12-23T23:28:41Z",
+   "sha256": "3b6eaf3199cb3909e4007329b5df8d3b6740669411b9cdb72505a2238c11477b"
+  },
+  "screenshots/questions-en.webp": {
+   "width": 2880,
+   "height": 1800,
+   "captured": "2026-12-23T23:28:26Z",
+   "sha256": "e194bc697b091b5c77a1504e11cd80e838c32b367c157334f21d17fcf647ba47"
+  },
+  "screenshots/questions-panel-en.webp": {
+   "width": 680,
+   "height": 1140,
+   "captured": "2026-12-23T23:28:26Z",
+   "sha256": "25f6bac1c02ec4c325b403efcea9219fd0790b0bddd449f10980a48d4fb3e732"
+  },
+  "screenshots/questions-panel-zh-CN.webp": {
+   "width": 680,
+   "height": 1140,
+   "captured": "2026-12-23T23:28:46Z",
+   "sha256": "39bca1b8040a3ac1df1aa195ce51b07e204cccc8016f46476280b1dff326114e"
+  },
+  "screenshots/questions-zh-CN.webp": {
+   "width": 2880,
+   "height": 1800,
+   "captured": "2026-12-23T23:28:46Z",
+   "sha256": "56115ea5b900979e61a17c50e92ae67afe9578361860a92e41526d9270c627e5"
+  },
+  "screenshots/review-en.webp": {
+   "width": 2880,
+   "height": 1800,
+   "captured": "2026-12-23T23:28:27Z",
+   "sha256": "0ac616ab3648841518a2d1c7da287f24ac493ba4103fbeac7d642869ed6ee416"
+  },
+  "screenshots/review-phone-en.webp": {
+   "width": 1096,
+   "height": 1300,
+   "captured": "2026-12-23T23:28:28Z",
+   "sha256": "299058ef04649763b288e941cc6ff0740811d84cdefe38b7560ba5a079c1dc94"
+  },
+  "screenshots/review-phone-zh-CN.webp": {
+   "width": 1096,
+   "height": 1300,
+   "captured": "2026-12-23T23:28:48Z",
+   "sha256": "f5a0009640d469e35451627780d2792fb7d5423820284f00171fed5b414f29b9"
+  },
+  "screenshots/review-window-en.webp": {
+   "width": 1720,
+   "height": 1084,
+   "captured": "2026-12-23T23:28:28Z",
+   "sha256": "a9021f7cf4edb4353e45293443a941512a8384256cc482359a52c0cf72aa0313"
+  },
+  "screenshots/review-window-zh-CN.webp": {
+   "width": 1720,
+   "height": 1036,
+   "captured": "2026-12-23T23:28:47Z",
+   "sha256": "6068c7cab86fc97291a1b418193aa07041037c058544f1da9920507558d9a4ce"
+  },
+  "screenshots/review-zh-CN.webp": {
+   "width": 2880,
+   "height": 1800,
+   "captured": "2026-12-23T23:28:47Z",
+   "sha256": "c5569fa94d07db3b73913d2392d387108aefac273c535c979df087ad0818d8a4"
+  },
+  "screenshots/shared-writing-en.webp": {
+   "width": 2000,
+   "height": 1280,
+   "captured": "2026-12-23T23:28:56Z",
+   "sha256": "9a8e406ad5f6d5e8e66308ce483cfe13b30eb259eed8921984610c9644e4729e"
+  },
+  "screenshots/shared-writing-phone-en.webp": {
+   "width": 960,
+   "height": 900,
+   "captured": "2026-12-23T23:28:56Z",
+   "sha256": "8772d9ae868fafbda6f6a756ebafd702719af61e1b8d1473f707d18fce8e8b0a"
+  },
+  "screenshots/shared-writing-phone-zh-CN.webp": {
+   "width": 960,
+   "height": 900,
+   "captured": "2026-12-23T23:29:00Z",
+   "sha256": "cb485cd757c18ba8ef01f4dffba7af4bd7192af41a745b1a622d369482c7a2a3"
+  },
+  "screenshots/shared-writing-zh-CN.webp": {
+   "width": 2000,
+   "height": 1280,
+   "captured": "2026-12-23T23:28:59Z",
+   "sha256": "371f37b3e63e156d5993204e4c7d9a5742d7cfdf8125ecd632149a97869fdf8c"
+  },
+  "screenshots/sidebar-en.webp": {
+   "width": 496,
+   "height": 1296,
+   "captured": "2026-12-23T23:28:17Z",
+   "sha256": "a9b7568f1560b8c1e95615eddd3199b4246d484a618957cbb871cdd32f093b5e"
+  },
+  "screenshots/sidebar-zh-CN.webp": {
+   "width": 496,
+   "height": 1296,
+   "captured": "2026-12-23T23:28:36Z",
+   "sha256": "cd584e93cee5333ad3db33bc3be6f0de16b767a542ecb74892b50a9d8a22e484"
+  },
+  "screenshots/workspace-dark-en.webp": {
+   "width": 2880,
+   "height": 1800,
+   "captured": "2026-12-23T23:28:17Z",
+   "sha256": "aeb1a3d65e8dddec05cc938d9099ed423f6a6decb794833bf1c2f9e97c695b15"
+  },
+  "screenshots/workspace-dark-zh-CN.webp": {
+   "width": 2880,
+   "height": 1800,
+   "captured": "2026-12-23T23:28:37Z",
+   "sha256": "745868ec921c5a5f061f4a302e7df6701e5b7e251bb5d0a5e16a12766822adfa"
+  },
+  "screenshots/workspace-en.webp": {
+   "width": 2880,
+   "height": 1800,
+   "captured": "2026-12-23T23:28:16Z",
+   "sha256": "c6cb317b51db3aa6b735f65c03e0c51173c76ea9ad23bb2b51f42ec4f7ed192b"
+  },
+  "screenshots/workspace-phone-en.webp": {
+   "width": 888,
+   "height": 1220,
+   "captured": "2026-12-23T23:28:18Z",
+   "sha256": "4c3e1703757874398b9fe46ebedf269d941ffd947e8fbb202be486f50eefc4a3"
+  },
+  "screenshots/workspace-phone-zh-CN.webp": {
+   "width": 888,
+   "height": 1220,
+   "captured": "2026-12-23T23:28:38Z",
+   "sha256": "f4e06427ef05d0e325cadfc48a5e8ff5d816172e970370a96e6eca7a6712c03c"
+  },
+  "screenshots/workspace-zh-CN.webp": {
+   "width": 2880,
+   "height": 1800,
+   "captured": "2026-12-23T23:28:36Z",
+   "sha256": "86e5cbdbb5f05739b6997e3f9880f330fe852fb0e1a1ebe9e78c99b21555692a"
+  },
+  "diagrams/class-en.webp": {
+   "width": 939,
+   "height": 1137,
+   "captured": "2026-12-23T23:28:31Z",
+   "sha256": "7be5a0e3cd71ff48746fa4ec14b2e2df610749d2f9f9b7686cdead4552a6b18a"
+  },
+  "diagrams/class-zh-CN.webp": {
+   "width": 918,
+   "height": 1137,
+   "captured": "2026-12-23T23:28:51Z",
+   "sha256": "4413dd65fef7d4a6234eeb8584687dff08a143f59d84ff6bd4c8053b88576db3"
+  },
+  "diagrams/er-en.webp": {
+   "width": 1128,
+   "height": 1188,
+   "captured": "2026-12-23T23:28:31Z",
+   "sha256": "7e0ab511ab51a430480d16185124ba5b854d6d0c346ba5427cca46d3a76fa944"
+  },
+  "diagrams/er-zh-CN.webp": {
+   "width": 1020,
+   "height": 1188,
+   "captured": "2026-12-23T23:28:51Z",
+   "sha256": "1f6275a6cf8f5a7f04415b8769d9f35f4b12bd9c90b7fda47088399165a23c98"
+  },
+  "diagrams/flowchart-en.webp": {
+   "width": 786,
+   "height": 1050,
+   "captured": "2026-12-23T23:28:30Z",
+   "sha256": "2808d3d8af0d0325678fb9feef37d25d0659c5e3ca5f8a6074b646e10ce50a71"
+  },
+  "diagrams/flowchart-zh-CN.webp": {
+   "width": 606,
+   "height": 984,
+   "captured": "2026-12-23T23:28:50Z",
+   "sha256": "ba955e3ab78dac1b263619cd97c1ebd1ca1e2dbab94c85724faba0d16a346aac"
+  },
+  "diagrams/gantt-en.webp": {
+   "width": 3480,
+   "height": 591,
+   "captured": "2026-12-23T23:28:32Z",
+   "sha256": "e697f0cabbba26eceea03afc57c2eaa6f90dc878fce9d9936a5f11d32d4b3052"
+  },
+  "diagrams/gantt-zh-CN.webp": {
+   "width": 3480,
+   "height": 591,
+   "captured": "2026-12-23T23:28:52Z",
+   "sha256": "b90f3eba8d4675449f05f476b180c3d46c3aefbcda971ddd4561059f4d59260b"
+  },
+  "diagrams/mindmap-en.webp": {
+   "width": 1644,
+   "height": 1254,
+   "captured": "2026-12-23T23:28:32Z",
+   "sha256": "1efa7959520896b80163c992c618e072e2de5bf65bf8b86f8af7d09f6100ab5b"
+  },
+  "diagrams/mindmap-zh-CN.webp": {
+   "width": 1524,
+   "height": 1215,
+   "captured": "2026-12-23T23:28:51Z",
+   "sha256": "e3a965946bbabfcb9fe0fd65e85b6a660b1af4151e6d82c43dc3aec4bb4e416c"
+  },
+  "diagrams/sequence-en.webp": {
+   "width": 1950,
+   "height": 930,
+   "captured": "2026-12-23T23:28:31Z",
+   "sha256": "ebf15e611bee197536ebdcfa6a71c5f9a08f8f8459e3c6d54a261400cebffc57"
+  },
+  "diagrams/sequence-zh-CN.webp": {
+   "width": 1950,
+   "height": 954,
+   "captured": "2026-12-23T23:28:50Z",
+   "sha256": "8280277dbd196fad90e5245f5634464f294b9f32d582cc1ed623f7ad9e699da9"
+  },
+  "diagrams/state-en.webp": {
+   "width": 594,
+   "height": 870,
+   "captured": "2026-12-23T23:28:31Z",
+   "sha256": "ca4af55f81b6fac5dc6b974dde2325e16ae33d32abdb7506d101a0d0f39528d2"
+  },
+  "diagrams/state-zh-CN.webp": {
+   "width": 402,
+   "height": 870,
+   "captured": "2026-12-23T23:28:51Z",
+   "sha256": "8179e61bea3625fa56c53e3e5de98ab43bea5c7af12402180f60cf5730b44b24"
+  }
+ }
+}

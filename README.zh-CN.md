@@ -14,7 +14,7 @@
 
 两人可以同时改同一段话，看到彼此的光标和实时预览。断线时保持窗口打开，重连后会合并待同步的修改。原稿保存在本机。悬停光标可看到对方填写的姓名。写作时可粘贴截图或上传附件，只读成员也可点击正文里的图片或 PDF 查看。你们还能一起改 Mermaid 图，在桌面端预览并应用针对所选段落的 AI 建议。[共享写作与服务配置](docs/collaboration.zh-CN.md)。
 
-![两个会话在线编辑一份虚构的发布计划，左侧可见同事的选区，右侧同步预览](website/assets/screenshots/shared-writing-zh-CN.webp)
+![两个人在线编辑一份虚构的发布计划，同事的光标旁显示姓名，右侧是同步的成稿](website/assets/screenshots/shared-writing-zh-CN.webp)
 
 ## 一份文档，让思路自在展开
 
@@ -27,13 +27,13 @@
 | 让 AI 理解项目背景 | 从本地文件夹明确选择最多 12 个参考或源码文件，让写作与绘图助手使用同一份参考上下文。 |
 | 沿用自己的文件工作流 | 打开 Markdown 文件或文件夹，将粘贴图片保存在文档旁的 `images/` 目录，用系统默认应用打开相对路径附件。 |
 
-![ProseMap v0.22.4 中文界面：虚构发布计划的 Markdown 源码与实时预览](website/assets/screenshots/workspace-zh-CN.webp)
+![ProseMap v0.22.4 中文界面：文件夹与大纲、虚构发布计划的 Markdown 源码与成稿](website/assets/screenshots/workspace-zh-CN.webp)
 
 ## 让结构一眼可见
 
 架构说明写在这里，关系图也画在这里。Mermaid 工作台把**画布、模板、AI 辅助、源码**放在一起，支持流程图、时序图、状态图、类图、ER 图、思维导图与甘特图的可视化编辑。
 
-![Mermaid 工作台：选中决策节点并在右侧调整属性](website/assets/screenshots/canvas-zh-CN.webp)
+![图表工作台：手动摆放图形，选中判断节点并在右侧调整属性](website/assets/screenshots/canvas-zh-CN.webp)
 
 图表仍是 Markdown 里的 Mermaid 源码。手动布局属于当前画布会话，重新从源码渲染时使用自动布局。详见[画布操作与限制](docs/guide.md#canvas-controls)。
 

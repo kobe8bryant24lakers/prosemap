@@ -201,7 +201,7 @@ export async function findFiles(page: Page, query: string) {
 }
 
 // The same text-run walk as MermaidDiagram's minimumRenderedFontSize.
-export const smallestDiagramLabel = (page: Page) => page.locator('.preview-pane .mermaid-svg svg').evaluate((svg: SVGSVGElement) => {
+export const smallestDiagramLabel = (page: Page, diagram = page.locator('.preview-pane .mermaid-svg svg')) => diagram.evaluate((svg: SVGSVGElement) => {
   let smallest = Infinity;
   for (const label of svg.querySelectorAll<SVGGraphicsElement>('text, foreignObject')) {
     for (const element of [label, ...label.querySelectorAll('*')]) {

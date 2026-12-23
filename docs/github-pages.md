@@ -8,10 +8,11 @@ send model requests, collect analytics or require a frontend build.
 
 - [English page](../website/index.html)
 - [Simplified Chinese page](../website/zh/index.html)
-- [Shared styles](../website/assets/site.css) and [interactions](../website/assets/site.js)
-- [3D diagram and source views](../website/assets/folio.css) and [diagram symbols](../website/assets/site-symbols.svg)
+- [Styles](../website/assets/site.css) and [interactions](../website/assets/site.js)
+- [Chart](../website/assets/chart.svg) and [harbour plan](../website/assets/harbour.svg), drawn by [draw-charts.mjs](../scripts/draw-charts.mjs)
+- [Typeface](../website/assets/fonts/), Hanken Grotesk under the [SIL Open Font License](../website/assets/fonts/OFL.txt)
 - [English example](../website/assets/launch-plan.md) and [Chinese example](../website/assets/launch-plan.zh-CN.md)
-- [Screenshot provenance](marketing-assets.md)
+- [Where the pictures come from](marketing-assets.md)
 
 Keep both language pages and both READMEs in sync when updating capabilities,
 download links, version labels and platform availability. Downloads deliberately
@@ -27,17 +28,20 @@ python3 -m http.server 4174 --bind 127.0.0.1 --directory website
 ```
 
 Open the loopback URL printed by the server. The Chinese page is at `/zh/`.
-Check the diagram and source views in both languages with the mouse and arrow
-keys. The source on the reverse matches the Mermaid block in the downloadable
-example. Both views work with JavaScript disabled and switch immediately when
-reduced motion is enabled.
 
-Check both languages on desktop and mobile, all four screenshot tabs, keyboard
-navigation, image enlargement and Escape, FAQ disclosures, example downloads,
-and package links. Follow **Write together / 共享写作** to the collaboration
-feature, enlarge the two-editor screenshot, and check the setup guide link.
-Without JavaScript, all four tour screenshots remain visible and
-the image links and FAQ still work.
+[website.spec.ts](../tests/e2e/website.spec.ts) opens both pages in Chromium and
+WebKit under the `/prosemap/` address prefix. It checks that everything loads from
+the site itself, the outline, links and anchors, one version in all downloads, the
+slider between the light and dark look, the picture viewer with its keys, the page
+without JavaScript, and widths from 320 to 1920 pixels:
+
+```bash
+npx playwright test website.spec.ts
+```
+
+Look at both languages yourself as well, on a wide window and a phone, and with
+reduced motion. Nothing may cover a text, and the islands on the chart must stay
+clear of the words on it. Downloads and links to GitHub are not opened by the test.
 
 All shipped assets are local. Relative asset links support the `/prosemap/`
 project prefix. If the repository or hosting address changes, update canonical,
@@ -97,10 +101,23 @@ node --experimental-strip-types scripts/capture-marketing.mjs
 ```
 
 The script uses the existing Playwright installation and synthetic native IPC
-helpers. It writes full-size PNG captures into ignored `outputs/marketing/` and
-refreshes the two rendered Mermaid SVG assets. It never uses a real API key or
-calls a model service. Inspect every capture, convert approved PNGs to WebP, and
-replace the corresponding files in `website/assets/screenshots/`. Preserve their
-origin metadata and update [the asset record](marketing-assets.md).
+helpers, and writes PNG captures into ignored `outputs/marketing/`. It never uses a
+real API key or calls a model service. Add names such as `canvas` or `kinds` to
+repeat only those. Then capture the two people writing together, and look at every
+picture before it goes on the page:
+
+```bash
+node --experimental-strip-types scripts/capture-shared-writing.mjs
+node scripts/publish-captures.mjs
+node scripts/capture-social.mjs
+```
+
+`publish-captures.mjs` needs `cwebp`. It converts all captures, replaces the
+pictures of the page and records their origin in
+[pictures.json](../website/assets/pictures.json); give it the commit the frontend was
+built from if that is not the current one. If a picture changes its shape, update its
+`width` and `height` in both pages; the test above compares them.
+`capture-social.mjs` photographs the finished page for the card that chat apps show.
+Update [the asset record](marketing-assets.md) too.
 
 Keep the simulation disclosure visible in both READMEs and both product pages.

@@ -14,7 +14,7 @@ Choose **Share → Share this document** in the desktop app. Choose **Host on th
 
 Edit the same paragraph, follow each other’s cursors and see the preview update as you write. Reconnecting merges pending edits from the open window. Your original file stays on your device. Paste a screenshot or attach a file while you write. Readers can open the image or page through a PDF from its Markdown link. You can also edit a Mermaid diagram together or review a desktop AI suggestion for a passage. Hover over a coauthor’s cursor to see their chosen name. [Set up a shared writing session](docs/guide.md#shared-editing-sessions).
 
-![Two editors online with a live selection and preview in a fictional release plan](website/assets/screenshots/shared-writing-en.webp)
+![Two people online in one made-up launch plan, with a name at the colleague's cursor and the finished page beside the source](website/assets/screenshots/shared-writing-en.webp)
 
 ## One document. More ways to think.
 
@@ -27,17 +27,17 @@ Edit the same paragraph, follow each other’s cursors and see the preview updat
 | Give AI useful project context | Explicitly select up to 12 reference or source files from a local folder. Use the same selected context for writing and diagram assistance. |
 | Keep your existing file workflow | Open Markdown files and folders, paste images into a sibling `images/` folder, and open relative attachments in their default apps. |
 
-![ProseMap v0.22.4: Markdown source and live preview of a synthetic release plan](website/assets/screenshots/workspace-en.webp)
+![ProseMap v0.22.4: a folder and the outline, Markdown source and the finished page of a made-up launch plan](website/assets/screenshots/workspace-en.webp)
 
 ## Give the idea a shape
 
 Write an architecture note and draw its relationships in the same place. The diagram editor keeps **Canvas**, **Templates**, **AI assist**, and **Source** together. Flowcharts, sequence diagrams, state diagrams, class diagrams, ER models, mind maps, and Gantt plans have visual editing support.
 
-![The diagram editor with a selected decision node and its properties](website/assets/screenshots/canvas-en.webp)
+![The diagram editor with shapes arranged by hand, a selected decision and its properties](website/assets/screenshots/canvas-en.webp)
 
 The diagram stays Mermaid source inside your Markdown. Manual canvas positions belong to the current editing session; rendered previews use automatic layout. See [canvas controls and limits](docs/guide.md#canvas-controls).
 
-**Try it:** download the [small release-plan example](website/assets/launch-plan.md), or explore the [traveling exhibition handbook](examples/traveling-exhibition.zh-CN.md) with eleven editable diagrams. Both are fictional projects made for learning and demonstration.
+**Try it:** download the [small launch-plan example](website/assets/launch-plan.md), or explore the [traveling exhibition handbook](examples/traveling-exhibition.zh-CN.md) with eleven editable diagrams. Both are fictional projects made for learning and demonstration.
 
 ## Read it. Then ask it.
 

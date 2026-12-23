@@ -1,9 +1,9 @@
 {
-  "prompt": "ProseMap v0.22.2 production frontend, captured by scripts/capture-shared-writing.mjs from two live Chromium sessions on a temporary loopback service. Editors changed one paragraph in the fictional launch plan. Viewport crop from the participant bar. PNG converted to WebP at quality 88.",
-  "sourceCommit": "650dcdca2f297fbccee353bd973dbe4540f7507d",
+  "prompt": "ProseMap v0.22.4 production frontend, captured by scripts/capture-shared-writing.mjs from two live Chromium sessions on a temporary loopback service. Editors changed one paragraph in the fictional launch plan. Viewport crop from the participant bar. PNG converted to WebP at quality 88.",
+  "sourceCommit": "f6de58bef4a562c58c4697d1bb46adb76378b499",
   "locale": "en",
   "width": 2000,
   "height": 1280,
-  "createdAt": "2026-12-23T10:31:07Z",
-  "sha256": "1d3c5bf2a7e50d82fc11e6283e60e76c936515291fe8a146c8a851fac372ffd8"
+  "createdAt": "2026-12-23T14:54:45Z",
+  "sha256": "d3bf5a90228e98eee4e2642d060cc2849de38bc617eb9f8362bb3b135f935b49"
 }

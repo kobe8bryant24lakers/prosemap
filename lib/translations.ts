@@ -604,6 +604,7 @@ export const english: Record<string, string> = {
   "没有匹配项": "No matches",
   "表达式无效": "Invalid expression",
   "折叠此段": "Fold this section",
+  "图片的 base64 数据仍完整保存在文档中，这里只显示格式和大小。": "The document keeps the base64 data of this image in full. Only its format and size show here.",
   "展开此段": "Unfold this section",
   "已保存": "Saved",
   "尚未保存到文件": "Not saved to a file yet",

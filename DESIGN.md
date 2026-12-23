@@ -64,6 +64,9 @@ Settings. In forced-colours mode the system's colours and controls win.
 - **Format bar, 42px, one line at every width.** Whole groups move into More as
   the editor narrows, so the text below never shifts. The caret never moves a
   toolbar.
+- **The base64 data of an image is one small label** in the source, such as
+  `base64 PNG · 24 KB`. The caret steps over it, a double click selects the data, and
+  Find leaves it alone. AI suggestions show the same label.
 - **One sidebar** holds the files as a tree and the outline as a route: the line is
   coloured up to the section being read or written.
 - **A divider** between editor and preview can be dragged, or moved with the

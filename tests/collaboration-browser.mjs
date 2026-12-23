@@ -1197,7 +1197,13 @@ test('raster image data shows for owners and guests, and no other format can tak
     // The raster is 32 pixels wide. The vector would be 48.
     await expect.poll(() => body.locator('img').evaluateAll(images => images.map(img => img.naturalWidth))).toEqual([32, 32]);
     await expect(body.getByRole('status')).toHaveText('Synthetic vector — Image data is damaged or its format is not supported.');
+    // The source shows a short name in place of the data.
+    await expect(content(page).locator('.cm-line').first()).toHaveText('![Synthetic raster](base64 PNG · 1 KB)');
   }
+  // So does the box with the text that an AI request sends.
+  await content(owner).locator('.cm-line').first().click();
+  await owner.locator('.shared-workspace').getByRole('button', { name: 'AI rewrite', exact: true }).click();
+  await expect(owner.locator('.shared-ai-source')).toHaveText('![Synthetic raster](base64 PNG · 1 KB)');
 });
 
 test('system clipboard images paste at the saved caret for owners and invited writers', { timeout: 100000 }, async t => {

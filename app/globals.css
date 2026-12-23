@@ -400,6 +400,8 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .editor-surface .tok-emphasis { font-style: italic; }
 /* Markdown's own marks step back, so the words stand out. */
 .editor-surface :is(.tok-meta, .tok-url) { color: var(--faint); font-weight: 400; }
+/* Stands in for the data of an image (see lib/editor-image-data.ts). Without a fill, a selection shows through it. */
+.editor-surface .cm-image-data { padding: 1px 7px 2px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); color: var(--muted); font-family: var(--font-sans); font-size: .88em; white-space: nowrap; }
 .editor-surface :is(.tok-labelName, .tok-atom) { color: var(--accent); }
 .editor-surface .cm-gutters { border: 0; background: var(--page); color: var(--faint); }
 .editor-surface .cm-lineNumbers .cm-gutterElement { min-width: 34px; padding: 0 2px 0 8px; font-size: var(--font-caption); line-height: calc(14px * 1.78); font-variant-numeric: tabular-nums; }

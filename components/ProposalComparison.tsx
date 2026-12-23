@@ -2,6 +2,7 @@
 
 import { ArrowUpRight, Check, Minus, Plus } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { shortenImageData } from '@/lib/embedded-images';
 import { t } from '@/lib/i18n';
 import type { buildProposalReview, ReviewHunk, ReviewRow } from '@/lib/proposal-review';
 
@@ -15,7 +16,7 @@ function location(hunk: ReviewHunk) {
 
 function lineText(row: ReviewRow, compact = false) {
   const blank = compact && /^[ \t]*$/.test(row.text);
-  return <>{blank ? <span className="diff-annotation">{row.text ? t('仅空白：{0}', row.text.replaceAll(' ', '·').replaceAll('\t', '⇥')) : t('空行')}</span> : row.text || ' '}
+  return <>{blank ? <span className="diff-annotation">{row.text ? t('仅空白：{0}', row.text.replaceAll(' ', '·').replaceAll('\t', '⇥')) : t('空行')}</span> : shortenImageData(row.text) || ' '}
     {row.showEnding && <small className="diff-ending">{row.ending ? t('行末：{0}', row.ending) : t('行末无换行')}</small>}</>;
 }
 

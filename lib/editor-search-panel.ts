@@ -75,7 +75,7 @@ export function searchPanel(view: EditorView): Panel {
     element('div', 'find-row', ...(view.state.readOnly ? [] : [element('div', 'find-field', icon('replace'), replace), ...replacing]), button('全选匹配', selectMatches)));
 
   function commit() {
-    const next = new SearchQuery({ search: search.value, replace: replace.value, caseSensitive: matchCase.input.checked, wholeWord: wholeWord.input.checked, regexp: regexp.input.checked });
+    const next = new SearchQuery({ search: search.value, replace: replace.value, caseSensitive: matchCase.input.checked, wholeWord: wholeWord.input.checked, regexp: regexp.input.checked, test: query.test });
     if (!next.eq(query)) view.dispatch({ effects: setSearchQuery.of(next) });
   }
   function show(next: SearchQuery) {

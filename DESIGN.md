@@ -78,8 +78,8 @@ Settings. In forced-colours mode the system's colours and controls win.
 
 ## Preview and diagrams
 
-- Prose is at most 720px wide when reading. Tables, code and diagrams may grow to
-  1,040px.
+- Prose is at most 720px wide when reading. Tables and diagrams line up with it, and
+  grow, to at most 1,040px, only when what they hold needs the room.
 - A diagram sits in a plain card with Edit and Full screen always visible. Zoom and
   copy appear on hover and keyboard focus, in space already kept for them.
 - Labels never shrink below 10px. A wider diagram fades at the cut edge and says how

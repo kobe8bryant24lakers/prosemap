@@ -16,8 +16,8 @@ test('preview uses the available width and the writing assistant is visible in e
     const paper = (await page.locator('.markdown-body').boundingBox())!;
     const table = (await page.locator('.markdown-body table').boundingBox())!;
     expect(paper.width).toBeGreaterThan(pane.width - 24);
-    // Tables may grow to 1040px; in a narrower window they use what there is.
-    expect(table.width).toBeGreaterThan(Math.min(1039, paper.width * .86));
+    // A small table is as wide as the text, 720px; in a narrower window it uses what there is.
+    expect(table.width).toBeGreaterThan(Math.min(719, paper.width * .86));
     await setView(page, 'write');
     await expect(ai).toContainText('AI 助手');
     await expect(ai).toBeInViewport({ ratio: .99 });

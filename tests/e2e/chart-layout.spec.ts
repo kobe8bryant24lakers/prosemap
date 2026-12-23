@@ -509,3 +509,45 @@ test('Escape closes a menu that was opened with the mouse', async ({ page }) => 
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('.file-menu .header-menu-popover button').first()).toBeFocused();
 });
+
+test('the focus ring shows while the keyboard is in use, not after a click', async ({ page }) => {
+  // The WebKit in macOS 26 draws the keyboard's ring around whatever a script focuses, even right
+  // after a click. The newer one these tests run in does not, so this asks it to.
+  await page.addInitScript(() => {
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) { focus.call(this, { ...options, focusVisible: true } as FocusOptions); };
+  });
+  await launchDocument(page, draft);
+  const ring = async (locator: Locator) => {
+    await expect(locator).toBeFocused();
+    return locator.evaluate(el => { const { outlineStyle, outlineColor } = getComputedStyle(el); return outlineStyle === 'none' || outlineColor === 'rgba(0, 0, 0, 0)' ? 'none' : outlineColor; });
+  };
+  const write = page.locator('.view-mode-switch').getByRole('button', { name: '编辑', exact: true });
+  await page.locator('.cm-content').click();
+  await write.click();
+  expect(await ring(write), 'a view chosen with the mouse').toBe('none');
+  await page.keyboard.press(`${mod}+s`);
+  expect(await ring(write), 'a shortcut is not moving around').toBe('none');
+
+  const file = page.locator('.file-menu .header-menu-trigger');
+  await file.click();
+  expect(await ring(file), 'a menu opened with the mouse').toBe('none');
+  await page.keyboard.press('ArrowDown');
+  expect(await ring(page.locator('.file-menu .header-menu-popover button').first()), 'an item reached with an arrow key').toBe(accent);
+  await page.keyboard.press('Escape');
+  expect(await ring(file), 'the menu closed from the keyboard').toBe(accent);
+
+  const settings = page.getByRole('button', { name: '设置', exact: true });
+  const tab = (id: string) => page.locator(`#settings-tab-${id}`);
+  await settings.click();
+  await tab('general').click();
+  expect(await ring(tab('general')), 'a tab chosen with the mouse').toBe('none');
+  await page.keyboard.press('ArrowRight');
+  expect(await ring(tab('models')), 'a tab reached with an arrow key').toBe(accent);
+  await page.locator('.settings-header').getByRole('button').click();
+  expect(await ring(settings), 'Settings closed with the mouse').toBe('none');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.settings-modal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(await ring(settings), 'Settings opened and closed from the keyboard').toBe(accent);
+});

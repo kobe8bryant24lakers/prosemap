@@ -27,6 +27,8 @@ export async function trackWindowButtons(): Promise<void> {
   const strip = document.createElement('div');
   strip.className = 'window-drag-strip';
   strip.setAttribute('data-tauri-drag-region', '');
+  // Everything behind a dialog stops responding, except this.
+  strip.setAttribute('data-above-dialogs', '');
   document.body.append(strip);
   try {
     const window = await currentWindow();

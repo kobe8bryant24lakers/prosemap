@@ -294,6 +294,24 @@ test.describe('window buttons on a Mac', () => {
     expect((await box(page.locator('.mermaid-fullscreen-dialog'))).y).toBeGreaterThanOrEqual(36);
   });
 
+  test('leave a strip above every dialog that still moves the window', async ({ page }) => {
+    await platform(page, 'MacIntel');
+    await launchDocument(page, draft);
+    const top = () => page.evaluate(() => document.elementFromPoint(500, 4)!.hasAttribute('data-tauri-drag-region'));
+    expect(await top()).toBe(true);
+    await page.getByRole('button', { name: '设置', exact: true }).click();
+    expect(await top(), 'settings').toBe(true);
+    // Double-clicking these zooms the window. In the real app it also selected words nearby.
+    const selectable = (selector: string) => page.locator(selector).first().evaluate(element => { const style = getComputedStyle(element); return style.userSelect || style.webkitUserSelect; });
+    expect([await selectable('.window-drag-strip'), await selectable('.topbar'), await selectable('.document-name input')]).toEqual(['none', 'none', 'text']);
+    await page.keyboard.press('Escape');
+    await openDiagram(page);
+    expect(await top(), 'diagram editor').toBe(true);
+    // It is no way out of the dialog for the keyboard.
+    await expect(page.locator('.window-drag-strip')).toHaveJSProperty('tabIndex', -1);
+    await expect(page.locator('.app-shell .topbar')).toHaveAttribute('inert', '');
+  });
+
   test('never push a dialog out of the smallest window', async ({ page }) => {
     await platform(page, 'MacIntel');
     await launchDocument(page, draft);

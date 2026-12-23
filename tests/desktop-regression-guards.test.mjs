@@ -40,6 +40,6 @@ test('the Mac and development windows keep the shared settings and add only the 
   const window = (name) => JSON.parse(read(`../src-tauri/${name}.json`)).app.windows[0];
   // A platform file replaces the whole window list, so its copy must not drift from the shared one.
   for (const name of ['tauri.macos.conf', 'tauri.dev.conf']) assert.deepEqual({ ...window(name), title: '' }, {
-    ...window('tauri.conf'), title: '', titleBarStyle: 'Overlay', hiddenTitle: true, trafficLightPosition: { x: 20, y: 25 },
+    ...window('tauri.conf'), title: '', titleBarStyle: 'Overlay', hiddenTitle: true, trafficLightPosition: { x: 20, y: 23 },
   }, name);
 });

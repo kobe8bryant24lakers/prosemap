@@ -380,8 +380,8 @@
     },
     {
       "path": "assets/中文 图标.png",
-      "bytes": 735,
-      "sha256": "e08a3513dd98f4b284e702146fd70f3f16be5b040d4a15b3a46a0075d006ffd5",
+      "bytes": 772,
+      "sha256": "db0a0f5a62464c9f984c4e1045fb4dd922ef2ad4b9f0bb7ce820b9842a98b7eb",
       "assertions": [
         "原样复制仓库已有 32×32 PNG；Unicode/空格路径与编码路径加载一致。"
       ],

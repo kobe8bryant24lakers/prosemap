@@ -129,9 +129,11 @@ draft preview, so each can use the full height.
 ## Interaction
 
 Use Lucide icons. Icon-only controls need an accessible name and a tooltip. Shortcuts
-show the keys of the current system only. Keep focus visible, selected and expanded
-states announced, and the DOM in visual order. Saving that finishes late must not
-clear newer edits.
+show the keys of the current system only. Fields always show their focus; everything
+else shows a ring (`--ring`) while the keyboard is in use, not after a click. After a
+click in a menu or the find bar, the keyboard keeps working there. Announce selected
+and expanded states, and keep the DOM in visual order. Saving that finishes late must
+not clear newer edits.
 
 Use short colour transitions for hover and press. Respect reduced motion. Do not
 animate the layout or add entrance effects to working panels.

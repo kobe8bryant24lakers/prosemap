@@ -156,6 +156,7 @@ async function openCopy(page, server, mode, appOrigin = server.origin, { configu
   for (const [role, label] of [['edit', 'Edit invitation'], ['read', 'View invitation']]) {
     await page.getByRole('button', { name: 'Create ' + label.toLowerCase(), exact: true }).click();
     links[role] = await page.getByRole('textbox', { name: label, exact: true }).inputValue();
+    await expect(page.getByRole('button', { name: 'Copy link · ' + label, exact: true })).toHaveText('Copy link');
   }
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   return links;

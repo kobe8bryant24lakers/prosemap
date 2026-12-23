@@ -486,3 +486,72 @@ test('the diagram loading spinner draws its track in the accent line colour', as
   });
   expect(colours).toEqual({ track: accentLine, head: accent });
 });
+
+// WebKit, the engine of the Mac app, gives a clicked button no focus of its own.
+test('Escape closes a menu that was opened with the mouse', async ({ page }) => {
+  await launchDocument(page, '# Synthetic plan\n\nSynthetic text.\n');
+  const openers = {
+    file: page.locator('.file-menu .header-menu-trigger'),
+    name: page.getByRole('textbox', { name: '文档名称', exact: true }),
+    share: page.locator('.share-menu .header-menu-trigger'),
+    more: page.locator('.editor-pane .format-more .header-menu-trigger'),
+  };
+  for (const [name, opener] of Object.entries(openers)) {
+    await page.locator('.cm-content').click();
+    await opener.click();
+    await expect(page.locator('.header-menu-popover'), name).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.header-menu-popover'), name).toHaveCount(0);
+    await expect(opener.locator('xpath=ancestor::*[contains(@class, "header-menu")][1]').locator('.header-menu-trigger'), name).toBeFocused();
+  }
+  // From the opened menu, the arrow keys reach its items.
+  await openers.file.click();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.file-menu .header-menu-popover button').first()).toBeFocused();
+});
+
+test('the focus ring shows while the keyboard is in use, not after a click', async ({ page }) => {
+  // The WebKit in macOS 26 guesses from the last click, and gets it wrong both ways: a ring right after
+  // a click, or none once the arrow keys take over. The one these tests run in guesses better, so this
+  // makes it guess wrong each time.
+  await page.addInitScript(() => {
+    const focus = HTMLElement.prototype.focus;
+    let mouse = false;
+    addEventListener('pointerdown', () => { mouse = true; }, true);
+    addEventListener('keydown', () => { mouse = false; }, true);
+    HTMLElement.prototype.focus = function (options) { focus.call(this, { ...options, focusVisible: mouse } as FocusOptions); };
+  });
+  await launchDocument(page, draft);
+  const ring = async (locator: Locator) => {
+    await expect(locator).toBeFocused();
+    return locator.evaluate(el => { const { outlineStyle, outlineColor } = getComputedStyle(el); return outlineStyle === 'none' || outlineColor === 'rgba(0, 0, 0, 0)' ? 'none' : outlineColor; });
+  };
+  const write = page.locator('.view-mode-switch').getByRole('button', { name: '编辑', exact: true });
+  await page.locator('.cm-content').click();
+  await write.click();
+  expect(await ring(write), 'a view chosen with the mouse').toBe('none');
+  await page.keyboard.press(`${mod}+s`);
+  expect(await ring(write), 'a shortcut is not moving around').toBe('none');
+
+  const file = page.locator('.file-menu .header-menu-trigger');
+  await file.click();
+  expect(await ring(file), 'a menu opened with the mouse').toBe('none');
+  await page.keyboard.press('ArrowDown');
+  expect(await ring(page.locator('.file-menu .header-menu-popover button').first()), 'an item reached with an arrow key').toBe(accent);
+  await page.keyboard.press('Escape');
+  expect(await ring(file), 'the menu closed from the keyboard').toBe(accent);
+
+  const settings = page.getByRole('button', { name: '设置', exact: true });
+  const tab = (id: string) => page.locator(`#settings-tab-${id}`);
+  await settings.click();
+  await tab('general').click();
+  expect(await ring(tab('general')), 'a tab chosen with the mouse').toBe('none');
+  await page.keyboard.press('ArrowRight');
+  expect(await ring(tab('models')), 'a tab reached with an arrow key').toBe(accent);
+  await page.locator('.settings-header').getByRole('button').click();
+  expect(await ring(settings), 'Settings closed with the mouse').toBe('none');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.settings-modal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(await ring(settings), 'Settings opened and closed from the keyboard').toBe(accent);
+});

@@ -42,7 +42,7 @@ function CopyLink({ label, value }: { label: string; value: string }) {
     setCopied(success ? value : 'manual');
   }
   return <div className="collab-copy"><input ref={input} aria-label={label} readOnly value={value} spellCheck={false} onFocus={e => e.target.select()}/>
-    <button type="button" className="header-button" onClick={() => void copy()} aria-label={t('复制链接') + ' · ' + label}>{copied === value ? <Check size={15}/> : <Copy size={15}/>} {copied === value ? t('已复制') : t('复制')}</button>
+    <button type="button" className="header-button" onClick={() => void copy()} aria-label={t('复制链接') + ' · ' + label}>{copied === value ? <Check size={15}/> : <Copy size={15}/>} {copied === value ? t('已复制') : t('复制链接')}</button>
     {copied === 'manual' && <small role="status">{t('链接已选中，可用系统复制快捷键。')}</small>}
   </div>;
 }

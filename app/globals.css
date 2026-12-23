@@ -199,6 +199,8 @@
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", Consolas, "Liberation Mono", Menlo, monospace;
   /* For fields that draw their own focus. */
   --focus-ring: 0 0 0 3px var(--accent-soft);
+  /* Around everything else the keyboard is on. */
+  --ring: 2px solid var(--accent);
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -225,7 +227,10 @@ button, input, textarea, select { color: inherit; font: inherit; }
 button { cursor: pointer; touch-action: manipulation; transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease); }
 button:disabled { cursor: not-allowed; opacity: .48; }
 button, input, textarea { outline: none; }
-button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The page knows whether the mouse or the keyboard is in use (lib/pointer-in-use.ts); :focus-visible is only a guess. */
+button:focus, a:focus, summary:focus { outline: var(--ring); outline-offset: 2px; }
+:root[data-pointer] { --ring: none; }
 ::selection { background: var(--selection); color: var(--ink); }
 button:not(:disabled):active { filter: brightness(.96); }
 .is-spinning { animation: spin .8s linear infinite; }
@@ -363,7 +368,7 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .split-divider::after { content: ""; position: absolute; top: calc(50% - 17px); left: -2px; width: 5px; height: 34px; border-radius: var(--radius-pill); background: var(--line-strong); }
 .split-divider:is(:hover, .is-dragging, :focus-visible) { background: var(--accent-line); }
 .split-divider:is(:hover, .is-dragging, :focus-visible)::after { background: var(--accent); }
-.split-divider:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.split-divider:focus { outline: var(--ring); outline-offset: 2px; }
 
 /* One row at every width. Groups leave for More, last group first, when the bar runs out of
    room. Without container queries the row is cut instead, and More lists everything. */
@@ -375,7 +380,7 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .format-diagram { flex: none; height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--body); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .format-diagram svg { color: var(--muted); }
 .format-bar :is(.format-group button, .format-diagram, .format-more .header-menu-trigger):not(:disabled):hover { background: var(--well); color: var(--ink); }
-.format-bar :is(.format-group button, .format-diagram, .header-menu-trigger):focus-visible { outline-offset: 0; }
+.format-bar :is(.format-group button, .format-diagram, .header-menu-trigger):focus { outline-offset: 0; }
 .format-bar .history-actions { margin-left: auto; }
 @container format (max-width: 521.9px) { .format-group[data-group="insert"] { display: none; } }
 @container format (max-width: 454.9px) { .format-group[data-group="lists"] { display: none; } }
@@ -446,7 +451,7 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .markdown-body pre code { padding: 0; background: transparent; color: var(--body); font-size: 13px; line-height: 1.6; }
 .markdown-body pre code.language-json { tab-size: 2; }
 .preview-table-scroll { margin: 20px 0; overflow-x: auto; }
-.preview-table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.preview-table-scroll:focus-visible { outline: var(--ring); outline-offset: 2px; }
 .markdown-body table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--page); font-size: 14px; line-height: 1.5; }
 .markdown-body :is(th, td) { padding: 9px 14px; border-bottom: 1px solid var(--line); text-align: left; }
 .markdown-body th { background: var(--tint); color: var(--ink); font-weight: 600; overflow-wrap: break-word; }
@@ -465,7 +470,7 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 @media (hover: none) { .diagram-tools { opacity: 1; } }
 .diagram-actions button { width: 28px; height: 27px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); }
 .diagram-actions button:not(:disabled):hover { background: var(--well); color: var(--ink); }
-.diagram-actions button:focus-visible { outline-offset: 0; }
+.diagram-actions button:focus { outline-offset: 0; }
 .diagram-actions .diagram-edit-action { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; font-size: 12.5px; font-weight: 500; }
 .diagram-actions .diagram-zoom-value { width: 42px; font-size: var(--font-caption); font-weight: 500; font-variant-numeric: tabular-nums; }
 .diagram-actions [role="status"] { font-size: var(--font-caption); }
@@ -685,7 +690,7 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .diff-stats b { color: var(--success); }
 .diff-stats i { color: var(--danger); font-style: normal; font-weight: 600; }
 .diff-content { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.diff-content:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.diff-content:focus-visible { outline: var(--ring); outline-offset: -2px; }
 .review-changes { padding: 4px 20px 20px; }
 .review-hunk { padding-top: 14px; }
 .hunk-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
@@ -837,7 +842,7 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .appearance-options label { position: relative; display: block; padding: 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); cursor: pointer; }
 .appearance-options label:hover { border-color: var(--accent-line); }
 .appearance-options label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-.appearance-options label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.appearance-options label:has(:focus) { outline: var(--ring); outline-offset: 2px; }
 .appearance-options input { position: absolute; opacity: 0; pointer-events: none; }
 .appearance-art { height: 72px; display: flex; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .appearance-art i { flex: 1; display: grid; grid-template: 11px 1fr 1fr 14px / 28% 1fr; gap: 5px 7px; background: linear-gradient(var(--bar) 11px, transparent 11px), linear-gradient(90deg, var(--side) 28%, var(--page) 28%); }
@@ -872,7 +877,7 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .focus-mode .cm-gutters { display: none; }
 .focus-mode .cm-activeLine { background: transparent; }
 .focus-mode .markdown-body { max-width: 80ch; padding: clamp(26px, 6vh, 56px) 24px 20vh; font-size: 17px; line-height: 1.9; }
-.focus-mode .preview-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.focus-mode .preview-scroll:focus-visible { outline: var(--ring); outline-offset: -3px; }
 @media (max-width: 560px) {
   .focus-mode .topbar { gap: 4px; padding-inline: 8px; }
   .focus-exit { gap: 4px; padding-inline: 4px; }

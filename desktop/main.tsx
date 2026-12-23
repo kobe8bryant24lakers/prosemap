@@ -2,6 +2,7 @@
 import { subscribeTheme, themeChoice } from '../lib/theme';
 import { setNativeTheme, trackWindowButtons } from '../lib/desktop-window';
 import { getLocale } from '../lib/i18n';
+import { trackPointer } from '../lib/pointer-in-use';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import Home from '../app/page';
@@ -14,6 +15,7 @@ document.documentElement.lang = getLocale();
 if (themeChoice() !== 'system') void setNativeTheme(themeChoice());
 subscribeTheme(() => void setNativeTheme(themeChoice()));
 void trackWindowButtons();
+trackPointer();
 
 createRoot(root).render(
   <StrictMode>

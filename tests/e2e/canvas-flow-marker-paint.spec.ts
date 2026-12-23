@@ -89,3 +89,22 @@ test('flowchart arrow marker returns after line undo without hiding Canvas', asy
   await root.locator('.history-tools button').nth(0).click();
   await comparePaint(await endpoints(page), baseline, info, 'line-source-roundtrip-undo');
 });
+
+test('arrows meet the drawn edge of a decision and of a circle', async ({ page }) => {
+  await launchDocument(page, '```mermaid\nflowchart LR\n  a[Synthetic one] --> d{Sure?}\n  b[Synthetic two] --> d\n  d -->|Yes| e((Round))\n  d -->|No| f[Synthetic four]\n```\n');
+  await openDiagram(page);
+  await expect(page.locator('.mermaid-canvas-node')).toHaveCount(5);
+  // The diamond is the node's ::before, a square turned by 45 degrees; its size comes from the stylesheet.
+  const gaps = await page.evaluate(() => {
+    const node = (id: string) => document.querySelector<HTMLElement>(`.mermaid-canvas-node[data-mermaid-node-id="${id}"]`)!;
+    const middle = (el: HTMLElement) => ({ x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2 });
+    const d = node('d'), e = node('e'), square = getComputedStyle(d, '::before'), inset = (side: 'top' | 'right' | 'bottom' | 'left') => parseFloat(square[side]);
+    const reach = (d.offsetWidth - inset('left') - inset('right') + d.offsetHeight - inset('top') - inset('bottom')) / 2 / Math.SQRT2;
+    const paths = [...document.querySelectorAll<SVGPathElement>('.canvas-edge-visible')].map(path => ({ start: path.getPointAtLength(0), end: path.getPointAtLength(path.getTotalLength()) }));
+    const toDiamond = (p: DOMPoint) => reach - Math.abs(p.x - middle(d).x) - Math.abs(p.y - middle(d).y), toCircle = (p: DOMPoint) => e.offsetWidth / 2 - Math.hypot(p.x - middle(e).x, p.y - middle(e).y);
+    return { diamond: [toDiamond(paths[0].end), toDiamond(paths[1].end), toDiamond(paths[2].start), toDiamond(paths[3].start)], circle: toCircle(paths[2].end) };
+  });
+  // Just under the border, never short of it.
+  for (const gap of gaps.diamond) { expect(gap).toBeGreaterThanOrEqual(0); expect(gap).toBeLessThan(4); }
+  expect(Math.abs(gaps.circle)).toBeLessThan(1);
+});

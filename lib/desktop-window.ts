@@ -4,7 +4,7 @@ import type { ThemeChoice } from './theme';
 const inDesktopApp = () => '__TAURI_INTERNALS__' in globalThis;
 const currentWindow = async () => (await import('@tauri-apps/api/window')).getCurrentWindow();
 
-/** On a Mac the window buttons sit inside the top bar (see src-tauri/tauri.macos.conf.json). */
+/** On a Mac the window buttons sit inside the top bar (src-tauri/src/window_buttons.rs places them). */
 export const hasOverlayTitleBar = () => inDesktopApp() && isApplePlatform();
 
 /** Title bars and system dialogs follow the chosen theme too. Does nothing in a browser. */

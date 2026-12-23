@@ -1,6 +1,6 @@
 {
   "name": "prosemap",
-  "version": "0.22.1",
+  "version": "0.22.2",
   "description": "A local-first AI Markdown and Mermaid editor for macOS, Windows and Linux.",
   "license": "MIT",
   "repository": "https://github.com/kobe8bryant24lakers/prosemap",
@@ -9,7 +9,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "test:collab": "npm run build && node --experimental-strip-types --test tests/collaboration.test.mjs tests/collaboration-browser.mjs",
+    "test:collab": "npm run build && node --experimental-strip-types --test tests/collaboration.test.mjs tests/collaboration-browser.mjs tests/built-page-browser.mjs",
     "collab:serve": "node --experimental-strip-types collaboration/serve.mjs",
     "server:stage": "node scripts/build-collaboration-server.mjs",
     "dev": "vite --config vite.config.ts",

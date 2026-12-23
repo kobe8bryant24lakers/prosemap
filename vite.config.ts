@@ -24,5 +24,8 @@ export default defineConfig({
     outDir: resolve(projectRoot, 'dist'),
     emptyOutDir: true,
     target: ['chrome105', 'safari13'],
+    // The app needs macOS 11, which has Safari 14. For anything older the build rewrites :is() in a way
+    // that makes the rule stronger, so it wins where it should not (tests/built-styles.test.mjs).
+    cssTarget: ['chrome105', 'safari14'],
   },
 });

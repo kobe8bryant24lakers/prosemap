@@ -177,6 +177,27 @@ test('while reading, text keeps a comfortable measure and tables may grow, both 
   expect(await style(page, '.markdown-body > p', 'font-size')).toBe('15.5px');
 });
 
+test('while reading, small tables and diagrams line up with the text, and wider ones take only what they need', async ({ page }) => {
+  const steps = (count: number) => diagram(`flowchart LR\n${Array.from({ length: count }, (_, i) => `  M${i}[Synthetic step ${i}] --> M${i + 1}[Synthetic step ${i + 1}]`).join('\n')}`);
+  await launchDocument(page, `Synthetic text.\n\n| Step | Days |\n| --- | --- |\n| Draft | 3 |\n\n${steps(1)}\n\n${steps(4)}\n\n${wide}`);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await showSidebar(page, false);
+  await setView(page, 'read');
+  await expect(page.locator('.preview-pane .mermaid-svg svg')).toHaveCount(3);
+  const box = async (selector: string, nth = 0) => { const { x, width } = (await page.locator(`.preview-pane ${selector}`).nth(nth).boundingBox())!; return { left: Math.round(x), width: Math.round(width) }; };
+  const text = await box('.markdown-body > p');
+  expect(text.width).toBe(720);
+  await expect.poll(() => box('.preview-table-scroll'), 'a small table').toEqual(text);
+  expect(await box('.preview-table-scroll table'), 'its rows fill it').toEqual(text);
+  await expect.poll(() => box('.mermaid-diagram'), 'a small diagram').toEqual(text);
+  const middle = await box('.mermaid-diagram', 1), drawing = page.locator('.preview-pane .mermaid-svg svg').nth(1);
+  const natural = await drawing.evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width);
+  expect(natural).toBeGreaterThan(720); expect(natural).toBeLessThan(1000);
+  expect((await drawing.boundingBox())!.width, 'drawn at its own size').toBeCloseTo(natural, 0);
+  expect(middle.width - natural, 'with nothing to spare').toBeLessThan(28);
+  expect((await box('.mermaid-diagram', 2)).width, 'a wide diagram').toBe(1040);
+});
+
 test('headings and quotes stay plain', async ({ page }) => {
   await launchDocument(page, '# One\n\n## Two\n\n> Synthetic quote.\n');
   expect(await style(page, '.markdown-body h2', 'border-bottom-width')).toBe('0px');

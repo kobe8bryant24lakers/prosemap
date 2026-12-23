@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { fixture, launchDocument, mod, openDiagram } from './helpers';
+import { chooseAction, connectModel, fixture, launchDocument, mod, openDiagram } from './helpers';
 
 async function focusedInside(dialog: Locator) {
   return dialog.evaluate(element => element.contains(document.activeElement));
@@ -31,11 +31,11 @@ async function assertFileShortcutsBlocked(page: Page) {
 
 test('settings owns initial focus, loops both directions, blocks background shortcuts and restores its opener', async ({ page }, testInfo) => {
   await launchDocument(page, '# Focus fixture\n\nOriginal text.');
-  const opener = page.getByRole('button', { name: '管理模型', exact: true });
+  const opener = page.getByRole('button', { name: '设置', exact: true });
   await opener.click();
-  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   await expect(dialog).toBeVisible();
-  await probeFocus(page, dialog, dialog.getByRole('button', { name: '关闭模型配置' }), dialog.getByRole('button', { name: '取消', exact: true }), testInfo);
+  await probeFocus(page, dialog, dialog.getByRole('button', { name: '关闭设置' }), dialog.getByRole('button', { name: '取消', exact: true }), testInfo);
   await assertFileShortcutsBlocked(page);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -49,9 +49,9 @@ test('settings nested over workbench isolates focus and Escape returns to its wo
   const workbench = page.locator('.mermaid-workbench');
   const opener = workbench.getByRole('button', { name: '先连接模型', exact: true });
   await opener.click();
-  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   await expect(dialog).toBeVisible();
-  await probeFocus(page, dialog, dialog.getByRole('button', { name: '关闭模型配置' }), dialog.getByRole('button', { name: '取消', exact: true }), testInfo);
+  await probeFocus(page, dialog, dialog.getByRole('button', { name: '关闭设置' }), dialog.getByRole('button', { name: '取消', exact: true }), testInfo);
   await assertFileShortcutsBlocked(page);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -62,11 +62,7 @@ test('settings nested over workbench isolates focus and Escape returns to its wo
 
 async function openDiff(page: Page, streaming = false) {
   await launchDocument(page, '# Focus fixture\n\nOriginal text.');
-  await page.getByRole('button', { name: '管理模型', exact: true }).click();
-  await page.getByLabel('模型名称', { exact: true }).fill('acceptance-model');
-  await page.getByLabel('API 密钥', { exact: true }).fill('test-only-not-a-secret');
-  await page.getByRole('button', { name: '安全保存', exact: true }).click();
-  await expect(page.locator('.settings-modal')).toHaveCount(0);
+  await connectModel(page);
   await page.evaluate((streaming) => {
     const w = window as any;
     const original = w.__TAURI_INTERNALS__.invoke;
@@ -83,7 +79,7 @@ async function openDiff(page: Page, streaming = false) {
       return original(command, args);
     };
   }, streaming);
-  await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+  await chooseAction(page, 'polish');
   await page.getByRole('button', { name: '生成建议', exact: true }).click();
   await expect(page.locator('.diff-modal')).toBeVisible();
 }

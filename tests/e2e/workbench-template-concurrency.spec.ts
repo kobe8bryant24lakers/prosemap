@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { MERMAID_TEMPLATES } from '../../lib/mermaid-workbench';
-import { draftSource, launchDocument, openDiagram } from './helpers';
+import { connectModel, draftSource, launchDocument, openDiagram } from './helpers';
 
 // Synthetic IPC only; native HTTP, credentials and timing are tested separately.
 const initial = 'flowchart LR\n  A["SYNTHETIC initial"] --> B["SYNTHETIC keep"]';
@@ -22,13 +22,7 @@ async function start(page: Page) {
       return invoke(command, args);
     };
   });
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
-  await dialog.getByLabel('配置名称', { exact: true }).fill('SYNTHETIC template model');
-  await dialog.getByLabel('API 地址', { exact: true }).fill('http://127.0.0.1:1/v1');
-  await dialog.getByLabel('模型名称', { exact: true }).fill('synthetic-template-model');
-  await dialog.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await dialog.getByRole('button', { name: '安全保存', exact: true }).click();
+  await connectModel(page);
   await openDiagram(page);
   await page.locator('.workbench-tabs').getByRole('button', { name: 'AI 辅助', exact: true }).click();
   await page.getByLabel('描述你想要的图', { exact: true }).fill('SYNTHETIC generate a diagram');

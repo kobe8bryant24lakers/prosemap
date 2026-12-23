@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { draftSource, editorSource, launchDocument, fileAction } from './helpers';
+import { draftSource, editorSource, fileAction, launchDocument, setView } from './helpers';
 
 const oldSource = 'flowchart LR\nA[SYNTHETIC_OLD] --> B[End]';
 const nextSource = 'erDiagram\nSYNTHETIC_NEW ||--o{ SYNTHETIC_CHILD : owns';
@@ -43,7 +43,7 @@ function useHeldPreview(content) {
 
   await page.evaluate(() => { (window as any).__holdSyntheticPreview = false; });
   // A normal UI update delivers the held preview without changing the document.
-  await page.getByRole('button', { name: '纯预览', exact: true }).click();
+  await setView(page, 'read');
   await expect(page.locator('.preview-pane')).toContainText('Synthetic new document');
   await edit.click();
   await expect(page.locator('.mermaid-workbench')).toBeVisible();

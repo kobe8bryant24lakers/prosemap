@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument, savedSource, fileAction } from './helpers';
+import { fileAction, launchDocument, nameInSavePicker, savedSource } from './helpers';
 
 const source = '# Synthetic preview state\n\n[Missing heading](#missing-synthetic-heading)\n\n[Attachment](synthetic-attachment.txt)\n';
 
@@ -24,7 +24,7 @@ for (const action of ['open', 'reload', 'save-as'] as const) {
       await fileAction(page, '重新载入');
       await expect(page.locator('.toast')).toContainText('已重新载入');
     } else {
-      await page.getByRole('textbox', { name: '文档名称', exact: true }).fill('synthetic-copy');
+      await nameInSavePicker(page, 'synthetic-copy.md');
       await fileAction(page, '另存为');
       await expect.poll(() => page.evaluate(() => (window as any).__acceptance.saved.at(-1)?.path)).toBe('/acceptance/synthetic-copy.md');
     }

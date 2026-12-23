@@ -17,7 +17,7 @@ Both identify themselves as fictional. The selected model is named
 | --- | --- |
 | `workspace-` | Markdown source and live preview of the same document |
 | `canvas-` | Mermaid canvas with the decision node selected and its properties visible |
-| `questions-` | Document Q&A with an explicitly illustrative answer and a follow-up input |
+| `questions-` | A question about the document with an explicitly illustrative answer and a follow-up input |
 | `review-` | Two synthetic wording changes, compared against their original passages |
 
 The two `diagram-*.svg` assets are serialized from the application's actual

@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { editorSource, launchDocument } from './helpers';
+import { editorSource, formatAction, launchDocument, showSidebar } from './helpers';
 
 const source = '# SYNTHETIC pan boundaries\n\n```mermaid\nflowchart LR\n A[Synthetic left] --> B[Synthetic middle] --> C[Synthetic right]\n```\n';
 
 for (const fullscreen of [false, true]) {
   test(`${fullscreen ? 'fullscreen' : 'inline'} preview reveals clipped nodes, zooms out and resets`, async ({ page }) => {
     await launchDocument(page, source);
+    await showSidebar(page, false);
     if (fullscreen) await page.getByRole('button', { name: '全屏查看图表', exact: true }).click();
     const stage = page.locator(fullscreen ? '.mermaid-fullscreen-stage' : '.mermaid-canvas');
     const svg = stage.locator('svg').first(); await expect(svg).toBeVisible();
@@ -27,7 +28,10 @@ for (const fullscreen of [false, true]) {
     });
     expect(hit).toBe(true);
     const width = (await svg.boundingBox())!.width;
-    await page.mouse.move(start.x, start.y); await page.mouse.wheel(0, 180);
+    await page.mouse.move(start.x, start.y);
+    if (!fullscreen) await page.keyboard.down('Control');
+    await page.mouse.wheel(0, 180);
+    await page.keyboard.up('Control');
     await expect.poll(async () => (await svg.boundingBox())!.width).toBeLessThan(width - 5);
     await page.getByRole('button', { name: fullscreen ? /^重置全屏图表，当前/ : /^重置图表缩放，当前/ }).click();
     const reset = (await svg.boundingBox())!;
@@ -47,7 +51,7 @@ test('outdent preserves mixed whitespace content and caret-only indentation is u
     const view = (el as any).cmTile.root.view;
     view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } }); view.focus();
   });
-  await page.getByRole('button', { name: '减少缩进', exact: true }).click();
+  await formatAction(page, '减少缩进');
   const outdented = await editorSource(page);
   expect(outdented.split('\n').map(line => line.trimStart())).toEqual(source.split('\n').map(line => line.trimStart()));
   expect(outdented.startsWith('Synthetic one\n')).toBe(true);
@@ -57,6 +61,8 @@ test('outdent preserves mixed whitespace content and caret-only indentation is u
     const view = (el as any).cmTile.root.view;
     view.dispatch({ selection: { anchor: 2 } }); view.focus();
   });
+  await page.getByRole('button', { name: '更多格式', exact: true }).focus();
+  await page.keyboard.press('Enter');
   await page.getByRole('button', { name: '增加缩进', exact: true }).focus();
   await page.keyboard.press('Enter');
   expect(await editorSource(page)).toBe('  ' + source);

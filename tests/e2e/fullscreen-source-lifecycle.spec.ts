@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { draftSource, launchDocument, openDiagram } from './helpers';
+import { connectModel, draftSource, launchDocument, openDiagram } from './helpers';
 
 const initial = 'flowchart LR\n A["SYNTHETIC initial"] --> B["SYNTHETIC keep"]';
 const latest = initial.replace('SYNTHETIC initial', 'SYNTHETIC latest 中文🧭');
@@ -20,13 +20,7 @@ async function setup(page: Page) {
       return invoke(command, args);
     };
   });
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  const settings = page.getByRole('dialog', { name: '模型连接', exact: true });
-  await settings.getByLabel('配置名称', { exact: true }).fill('SYNTHETIC fullscreen');
-  await settings.getByLabel('API 地址', { exact: true }).fill('http://127.0.0.1:1/v1');
-  await settings.getByLabel('模型名称', { exact: true }).fill('SYNTHETIC_MODEL');
-  await settings.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await settings.getByRole('button', { name: '安全保存', exact: true }).click();
+  await connectModel(page);
   await openDiagram(page); await page.getByRole('button', { name: 'AI 辅助', exact: true }).click();
   await expect(page.locator('.workbench-preview .mermaid-svg')).toContainText('SYNTHETIC initial');
 }
@@ -49,13 +43,13 @@ async function openFullscreen(page: Page) {
 async function holdFullscreen(page: Page) {
   await page.route(/\/lib\/mermaid-runtime\.ts(?:\?.*)?$/, async route => {
     const response = await route.fetch(), body = await response.text();
-    const signature = 'export async function renderMermaid(id, source)';
+    const signature = 'export function renderMermaid(id, source, theme)';
     expect(body).toContain(signature);
-    await route.fulfill({ response, body: body.replace(signature, 'async function realRenderMermaid(id, source)') + `
-export async function renderMermaid(id, source) {
+    await route.fulfill({ response, body: body.replace(signature, 'function realRenderMermaid(id, source, theme)') + `
+export async function renderMermaid(id, source, theme) {
  const state = window.__fullscreenAI, held = state?.armed && id.includes('fullscreen');
  if (held) state.armed = false;
- const result = await realRenderMermaid(id, source);
+ const result = await realRenderMermaid(id, source, theme);
  if (held) { state.events.push({ phase: 'held', id, source }); await new Promise(resolve => { state.release = resolve; }); }
  state?.events.push({ phase: 'delivered', held, id, source }); return result;
 }

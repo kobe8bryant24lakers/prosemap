@@ -4,11 +4,18 @@ export type Locale = 'en' | 'zh-CN';
 export const LOCALE_STORAGE_KEY = 'prosemap.locale';
 const listeners = new Set<() => void>();
 
+/** A saved choice wins. Until there is one, the system's language decides. */
+export function firstLocale(saved: string | null | undefined, system: string | undefined): Locale {
+  if (saved === 'en' || saved === 'zh-CN') return saved;
+  return /^zh(-|$)/i.test(system ?? '') ? 'zh-CN' : 'en';
+}
+
 export function readSavedLocale(): Locale {
+  const system = typeof document === 'undefined' ? undefined : navigator.language;
   try {
-    return globalThis.localStorage?.getItem(LOCALE_STORAGE_KEY) === 'zh-CN' ? 'zh-CN' : 'en';
+    return firstLocale(globalThis.localStorage?.getItem(LOCALE_STORAGE_KEY), system);
   } catch {
-    return 'en';
+    return firstLocale(null, system);
   }
 }
 

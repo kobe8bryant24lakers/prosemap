@@ -39,7 +39,8 @@ export function useModalFocus(
     let branch: HTMLElement = dialog;
     while (branch.parentElement) {
       for (const sibling of branch.parentElement.children) {
-        if (!(sibling instanceof HTMLElement) || sibling === branch) continue;
+        // The strip that moves the window holds no controls and stays usable above a dialog.
+        if (!(sibling instanceof HTMLElement) || sibling === branch || sibling.hasAttribute('data-above-dialogs')) continue;
         const entry = inertSiblings.get(sibling) ?? { owners: 0, previous: sibling.getAttribute('inert') };
         entry.owners++;
         inertSiblings.set(sibling, entry);

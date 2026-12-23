@@ -23,38 +23,33 @@ export function templateSource(template: MermaidTemplate): string {
 
 const englishWelcome = `# Turn complex ideas into clear writing
 
-ProseMap is a quiet workspace for Markdown and Mermaid. Focus on writing, and review AI suggestions before they change your document.
+ProseMap is a quiet place to write Markdown and draw diagrams. Write on one side, see the page on the other, and keep everything in plain files.
 
-> You decide which changes to keep. AI suggestions never overwrite your text automatically.
+> AI suggestions never change your text until you accept them.
 
-## A workflow you can trust
+## How it fits together
 
 \`\`\`mermaid
 flowchart LR
-  A[Open or create] --> B[Write]
-  B --> C{Need AI help?}
-  C -- Writing --> D[Polish / Continue / Summarize]
-  C -- Diagrams --> E[Create or edit Mermaid]
-  D --> F[Review changes]
-  E --> F
-  F --> G{Accept changes?}
-  G -- Yes --> H[Save Markdown]
-  G -- No --> B
+  A[Write] --> B{Need AI help?}
+  B -- No --> D[Save]
+  B -- Yes --> C[Review suggestion]
+  C --> D
 \`\`\`
 
 ## Get started
 
-- Open the **AI assistant** from the view bar. Select a passage to edit or ask about it.
-- Choose **File → New document** to start writing, or open a local file or folder. Use **File → Save as** to save a copy.
-- Choose **Edit canvas** on a diagram to drag, resize, and edit it.
-- Use **Document Q&A** for questions and summaries. Review editing suggestions before accepting or rejecting them.
-- Switch between **English** and **简体中文** in the top bar or settings.
+- Open the menu beside the document name to start a new document, or to open a file or a folder.
+- Choose **Diagram** above the text to add a diagram. **Edit** on a diagram opens it on a canvas, where you can drag, resize and rename its parts.
+- Open the **AI assistant** to change a passage or ask about the document. You review every suggestion before it is applied.
+- Switch between **Write**, **Split** and **Read** at the top, and drag the line between the panes to change their width.
+- Choose a light or dark appearance and your language in **Settings**.
 
 | Feature | Status |
 | --- | --- |
 | GitHub Flavored Markdown | Ready |
-| Live Mermaid rendering | Ready |
-| OpenAI-compatible / Claude | Connect a model |
+| Live Mermaid diagrams | Ready |
+| AI from OpenAI-compatible services or Claude | Connect a model in Settings |
 `;
 
 export function initialDocument(): string {

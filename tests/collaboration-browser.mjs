@@ -344,12 +344,12 @@ test('remote HTTP works from settings and invitations and merges edits after a s
   await writer.setViewportSize({ width: 390, height: 844 });
   await owner.goto(app.origin);
   await owner.getByRole('button', { name: 'Settings', exact: true }).click();
-  await owner.getByRole('button', { name: 'Configure remote servers' }).click();
-  const settings = owner.getByRole('dialog', { name: 'Remote collaboration servers' });
+  await owner.getByRole('tab', { name: 'Sharing', exact: true }).click();
+  const settings = owner.getByRole('tabpanel', { name: 'Sharing', exact: true });
   await settings.getByLabel('Service address (HTTP or HTTPS)').fill(remote.origin);
   await expect(settings.getByText('ProseMap service online')).toBeVisible();
   await settings.getByRole('button', { name: 'Save as default server' }).click();
-  await owner.getByRole('button', { name: 'Close model settings' }).click();
+  await owner.getByRole('button', { name: 'Close settings' }).click();
   const ownerName = '合成作者', writerName = 'Demo Editor', readerName = 'Demo Reader';
   const links = await openCopy(owner, remote, 'remote', app.origin, { configured: true, displayName: ownerName });
   assert.equal(parseSessionLink(links.edit).origin, remote.origin);
@@ -426,6 +426,13 @@ test('ordinary writing tools act on the shared copy and local files remain indep
   await enter(reader, links.read);
   const room = page => page.locator('.shared-workspace');
   const button = (page, name) => room(page).getByRole('button', { name, exact: true });
+  // Commands that do not fit in the format bar are in its More menu.
+  async function command(page, name) {
+    const found = button(page, name);
+    if (!await found.count()) await button(page, 'More formatting').click();
+    await expect(found).toBeVisible();
+    return found;
+  }
   async function select(page, phrase) {
     await content(page).evaluate((el, phrase) => {
       const view = el.cmTile.root.view, start = view.state.doc.toString().indexOf(phrase);
@@ -439,11 +446,8 @@ test('ordinary writing tools act on the shared copy and local files remain indep
   await expect(content(reader)).toHaveAttribute('contenteditable', 'false');
   const readonlyButtons = ['Undo', 'Redo', 'Bold', 'Italic', 'Link', 'Inline code', 'Heading 2', 'List', 'Task list', 'Quote',
     'Increase indent', 'Decrease indent', 'Insert table', 'Insert code block', 'Format code block', 'Mermaid visual canvas', 'AI rewrite'];
-  for (const page of [reader, writer]) {
-    const disclosure = button(page, 'Format');
-    if (await disclosure.isVisible()) await disclosure.click();
-  }
-  for (const name of readonlyButtons) await expect(button(reader, name)).toBeDisabled();
+  for (const name of readonlyButtons) await expect(await command(reader, name)).toBeDisabled();
+  await reader.keyboard.press('Escape');
   await button(reader, 'Find and replace').click();
   await expect(room(reader).locator('input[name=search]')).toBeVisible();
   await expect(room(reader).locator('input[name=replace]')).toHaveCount(0);
@@ -466,8 +470,8 @@ test('ordinary writing tools act on the shared copy and local files remain indep
     ['Inline code', '`' + phrase + '`'], ['Heading 2', '## ' + phrase], ['List', '- ' + phrase],
     ['Task list', '- [ ] ' + phrase], ['Quote', '> ' + phrase], ['Increase indent', '  ' + phrase],
   ]) {
-    await select(writer, phrase); await button(writer, name).click(); await check(baseline.replace(phrase, marked));
-    if (name === 'Increase indent') { await button(writer, 'Decrease indent').click(); await check(baseline); }
+    await select(writer, phrase); await (await command(writer, name)).click(); await check(baseline.replace(phrase, marked));
+    if (name === 'Increase indent') { await (await command(writer, 'Decrease indent')).click(); await check(baseline); }
     else { await button(writer, 'Undo').click(); await check(baseline); }
   }
   await select(writer, phrase); await writer.keyboard.press(process.platform === 'darwin' ? 'Meta+b' : 'Control+b');
@@ -477,18 +481,18 @@ test('ordinary writing tools act on the shared copy and local files remain indep
   await button(writer, 'Undo').click();
   const changedHeading = baseline.replace('Synthetic collaboration fixture', 'Synthetic concurrent heading');
   await check(changedHeading);
-  await select(writer, phrase); await button(writer, 'Insert table').click(); await expect.poll(() => source(reader)).toContain('| --- | --- |');
+  await select(writer, phrase); await (await command(writer, 'Insert table')).click(); await expect.poll(() => source(reader)).toContain('| --- | --- |');
   await button(writer, 'Undo').click(); await check(changedHeading);
-  await select(writer, phrase); await button(writer, 'Insert code block').click();
+  await select(writer, phrase); await (await command(writer, 'Insert code block')).click();
   await expect.poll(() => source(reader)).toContain('"name": "ProseMap"');
   await select(writer, '"name": "ProseMap"'); await writer.keyboard.insertText('"synthetic":[1,2]');
   await expect.poll(() => source(reader)).toContain('"synthetic":[1,2]');
-  await button(writer, 'Format code block').click(); await expect.poll(() => source(reader)).toMatch(/"synthetic": \[\s+1,\s+2\s+\]/);
+  await (await command(writer, 'Format code block')).click(); await expect.poll(() => source(reader)).toMatch(/"synthetic": \[\s+1,\s+2\s+\]/);
 
   await button(writer, 'Find and replace').click();
   await room(writer).locator('input[name=search]').fill('Synthetic concurrent heading');
   await room(writer).locator('input[name=replace]').fill('Synthetic searchable title');
-  await room(writer).locator('button[name=replaceAll]').click(); await writer.keyboard.press('Escape');
+  await button(writer, 'Replace all').click(); await writer.keyboard.press('Escape');
   await expect.poll(() => source(reader)).toContain('# Synthetic searchable title');
   await button(writer, 'Document outline').click();
   await room(writer).locator('.outline-link').filter({ hasText:'Synthetic searchable title' }).click();
@@ -508,6 +512,39 @@ test('ordinary writing tools act on the shared copy and local files remain indep
   await writer.getByRole('button', { name: 'Return to shared document' }).click(); await check(expected);
   assert.ok(!expected.includes('local-only revision'));
   await button(writer, 'Leave session').click(); await expect(original).toHaveText('# Synthetic local-only revision');
+});
+
+test('a browser guest follows a dark system, switches language and finds without replacing', { timeout: 60000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-dark-guest-'));
+  const service = await serverProcess('remote', root);
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const owner = await browser.newPage(), guest = await browser.newPage({ colorScheme: 'dark' });
+  const links = await openCopy(owner, service, 'remote');
+  await enter(guest, links.read);
+  const room = guest.locator('.shared-workspace');
+  await expect(content(guest)).toBeVisible();
+  // What shows behind the text, wherever it was painted.
+  const background = selector => room.locator(selector).first().evaluate(element => {
+    let node = element;
+    while (getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement;
+    return getComputedStyle(node).backgroundColor;
+  });
+  const page = { dark: 'rgb(19, 38, 48)', light: 'rgb(255, 255, 255)' };
+  for (const theme of ['dark', 'light']) {
+    await guest.emulateMedia({ colorScheme: theme });
+    await expect.poll(() => background('.cm-editor')).toBe(page[theme]);
+    await expect.poll(() => background('.preview-scroll')).toBe(page[theme]);
+  }
+  await guest.emulateMedia({ colorScheme: 'dark' });
+  await capture(guest, 'guest-dark');
+  await guest.getByLabel('Interface language').selectOption('zh-CN');
+  await room.getByRole('button', { name: '查找与替换', exact: true }).click();
+  await expect(room.locator('input[name=search]')).toBeFocused();
+  await expect(room.locator('input[name=replace]')).toHaveCount(0);
+  await expect(guest.getByLabel('界面语言')).toHaveValue('zh-CN');
 });
 
 test('the shared Mermaid workbench inserts and edits a diagram while another paragraph changes', { timeout: 90000 }, async t => {
@@ -609,8 +646,9 @@ test('shared AI confirms the excerpt and guards proposals against concurrent cha
       Object.assign(window.modelFixture, { response: JSON.stringify({ edits: [{ oldText: expected, newText: replacement }] }), fail, release: null });
     }, { expected, replacement, fail });
     const before = await writer.evaluate(() => window.modelFixture.requests.length);
-    await expect(dialog.getByRole('button', { name: 'Generate suggestion' })).toBeEnabled();
-    await dialog.getByRole('button', { name: 'Generate suggestion' }).click();
+    await expect(dialog.getByRole('button', { name: 'Suggest', exact: true })).toBeEnabled();
+    await expect(dialog.getByRole('button', { name: 'Suggest', exact: true })).toHaveCSS('color', 'rgb(160, 32, 107)');
+    await dialog.getByRole('button', { name: 'Suggest', exact: true }).click();
     assert.equal(await writer.evaluate(() => window.modelFixture.requests.length), before);
     await writer.getByRole('button', { name: 'Confirm and send' }).click();
     await expect.poll(() => writer.evaluate(() => Boolean(window.modelFixture.release))).toBe(true);
@@ -838,8 +876,8 @@ test('production clients converge, reconnect, export and isolate LAN and indepen
   // sharing anything, including a temporarily offline server.
   await remoteOwner.goto(lan.origin);
   await remoteOwner.getByRole('button', { name: 'Settings', exact: true }).click();
-  await remoteOwner.getByRole('button', { name: 'Configure remote servers' }).click();
-  const settings = remoteOwner.getByRole('dialog', { name: 'Remote collaboration servers' });
+  await remoteOwner.getByRole('tab', { name: 'Sharing', exact: true }).click();
+  const settings = remoteOwner.getByRole('tabpanel', { name: 'Sharing', exact: true });
   const offline = 'https://127.0.0.1:' + await unusedPort();
   await settings.getByLabel('Service address (HTTP or HTTPS)').fill(lan.origin + '/private');
   await expect(settings.getByText('Enter the full collaboration service origin.')).toBeVisible();
@@ -849,12 +887,12 @@ test('production clients converge, reconnect, export and isolate LAN and indepen
   await settings.getByLabel('Service address (HTTP or HTTPS)').fill(offline);
   await expect(settings.getByText(/Cannot connect/)).toBeVisible();
   await settings.getByRole('button', { name: 'Save as default server' }).click();
-  await remoteOwner.getByRole('button', { name: 'Configure remote servers' }).click();
+  await expect(settings.getByText('Saved as the default server')).toBeVisible();
   await settings.getByLabel('Service address (HTTP or HTTPS)').fill(remote.origin);
   await expect(settings.getByText('ProseMap service online')).toBeVisible();
   await capture(remoteOwner, 'servers');
   await settings.getByRole('button', { name: 'Save as default server' }).click();
-  await remoteOwner.getByRole('button', { name: 'Close model settings' }).click();
+  await remoteOwner.getByRole('button', { name: 'Close settings' }).click();
   const remoteLinks = await openCopy(remoteOwner, remote, 'remote', lan.origin, { configured: true, alternate: offline });
   const httpsPage = await page();
   await httpsPage.goto(remote.origin);
@@ -975,8 +1013,9 @@ test('production clients converge, reconnect, export and isolate LAN and indepen
   await remoteOwner.getByRole('button', { name: 'Check service again' }).click();
   await expect(remoteOwner.getByText('ProseMap service online')).toBeVisible();
   await remoteOwner.getByRole('button', { name: 'Configure remote servers' }).click();
-  await settings.getByRole('button', { name: 'Remove server ' + offline }).click();
-  await settings.getByRole('button', { name: 'Save as default server' }).click();
+  const servers = remoteOwner.getByRole('dialog', { name: 'Remote collaboration servers' });
+  await servers.getByRole('button', { name: 'Remove server ' + offline }).click();
+  await servers.getByRole('button', { name: 'Save as default server' }).click();
   assert.deepEqual(await remoteOwner.evaluate(() => JSON.parse(localStorage.getItem('prosemap.collab.servers'))), [remote.origin]);
   assert.equal(await remoteOwner.evaluate(() => JSON.stringify(localStorage).includes('#session/')), false);
   assert.deepEqual(errors, []);

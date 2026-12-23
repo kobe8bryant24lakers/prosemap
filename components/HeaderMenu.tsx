@@ -9,24 +9,47 @@ export type HeaderMenuItem = {
   icon: ReactNode;
   shortcut?: string;
   title?: string;
+  className?: string;
   disabled?: boolean;
   onSelect: () => void;
 };
 
-type Props = { label: string; icon: ReactNode; className: string; items: HeaderMenuItem[] };
+type Props = {
+  label: string;
+  icon?: ReactNode;
+  className: string;
+  items: HeaderMenuItem[];
+  /** Which edge of the trigger the menu lines up with. */
+  align?: 'start' | 'end';
+  /** Shows the icon alone; the label stays as its name and tooltip. */
+  iconOnly?: boolean;
+  /** Something beside the trigger that opens the same menu, such as the document name. */
+  leading?: (toggle: () => void) => ReactNode;
+};
 
 /**
  * A disclosure of ordinary buttons rather than an ARIA menu: items keep their
  * button role and names, Tab still works, and arrow keys move between them.
  */
-export default function HeaderMenu({ label, icon, className, items }: Props) {
+export default function HeaderMenu({ label, icon, className, items, align = 'end', iconOnly = false, leading }: Props) {
   const [open, setOpen] = useState(false);
   const popoverId = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const pendingFocus = useRef<'first' | 'last' | null>(null);
 
-  const enabledItems = () => Array.from(root.current?.querySelectorAll<HTMLButtonElement>('.header-menu-popover button:not(:disabled)') ?? []);
+  // Some items show only when the bar has no room for them.
+  const enabledItems = () => Array.from(root.current?.querySelectorAll<HTMLButtonElement>('.header-menu-popover button:not(:disabled)') ?? [])
+    .filter(button => button.getClientRects().length > 0);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const popover = root.current!.querySelector<HTMLElement>('.header-menu-popover')!;
+    // A trigger near either edge must not push its menu out of the window.
+    const { left, right } = popover.getBoundingClientRect(), edge = 8;
+    const shift = Math.max(edge - left, Math.min(0, window.innerWidth - edge - right));
+    if (shift) popover.style.transform = `translateX(${shift}px)`;
+  }, [open]);
 
   useLayoutEffect(() => {
     if (!open || !pendingFocus.current) return;
@@ -97,16 +120,17 @@ export default function HeaderMenu({ label, icon, className, items }: Props) {
   }
 
   return (
-    <div ref={root} className={`header-menu ${className}`} onBlur={onBlur}>
-      <button ref={trigger} type="button" className="header-button header-menu-trigger" aria-label={label} title={label}
+    <div ref={root} className={`header-menu ${className}`} data-align={align} onBlur={onBlur}>
+      {leading?.(() => setOpen(current => !current))}
+      <button ref={trigger} type="button" className={`${iconOnly ? 'icon-button' : 'header-button'} header-menu-trigger`} aria-label={label} title={label}
         aria-expanded={open} aria-controls={open ? popoverId : undefined}
         onClick={() => setOpen(current => !current)} onKeyDown={onTriggerKeyDown}>
-        {icon}<span>{label}</span><ChevronDown size={13} aria-hidden="true" className="header-menu-chevron" />
+        {icon}{!iconOnly && <span>{label}</span>}{(!iconOnly || !icon) && <ChevronDown size={13} aria-hidden="true" className="header-menu-chevron" />}
       </button>
       {open && (
-        <div id={popoverId} className="header-menu-popover" role="group" aria-label={label} onKeyDown={onPopoverKeyDown}>
+        <div id={popoverId} className="header-menu-popover" role="group" aria-label={label} data-tauri-drag-region="false" onKeyDown={onPopoverKeyDown}>
           {items.map(item => (
-            <button key={item.id} type="button" disabled={item.disabled} title={item.title} onClick={() => select(item)}>
+            <button key={item.id} type="button" className={item.className} disabled={item.disabled} title={item.title} onClick={() => select(item)}>
               {item.icon}<span>{item.label}</span>{item.shortcut && <kbd aria-hidden="true">{item.shortcut}</kbd>}
             </button>
           ))}

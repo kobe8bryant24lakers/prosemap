@@ -579,16 +579,13 @@ export default function MermaidWorkbench({
     }}>
       <section ref={dialogRef} className="mermaid-workbench" role="dialog" aria-modal="true" aria-labelledby="mermaid-workbench-title" tabIndex={-1} inert={inactive || interactionSuspended}>
         <header className="workbench-header">
-          <span className="workbench-heading-icon"><Workflow size={20} /></span>
-          <div>
-            <div className="workbench-title-row">
-              <h2 id="mermaid-workbench-title">{t("Mermaid 图表工作台")}</h2>
-            </div>
+          <div className="workbench-heading">
+            <h2 id="mermaid-workbench-title">{t("Mermaid 图表工作台")}</h2>
             <p>{diagramKind(source)} · {mode === 'edit' ? t('编辑当前图表') : t('创建新图表')}</p>
           </div>
           <nav className="workbench-tabs" aria-label={t("图表编辑方式")}>
             {TABS.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? 'active' : ''} onClick={() => switchTab(id)}>
+              <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? 'active' : ''} data-tab={id} onClick={() => switchTab(id)}>
                 <Icon size={15} aria-hidden="true" /> {label}
               </button>
             ))}

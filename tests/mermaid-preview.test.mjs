@@ -8,6 +8,8 @@ import {
   mermaidFullscreenZoomFromWheel,
   mermaidFullscreenZoomLimits,
   mermaidReadableInlineWidth,
+  wheelZoomDelta,
+  wheelZooms,
   zoomMermaidViewport,
 } from '../lib/mermaid-preview.ts';
 
@@ -65,13 +67,24 @@ test('wheel deltas cannot bypass the readable lower bound', () => {
   }
 });
 
-test('inline readable width keeps the smallest label at 11px', () => {
-  assert.equal(MERMAID_INLINE_MIN_FONT_PX, 11);
-  // The welcome diagram as measured at a 1440px split view: 5.22px labels in a 585px frame.
-  assert.ok(Math.abs(mermaidReadableInlineWidth(1570.6, 585, 5.22) - 585 * 11 / 5.22) <= 1);
+test('inline readable width keeps the smallest label at 10px', () => {
+  assert.equal(MERMAID_INLINE_MIN_FONT_PX, 10);
+  // A long flowchart as measured at a 1440px split view: 5.22px labels in a 585px frame.
+  assert.ok(Math.abs(mermaidReadableInlineWidth(1570.6, 585, 5.22) - 585 * 10 / 5.22) <= 1);
   assert.equal(mermaidReadableInlineWidth(1000, 1000, 9), 1000, 'capped at the natural width');
   assert.ok(mermaidReadableInlineWidth(800, 400, 14) <= 400, 'already readable: the existing width rule wins');
   for (const input of [[0, 585, 5], [1570, 0, 5], [1570, 585, Infinity], [1570, 585, NaN]]) {
     assert.equal(mermaidReadableInlineWidth(...input), 0, `no floor for ${input.join(', ')}`);
   }
+});
+
+test('over a diagram in the page, only a held key or a pinch zooms', () => {
+  assert.equal(wheelZooms({ ctrlKey: false, metaKey: false }), false);
+  assert.equal(wheelZooms({ ctrlKey: true, metaKey: false }), true);
+  assert.equal(wheelZooms({ ctrlKey: false, metaKey: true }), true);
+  // A pinch comes as many small Control + wheel steps; a real wheel notch keeps its size.
+  assert.equal(wheelZoomDelta({ ctrlKey: true, deltaY: -5, deltaMode: 0 }), -20);
+  assert.equal(wheelZoomDelta({ ctrlKey: true, deltaY: -120, deltaMode: 0 }), -120);
+  assert.equal(wheelZoomDelta({ ctrlKey: false, deltaY: -5, deltaMode: 0 }), -5);
+  assert.equal(wheelZoomDelta({ ctrlKey: true, deltaY: -3, deltaMode: 1 }), -3);
 });

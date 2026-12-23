@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { launchDocument } from './helpers';
+import { launchDocument, setLanguage } from './helpers';
 
 // Fabricated fixture; the second graph is imported into an already open workspace.
 const synthetic = {
@@ -7,10 +7,10 @@ const synthetic = {
   "source": "flowchart TD\n  Start([\"Synthetic_NodeBase\"])\n  Input[\"Receive request\"]\n  Check{\"Valid?\"}\n  Process[\"Process request\"]\n  Error[\"Return error\"]\n  End([\"End\"])\n  Start -->|Synthetic_EdgeBase| Input\n  Input --> Check\n  Check -->|Yes| Process\n  Check -->|No| Error\n  Process --> End\n  Error --> End\n  QA_A --> QA_B\n  QA_B --> QA_C\n  QA_A[\"SYNTHETIC_A\"]\n  subgraph QA_Group[\"SYNTHETIC copy group\"]\n  QA_B[\"SYNTHETIC_B 中间节点 long label 🙂\"]\n  end\n  QA_C[\"SYNTHETIC_C\"]"
 };
 
-for (const locale of ['zh-CN', 'en']) test(`${locale}: first zoom reset after importing and fitting a selected node preserves the visible center`, async ({ page }, testInfo) => {
+for (const locale of ['zh-CN', 'en'] as const) test(`${locale}: first zoom reset after importing and fitting a selected node preserves the visible center`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 868 });
   await launchDocument(page, synthetic.originalDocument);
-  await page.locator('.language-switcher').selectOption(locale);
+  await setLanguage(page, locale);
   await page.getByRole('button', {name: /在可视化画布中编辑图表|Edit diagram on the visual canvas/}).click();
   await page.locator('.workbench-tabs').getByRole('button', { name: /^(源码|Source)$/ }).click();
   await page.getByRole('textbox', { name: /Mermaid 源码编辑器|Mermaid source editor/ }).fill(synthetic.source);

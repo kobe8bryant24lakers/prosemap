@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument, mod, savedSource } from './helpers';
+import { connectModel, launchDocument, mod, openAssistant, savedSource } from './helpers';
 
 const source = 'Synthetic before\n\n```mermaid\nflowchart TD\n  A[Synthetic start] --> B[Synthetic end]\n```\n\nSynthetic after\n';
 const shortcut = `${mod}+Shift+m`;
@@ -8,6 +8,7 @@ test('non-Mac editor dispatch handles lowercase and uppercase shifted Mermaid ke
   // Isolate CodeMirror's platform-specific bindings, including on a macOS host.
   await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'Linux x86_64' }));
   await launchDocument(page, 'SYNTHETIC shifted shortcut\n');
+  await connectModel(page);
   const editor = page.locator('.cm-content');
   for (const key of ['m', 'M']) {
     await editor.focus();
@@ -26,6 +27,7 @@ test('non-Mac editor dispatch handles lowercase and uppercase shifted Mermaid ke
 
 test('Mermaid shortcut in ordinary Markdown opens creation without Diagnostics or a document edit', async ({ page }) => {
   await launchDocument(page, source, 'synthetic-mermaid-shortcut.md');
+  await connectModel(page);
   await page.locator('.cm-content').focus();
   await page.keyboard.press(`${mod}+Home`);
   await page.keyboard.press(shortcut);
@@ -39,6 +41,7 @@ test('Mermaid shortcut in ordinary Markdown opens creation without Diagnostics o
 
 test('Mermaid shortcut uses the diagram at the current cursor and refreshes after moving outside it', async ({ page }) => {
   await launchDocument(page, source, 'synthetic-mermaid-shortcut.md');
+  await connectModel(page);
   const editor = page.locator('.cm-content');
   await editor.focus();
   await page.keyboard.press(`${mod}+Home`);
@@ -59,7 +62,8 @@ test('Mermaid shortcut uses the diagram at the current cursor and refreshes afte
 
 test('Mermaid shortcut remains available from non-editing application controls', async ({ page }) => {
   await launchDocument(page, source, 'synthetic-mermaid-shortcut.md');
-  await page.getByRole('button', { name: '保存', exact: true }).focus();
+  await connectModel(page);
+  await page.getByRole('button', { name: '设置', exact: true }).focus();
   await page.keyboard.press(shortcut);
   await expect(page.locator('.assistant-panel .compose-context')).toContainText('将在光标位置创建新图');
   expect(await savedSource(page)).toBe(source);
@@ -67,6 +71,7 @@ test('Mermaid shortcut remains available from non-editing application controls',
 
 test('Mermaid shortcut does not open the assistant from the document name field', async ({ page }) => {
   await launchDocument(page, source, 'synthetic-mermaid-shortcut.md');
+  await connectModel(page);
   const name = page.getByRole('textbox', { name: '文档名称', exact: true });
   await name.focus();
   await page.keyboard.press(shortcut);
@@ -78,13 +83,14 @@ test('Mermaid shortcut does not open the assistant from the document name field'
 
 test('Mermaid shortcut does not switch actions while writing assistant instructions', async ({ page }) => {
   await launchDocument(page, source, 'synthetic-mermaid-shortcut.md');
-  await page.getByRole('button', { name: '润色', exact: true }).click();
+  await connectModel(page);
+  await openAssistant(page);
   const panel = page.locator('.assistant-panel');
-  const instruction = panel.getByLabel('补充要求', { exact: true });
+  const instruction = panel.getByLabel('告诉 AI 你的要求', { exact: true });
   await instruction.fill('SYNTHETIC instruction remains unchanged');
-  await expect(panel.locator('.compose-context')).toContainText('润色表达');
   await page.keyboard.press(shortcut);
-  await expect(panel.locator('.compose-context')).toContainText('润色表达', { timeout: 1500 });
+  await page.waitForTimeout(300);
+  await expect(panel.locator('.assistant-actions [aria-pressed="true"]')).toHaveCount(0);
   await expect(instruction).toBeFocused();
   await expect(instruction).toHaveValue('SYNTHETIC instruction remains unchanged');
   expect(await savedSource(page)).toBe(source);
@@ -92,6 +98,7 @@ test('Mermaid shortcut does not switch actions while writing assistant instructi
 
 test('Mermaid shortcut does not open the assistant from CodeMirror search input', async ({ page }) => {
   await launchDocument(page, source, 'synthetic-mermaid-shortcut.md');
+  await connectModel(page);
   await page.locator('.cm-content').focus();
   await page.keyboard.press(`${mod}+f`);
   const search = page.locator('.cm-search input[name="search"]');

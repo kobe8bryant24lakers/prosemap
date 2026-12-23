@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { draftSource, editorSource, launchDocument, mod, openDiagram } from './helpers';
+import { draftSource, editorSource, launchDocument, mod, openDiagram, setLanguage } from './helpers';
 
 const handbook = readFileSync(new URL('../../examples/traveling-exhibition.zh-CN.md', import.meta.url), 'utf8');
 const diagrams = [...handbook.matchAll(/^```mermaid\n([\s\S]*?)\n```$/gm)].map(match => match[1]);
@@ -79,7 +79,7 @@ test('narrow English tools, keyboard search, template recovery and source-only d
   await launchDocument(page, source);
   await openDiagram(page);
   await page.getByRole('button', { name: '关闭图表工作台', exact: true }).click();
-  await page.getByRole('combobox', { name: '界面语言' }).selectOption('en');
+  await setLanguage(page, 'en');
   await page.setViewportSize({ width: 390, height: 740 });
   await page.getByRole('button', { name: 'Edit diagram on the visual canvas', exact: true }).click();
   const dialog = page.locator('.mermaid-workbench');

@@ -4,62 +4,40 @@ import { initialDocument } from '@/lib/localized-content';
 import { maxSharedTextBytes } from '@/lib/collaboration-limits';
 import { documentLineEndings, normalizeDocumentText, serializeDocument } from '@/lib/document-line-endings';
 import { minimalDocumentChanges } from '@/lib/document-changes';
-import { t, uiMessage, setLocale } from '@/lib/i18n';
+import { t, uiMessage } from '@/lib/i18n';
 import { desktopHost, localHostRunning, subscribeLocalHost } from '@/lib/desktop-host';
+import { leavingChoices } from '@/lib/leaving-document';
 import { useLocale } from '@/lib/use-locale';
+import { useTheme } from '@/lib/use-theme';
 
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
-import { applyMarkdownEdit, inlineCommand, baseEditorExtensions, searchLocale } from '@/lib/markdown-editor-commands';
+import { applyMarkdownEdit, inlineCommand, baseEditorExtensions, editorTheme, searchLocale } from '@/lib/markdown-editor-commands';
 import { lineMarkdownEdit, type MarkdownLineStyle } from '@/lib/markdown-editing';
 import { Prec } from '@codemirror/state';
 import { openSearchPanel } from '@codemirror/search';
 import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
 import { undo, redo, indentMore, isolateHistory } from '@codemirror/commands';
 import { findCodeBlock, formatCode, UnsupportedCodeLanguageError } from '@/lib/code-blocks';
-import {
-  ArrowLeft,
-  ListTree,
-  Bot,
-  Braces,
-  Check,
-  Circle,
-  Eye,
-  Scan,
-  FileDown,
-  FilePlus2,
-  FileText,
-  Folder,
-  FolderOpen,
-  LogIn,
-  LoaderCircle,
-  PanelLeft,
-  PenLine,
-  RefreshCw,
-  Save,
-  Settings2,
-  Sparkles,
-  Users,
-  TextQuote,
-  Workflow,
-  X,
-} from 'lucide-react';
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Check, FileDown, FilePlus2, FileText, Folder, FolderOpen, LogIn, RefreshCw, Sparkles, Users, Workflow, X } from 'lucide-react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import AssistantPanel from '@/components/AssistantPanel';
 import AiContextPanel from '@/components/AiContextPanel';
-import AiConversation from '@/components/AiConversation';
 import { useAiProjectContext } from '@/lib/use-ai-project-context';
 import { useAiConversation } from '@/lib/use-ai-conversation';
 import { useDocumentQuestions } from '@/lib/use-document-questions';
 import ConfirmDialog, { type ConfirmationRequest } from '@/components/ConfirmDialog';
+import SaveChangesDialog, { type SaveChoice } from '@/components/SaveChangesDialog';
 import DiffModal from '@/components/DiffModal';
 import MarkdownPreview from '@/components/MarkdownPreview';
 import HeaderMenu from '@/components/HeaderMenu';
 import MarkdownFormattingToolbar from '@/components/MarkdownFormattingToolbar';
+import SplitDivider from '@/components/SplitDivider';
+import TopBar, { type ViewMode } from '@/components/TopBar';
 import DocumentOutline from '@/components/DocumentOutline';
-import FileExplorer from '@/components/FileExplorer';
+import FileTree from '@/components/FileTree';
 import type { OutlineHeading } from '@/lib/document-outline';
 import MermaidWorkbench from '@/components/MermaidWorkbench';
-import SettingsModal from '@/components/SettingsModal';
+import SettingsModal, { type SettingsTab } from '@/components/SettingsModal';
 import { isDesktopRuntime, streamAi } from '@/lib/ai-client';
 import { createAiPrompts } from '@/lib/ai-writing-prompts';
 import { applyTextEdits } from '@/lib/ai-text-edits';
@@ -67,7 +45,6 @@ import { mergeAiContextDocuments, type AiContextDocument } from '@/lib/ai-contex
 import { onModelProfileChange, loadModelProfiles, saveModelProfiles, selectModelProfile, modelConfigStorage, type ModelConfigStorage } from '@/lib/model-config';
 import { activeModelProfile, emptyModelConfig, emptyModelProfiles, type ModelProfiles } from '@/lib/model-profiles';
 import ModelSwitcher from '@/components/ModelSwitcher';
-import ModelLoadDialog from '@/components/ModelLoadDialog';
 import { parseMermaid } from '@/lib/mermaid-runtime';
 import { mermaidSafetyError } from '@/lib/mermaid-workbench';
 import { anchoredScrollTop } from '@/lib/scroll-sync';
@@ -92,6 +69,7 @@ import {
   listenLocalOpened,
   readLaunchTarget,
   readLocalMarkdown,
+  refreshMarkdownFolder,
   saveLocalMarkdown,
   savePastedImage,
   type LocalDocument,
@@ -99,17 +77,31 @@ import {
   type LocalWorkspace,
 } from '@/lib/local-desktop';
 import { includeSavedFile } from '@/lib/local-workspace';
+import { shortcut } from '@/lib/shortcuts';
 
 const CollaborationFlow = lazy(() => import('@/components/CollaborationFlow'));
-const CollaborationServers = lazy(() => import('@/components/CollaborationServers'));
-
-type ViewMode = 'split' | 'editor' | 'preview';
 
 function restoredViewMode(): ViewMode {
   try {
     const saved = window.localStorage.getItem('prosemap.viewMode');
     return saved === 'editor' || saved === 'preview' ? saved : 'split';
   } catch { return 'split'; }
+}
+
+const SIDEBAR_STORAGE_KEY = 'prosemap.sidebarOpen';
+
+// Narrower than this, the sidebar lies over the text instead of beside it (see globals.css).
+const sidebarCovers = () => window.matchMedia('(max-width: 820px)');
+
+/** Open where there is room for it, until someone chooses. An outline left open before there was a sidebar counts as a choice. */
+function restoredSidebar(): boolean {
+  if (sidebarCovers().matches) return false;
+  try {
+    const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    if (saved !== null) return saved === 'true';
+    if (window.localStorage.getItem('prosemap.outlineOpen') === 'true') return true;
+  } catch { /* The width decides. */ }
+  return window.innerWidth >= 1100;
 }
 
 // Layout changes rewrap prose and can reset WebKit's scroll box. Use the
@@ -136,10 +128,9 @@ type MermaidWorkbenchSession = {
 
 type ReplaceableDocument = Omit<LocalDocument, 'path'> & { path: string | null };
 
-type ActiveConfirmation = {
-  id: number;
-  request: ConfirmationRequest;
-};
+// Either a yes-or-no question, or what to do with the edits of the document named here.
+type Question = { request: ConfirmationRequest } | { unsaved: string; note: string };
+type ActiveConfirmation = { id: number; question: Question };
 
 type EditorSnapshot = {
   document: string;
@@ -152,7 +143,8 @@ type EditorSelection = {
   head: number;
 };
 
-const editorBasicSetup = { lineNumbers: true, highlightActiveLine: true, highlightActiveLineGutter: true, foldGutter: true, autocompletion: true, bracketMatching: true, closeBrackets: true, history: true };
+// The shared extensions bring their own gutters.
+const editorBasicSetup = { lineNumbers: false, foldGutter: false };
 
 function normalizeMermaidStream(value: string): string {
   return value
@@ -188,6 +180,7 @@ export default function AppEntry() {
 
 function Home() {
   const locale = useLocale();
+  const theme = useTheme();
   const documentSessionRef = useRef(0);
   const documentSession = documentSessionRef.current;
   const [content, setContent] = useState(initialDocument);
@@ -204,6 +197,7 @@ function Home() {
   const [focusMode, setFocusMode] = useState(false);
   const focusToggleRef = useRef<HTMLButtonElement>(null);
   const focusReadingRef = useRef<number | null>(null);
+  const leavingFocusRef = useRef(false);
   const viewMode = focusMode && workspaceView === 'split' ? 'editor' : workspaceView;
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [focusAssistantOpen, setFocusAssistantOpen] = useState(false);
@@ -212,8 +206,10 @@ function Home() {
   const assistantOpener = useRef<HTMLElement | null>(null);
   const questions = useDocumentQuestions();
   const resetQuestions = questions.reset;
-  const [assistantAction, setAssistantAction] = useState<AssistAction>('polish');
+  const [assistantAction, setAssistantAction] = useState<AssistAction>('custom');
   const [assistantInstructionDrafts, setAssistantInstructionDrafts] = useState<Partial<Record<AssistAction, string>>>({});
+  // Edits follow the selection until someone asks for the whole document; a new selection leads again.
+  const [wholeDocument, setWholeDocument] = useState(false);
   const [mermaidWorkbench, setMermaidWorkbench] = useState<MermaidWorkbenchSession | null>(null);
   const [previewHeading, setPreviewHeading] = useState<{ line: number }>();
   const [roomInBackground, setRoomInBackground] = useState(false);
@@ -224,10 +220,10 @@ function Home() {
     return () => window.clearInterval(timer);
   }, [hostRunning]);
   const [sharingDraft, setSharingDraft] = useState<{ title: string; markdown: string } | 'join' | null>(null);
-  const [serversOpen, setServersOpen] = useState(false);
   const sharedPendingRef = useRef(false);
   const sharedPending = useCallback((value: boolean) => { sharedPendingRef.current = value; }, []);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
+  const settingsOpen = settingsTab !== null;
   const [modelProfiles, setModelProfiles] = useState<ModelProfiles>(emptyModelProfiles);
   const [modelsLoading, setModelsLoading] = useState(true);
   const [credentialStorage, setCredentialStorage] = useState<ModelConfigStorage>('memory');
@@ -245,18 +241,14 @@ function Home() {
   const [dragging, setDragging] = useState(false);
   const [localPath, setLocalPath] = useState<string | null>(null);
   const [localWorkspace, setLocalWorkspace] = useState<LocalWorkspace | null>(null);
-  const [navigationPanel, setNavigationPanel] = useState<'files' | 'outline' | null>(() => {
-    try { return window.localStorage.getItem('prosemap.outlineOpen') === 'true' ? 'outline' : null; }
-    catch { return null; }
-  });
-  const fileExplorerOpen = navigationPanel === 'files';
-  const outlineOpen = navigationPanel === 'outline';
-  const [previewOutlineLine, setPreviewOutlineLine] = useState(1);
-  const outlineToggleRef = useRef<HTMLButtonElement>(null);
+  const [refreshingFiles, setRefreshingFiles] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(restoredSidebar);
   useEffect(() => {
-    try { window.localStorage.setItem('prosemap.outlineOpen', String(outlineOpen)); }
-    catch { /* Keep the panel usable when storage is unavailable. */ }
-  }, [outlineOpen]);
+    const query = sidebarCovers(), change = () => setSidebarOpen(restoredSidebar());
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
+  const [previewOutlineLine, setPreviewOutlineLine] = useState(1);
   const projectContext = useAiProjectContext();
   const resetProjectContext = projectContext.reset;
   const validateAttachmentCount = projectContext.validateAttachmentCount;
@@ -286,13 +278,16 @@ function Home() {
   const configChangedRef = useRef(false);
   const configLoadRef = useRef<Promise<[ModelProfiles | null, ModelConfigStorage]> | null>(null);
   const confirmationIdRef = useRef(0);
-  const confirmationResolverRef = useRef<{ id: number; resolve: (confirmed: boolean) => void } | null>(null);
+  const confirmationResolverRef = useRef<{ id: number; resolve: (choice: SaveChoice) => void } | null>(null);
   const closeConfirmationPendingRef = useRef(false);
   const activeWorkbenchSessionRef = useRef<number | null>(null);
   const workbenchPendingRef = useRef(false);
   const documentPathRef = useRef<string | null>(null);
   const savedContentRef = useRef<string | null>(null);
   const savePendingRef = useRef(false);
+  // The save being written, and what leaving a document needs. Listeners that outlive a render read them here.
+  const saveTaskRef = useRef<Promise<void>>(Promise.resolve());
+  const currentDocumentRef = useRef<{ name: string; save: () => Promise<unknown> }>({ name: '', save: async () => {} });
   const imagePasteHandlerRef = useRef<((files: File[], view: EditorView) => void) | null>(null);
   const imagePasteQueueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingPastesRef = useRef(new Set<{ from: number; to: number; selected: string }>());
@@ -309,7 +304,7 @@ function Home() {
     focusReadingRef.current = workspaceView === 'preview' && preview && view ? previewPosition(preview, view.state.doc.lines) : null;
     setFocusAssistantOpen(false);
     setFocusMode(next);
-    if (!next) window.requestAnimationFrame(() => focusToggleRef.current?.focus({ preventScroll: true }));
+    leavingFocusRef.current = !next;
   }, [workspaceView]);
 
   useLayoutEffect(() => {
@@ -322,6 +317,9 @@ function Home() {
     if (focusMode) {
       if (viewMode === 'preview') preview?.focus({ preventScroll: true });
       else view?.focus();
+    } else if (leavingFocusRef.current) {
+      leavingFocusRef.current = false;
+      focusToggleRef.current?.focus({ preventScroll: true });
     }
     const savedLine = focusReadingRef.current;
     focusReadingRef.current = null;
@@ -350,7 +348,7 @@ function Home() {
   const showToast = useCallback((kind: 'success' | 'error' | 'info', message: string) => {
     setToast({ kind, message });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2800);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), kind === 'error' ? 8000 : 2800);
   }, []);
 
   const formatCurrentCodeBlock = useCallback(async () => {
@@ -397,9 +395,9 @@ function Home() {
       imagePasteHandlerRef.current?.(files, view);
       return true;
     },
-  }), searchLocale(locale), keymap.of([
+  }), searchLocale(locale), editorTheme(theme), keymap.of([
     { key: 'Mod-Shift-f', run: () => { void formatCurrentCodeBlock(); return true; } },
-  ])], [formatCurrentCodeBlock, locale, rawDocument]);
+  ])], [formatCurrentCodeBlock, locale, rawDocument, theme]);
 
   const replaceAiContextDocuments = useCallback((documents: AiContextDocument[]) => {
     aiContextDocumentsRef.current = documents;
@@ -455,22 +453,24 @@ function Home() {
     const main = update.state.selection.main;
     setSelection({ from: main.from, to: main.to, text: update.state.sliceDoc(main.from, main.to) });
     setCursorLine(update.state.doc.lineAt(main.head).number);
+    if (update.selectionSet) setWholeDocument(false);
   }, []);
 
-  const askConfirmation = useCallback((request: ConfirmationRequest) => new Promise<boolean>((resolve) => {
+  const ask = useCallback((question: Question) => new Promise<SaveChoice>((resolve) => {
     const id = ++confirmationIdRef.current;
     const previous = confirmationResolverRef.current;
     confirmationResolverRef.current = { id, resolve };
-    setConfirmation({ id, request });
-    previous?.resolve(false);
+    setConfirmation({ id, question });
+    previous?.resolve('cancel');
   }), []);
+  const askConfirmation = useCallback(async (request: ConfirmationRequest) => await ask({ request }) !== 'cancel', [ask]);
 
-  const resolveConfirmation = useCallback((id: number, confirmed: boolean) => {
+  const answerQuestion = useCallback((id: number, choice: SaveChoice) => {
     const pending = confirmationResolverRef.current;
     if (!pending || pending.id !== id) return;
     confirmationResolverRef.current = null;
     setConfirmation((current) => current?.id === id ? null : current);
-    pending.resolve(confirmed);
+    pending.resolve(choice);
   }, []);
 
   const handleWorkbenchPendingChanges = useCallback((sessionId: number, pending: boolean) => {
@@ -478,24 +478,45 @@ function Home() {
     workbenchPendingRef.current = pending;
   }, []);
 
-  const confirmDocumentReplacement = useCallback(async (creating: boolean) => {
-    const documentPending = dirtyRef.current;
-    const workbenchPending = workbenchPendingRef.current;
-    if (!documentPending && !workbenchPending) return true;
+  /** Asks what to do with unsaved work, and does it. True once nothing is left that leaving would lose by accident. */
+  const resolveUnsaved = useCallback(async (leaving: 'new' | 'open' | 'close'): Promise<boolean> => {
+    const closing = leaving === 'close';
+    const risk = { document: dirtyRef.current, diagram: workbenchPendingRef.current, shared: closing && sharedPendingRef.current };
+    const hosting = closing && localHostRunning() ? t('退出将停止本机协作服务并断开所有来宾。已保存的房间可在下次开房时恢复。') : '';
+    const choices = leavingChoices(risk, '__TAURI_INTERNALS__' in window);
+    if (choices === 'leave' && !hosting) return true;
+    if (choices === 'save') {
+      const choice = await ask({ unsaved: currentDocumentRef.current.name || t('未命名文档'), note: hosting });
+      if (choice !== 'save') return choice === 'discard';
+      // An earlier save may still be writing. Afterwards, save what it did not include.
+      await saveTaskRef.current;
+      if (dirtyRef.current) await currentDocumentRef.current.save();
+      return !dirtyRef.current && !workbenchPendingRef.current;
+    }
+    if (closing) {
+      const lost = risk.shared ? t("共享正文或附件尚未同步。关闭窗口将放弃待同步的内容和本机未保存的草稿。")
+        : risk.document && risk.diagram ? t("当前文档和图表草稿都有尚未保存的修改。关闭后，这些修改将无法恢复。")
+          : risk.diagram ? t("当前图表草稿尚未应用到文档。关闭后，这些修改将无法恢复。") : '';
+      return askConfirmation({
+        title: t("关闭 ProseMap？"),
+        message: [lost, hosting].filter(Boolean).join(' '),
+        confirmLabel: t(lost ? "放弃并关闭" : "关闭 ProseMap"),
+        cancelLabel: t("继续编辑"),
+        destructive: true,
+      });
+    }
     return askConfirmation({
       title: t("放弃未保存的修改？"),
-      message: creating
+      message: leaving === 'new'
         ? t("新建文档会丢弃当前未保存的修改。若要保留，请先保存当前文档。")
-        : documentPending && workbenchPending
-          ? t("当前文档和图表草稿都有尚未保存的修改。继续打开其他文档后，这些修改将无法恢复。")
-          : workbenchPending
-            ? t("当前图表草稿尚未应用到文档。继续打开其他文档后，这份草稿将无法恢复。")
-            : t("当前文档的修改尚未保存。继续打开其他文档后，这些修改将无法恢复。"),
-      confirmLabel: creating ? t("放弃并新建") : t("放弃并打开"),
+        : !risk.diagram ? t("当前文档的修改尚未保存。继续打开其他文档后，这些修改将无法恢复。")
+          : risk.document ? t("当前文档和图表草稿都有尚未保存的修改。继续打开其他文档后，这些修改将无法恢复。")
+            : t("当前图表草稿尚未应用到文档。继续打开其他文档后，这份草稿将无法恢复。"),
+      confirmLabel: leaving === 'new' ? t("放弃并新建") : t("放弃并打开"),
       cancelLabel: t("继续编辑"),
       destructive: true,
     });
-  }, [askConfirmation]);
+  }, [ask, askConfirmation]);
 
   useEffect(() => {
     let active = true;
@@ -536,7 +557,7 @@ function Home() {
     }
   }
 
-  const modelSwitcher = <ModelSwitcher settings={modelProfiles} disabled={modelsLoading || modelsSaving || settingsOpen} onSelect={(id) => void switchModel(id)} onManage={() => setSettingsOpen(true)} />;
+  const modelSwitcher = <ModelSwitcher settings={modelProfiles} disabled={modelsLoading || modelsSaving || settingsOpen} onSelect={(id) => void switchModel(id)} onManage={() => setSettingsTab('models')} />;
 
   const applyLocalDocument = useCallback((document: ReplaceableDocument, announcement: string | false = t("已打开 {0}", document.name)) => {
     setPreviewHeading(undefined);
@@ -572,13 +593,16 @@ function Home() {
     announcement?: string | false,
   ) => {
     if (requestId !== documentOpenRequestRef.current) return false;
-    if (!(await confirmDocumentReplacement(document === 'new'))) return false;
+    const unsaved = dirtyRef.current;
+    if (!(await resolveUnsaved(document === 'new' ? 'new' : 'open'))) return false;
     if (requestId !== documentOpenRequestRef.current) return false;
+    // Saved to the very file being opened: it is open already, and what was read before the save is older.
+    if (unsaved && !dirtyRef.current && document !== 'new' && document.path === documentPathRef.current) return true;
     if (document === 'new') {
       applyLocalDocument({ path: null, name: t('未命名文档'), content: '' }, t('已新建空白文档'));
       // In narrow windows the side panels cover the writing surface.
-      if (window.matchMedia('(max-width: 820px)').matches) {
-        setNavigationPanel(null);
+      if (sidebarCovers().matches) {
+        setSidebarOpen(false);
         setAssistantOpen(false);
         setFocusAssistantOpen(false);
       }
@@ -587,7 +611,7 @@ function Home() {
       applyLocalDocument(document, announcement);
     }
     return true;
-  }, [applyLocalDocument, confirmDocumentReplacement]);
+  }, [applyLocalDocument, resolveUnsaved]);
 
   const newDocument = useCallback(() => {
     void commitDocumentReplacement(++documentOpenRequestRef.current, 'new');
@@ -606,6 +630,8 @@ function Home() {
   const saveDocument = useCallback(async (saveAs = false) => {
     if (savePendingRef.current) return;
     savePendingRef.current = true;
+    let finished = () => {};
+    saveTaskRef.current = new Promise(resolve => { finished = resolve; });
     setIsSaving(true);
     const requestId = ++saveRequestIdRef.current;
     const documentSession = documentSessionRef.current;
@@ -649,8 +675,10 @@ function Home() {
     } finally {
       savePendingRef.current = false;
       setIsSaving(false);
+      finished();
     }
   }, [content, documentName, localPath, localWorkspace?.root, rawDocument, showToast, updateDirtyState]);
+  useLayoutEffect(() => { currentDocumentRef.current = { name: documentName.trim(), save: () => saveDocument() }; }, [documentName, saveDocument]);
 
   const reloadDocument = useCallback(async () => {
     const path = documentPathRef.current;
@@ -736,7 +764,8 @@ function Home() {
     };
   }, [saveDocument, showToast]);
 
-  useEffect(() => {
+  // With the commit, not after it: the next key press already sees a file just saved or opened.
+  useLayoutEffect(() => {
     function guardNativeEditorInput(event: Event) {
       const view = editorRef.current?.view;
       const active = document.activeElement;
@@ -830,7 +859,7 @@ function Home() {
             void commitDocumentReplacement(requestId, target.document);
           } else {
             setLocalWorkspace(target.workspace);
-            setNavigationPanel('files');
+            setSidebarOpen(true);
             showToast('success', t("已打开文件夹 {0}", target.workspace.name));
           }
         }, (message) => {
@@ -843,7 +872,7 @@ function Home() {
           await commitDocumentReplacement(launchRequestId, target.document, false);
         } else {
           setLocalWorkspace(target.workspace);
-          setNavigationPanel('files');
+          setSidebarOpen(true);
         }
       } catch (reason) {
         if (active) showToast('error', uiMessage(typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t("无法读取启动文件")));
@@ -855,7 +884,7 @@ function Home() {
   useEffect(() => () => {
     abortRef.current?.abort();
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    confirmationResolverRef.current?.resolve(false);
+    confirmationResolverRef.current?.resolve('cancel');
     confirmationResolverRef.current = null;
   }, []);
 
@@ -887,27 +916,12 @@ function Home() {
       const currentWindow = getCurrentWindow();
       void desktopHost({ action: 'status' }).catch(() => {});
       const stopListening = await currentWindow.onCloseRequested(async (event) => {
-        const documentPending = dirtyRef.current;
-        const workbenchPending = workbenchPendingRef.current;
-        const hosting = localHostRunning();
-        if (!documentPending && !workbenchPending && !sharedPendingRef.current && !hosting) return;
+        if (!dirtyRef.current && !workbenchPendingRef.current && !sharedPendingRef.current && !localHostRunning()) return;
         event.preventDefault();
         if (closeConfirmationPendingRef.current) return;
         closeConfirmationPendingRef.current = true;
         try {
-          const unsaved = sharedPendingRef.current ? t("共享正文或附件尚未同步。关闭窗口将放弃待同步的内容和本机未保存的草稿。") : documentPending && workbenchPending
-              ? t("当前文档和图表草稿都有尚未保存的修改。关闭后，这些修改将无法恢复。")
-              : workbenchPending
-                ? t("当前图表草稿尚未应用到文档。关闭后，这些修改将无法恢复。")
-                : documentPending ? t("当前文档有未保存的修改。关闭后，这些修改将无法恢复。") : '';
-          const confirmed = await askConfirmation({
-            title: t("关闭 ProseMap？"),
-            message: [unsaved, hosting ? t('退出将停止本机协作服务并断开所有来宾。已保存的房间可在下次开房时恢复。') : ''].filter(Boolean).join(' '),
-            confirmLabel: t(unsaved ? "放弃并关闭" : "关闭 ProseMap"),
-            cancelLabel: t("继续编辑"),
-            destructive: true,
-          });
-          if (confirmed) await currentWindow.destroy();
+          if (await resolveUnsaved('close')) await currentWindow.destroy();
         } catch (reason) {
           if (active) showToast('error', reason instanceof Error ? reason.message : t("无法关闭应用，请先保存文档后重试"));
         } finally {
@@ -921,7 +935,7 @@ function Home() {
       if (active) showToast('error', t("窗口关闭保护初始化失败，请先保存文档再退出"));
     });
     return () => { active = false; unlisten?.(); };
-  }, [askConfirmation, showToast]);
+  }, [resolveUnsaved, showToast]);
 
   useEffect(() => {
     if (viewMode !== 'split') {
@@ -936,6 +950,12 @@ function Home() {
     let animationFrame: number | null = null;
     let pendingSync: { source: HTMLElement; target: HTMLElement } | null = null;
     let suppressedScroll: { element: HTMLElement; expectedTop: number } | null = null;
+    // The pane someone scrolls leads for a moment. The other one can still move by itself
+    // afterwards, as lines drawn for the first time turn out taller than estimated. That
+    // must bring it back in line, not pull the first pane away.
+    let lead: { pane: HTMLElement; until: number } | null = null;
+    const leading = () => lead && performance.now() < lead.until ? lead.pane : null;
+    const takeLead = (pane: HTMLElement) => { lead = { pane, until: performance.now() + 150 }; };
 
     function isVisibleScroller(element: HTMLElement) {
       return element.clientHeight > 0
@@ -976,12 +996,21 @@ function Home() {
         }
         suppressedScroll = null;
       }
+      if (leading() === target) { scheduleSync(target, source); return; }
+      takeLead(source);
       scheduleSync(source, target);
     }
 
     const handleEditorScroll = () => handleScroll(editorScroller, previewScroller);
     const handlePreviewScroll = () => handleScroll(previewScroller, editorScroller);
-    const syncPreviewFromEditor = () => scheduleSync(editorScroller, previewScroller);
+    const syncPreviewFromEditor = () => leading() === previewScroller ? scheduleSync(previewScroller, editorScroller) : scheduleSync(editorScroller, previewScroller);
+    // Someone turning to the other pane takes the lead with them at once.
+    const inputs = ['wheel', 'pointerdown', 'touchstart', 'keydown'] as const;
+    const leadFromEditor = () => takeLead(editorScroller), leadFromPreview = () => takeLead(previewScroller);
+    for (const type of inputs) {
+      editorScroller.addEventListener(type, leadFromEditor, { capture: true, passive: true });
+      previewScroller.addEventListener(type, leadFromPreview, { capture: true, passive: true });
+    }
 
     editorScroller.addEventListener('scroll', handleEditorScroll, { passive: true });
     previewScroller.addEventListener('scroll', handlePreviewScroll, { passive: true });
@@ -995,6 +1024,10 @@ function Home() {
     return () => {
       editorScroller.removeEventListener('scroll', handleEditorScroll);
       previewScroller.removeEventListener('scroll', handlePreviewScroll);
+      for (const type of inputs) {
+        editorScroller.removeEventListener(type, leadFromEditor, { capture: true });
+        previewScroller.removeEventListener(type, leadFromPreview, { capture: true });
+      }
       resizeObserver.disconnect();
       if (animationFrame !== null) window.cancelAnimationFrame(animationFrame);
       if (syncPreviewFromEditorRef.current === syncPreviewFromEditor) {
@@ -1012,7 +1045,7 @@ function Home() {
   // Reading in preview mode has no editor selection; track its visible heading.
   useEffect(() => {
     const preview = previewScrollRef.current;
-    if (!outlineOpen || viewMode !== 'preview' || !preview) return;
+    if (!sidebarOpen || viewMode !== 'preview' || !preview) return;
     let frame: number | null = null;
     const update = () => {
       frame = null;
@@ -1029,7 +1062,7 @@ function Home() {
     preview.addEventListener('scroll', onScroll, { passive: true });
     update();
     return () => { preview.removeEventListener('scroll', onScroll); if (frame !== null) window.cancelAnimationFrame(frame); };
-  }, [outlineOpen, viewMode, previewContent]);
+  }, [sidebarOpen, viewMode, previewContent]);
 
   function navigateToHeading(heading: OutlineHeading) {
     const view = editorRef.current?.view;
@@ -1062,6 +1095,22 @@ function Home() {
       previewReadingLineRef.current = null;
     }
     setViewMode(nextMode);
+  }
+
+  function chooseView(nextMode: ViewMode, event: MouseEvent<HTMLButtonElement>) {
+    // A pointer return from reading resumes writing at the retained selection.
+    // Keyboard and assistive activation keep focus on the control.
+    const resume = nextMode === 'editor' && viewMode === 'preview' && event.detail > 0;
+    event.currentTarget.focus({ preventScroll: true });
+    changeViewMode(nextMode);
+    if (resume) returnToDocument();
+  }
+
+  function toggleSidebar() {
+    setSidebarOpen(!sidebarOpen);
+    if (sidebarCovers().matches) return;
+    try { window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(!sidebarOpen)); }
+    catch { /* The choice lasts for this session. */ }
   }
 
   function readEditorSnapshot(): EditorSnapshot {
@@ -1171,10 +1220,25 @@ function Home() {
       const workspace = await pickMarkdownFolder();
       if (!workspace) return;
       setLocalWorkspace(workspace);
-      setNavigationPanel('files');
+      setSidebarOpen(true);
       showToast('success', t("已打开文件夹 {0}", workspace.name));
     } catch (reason) {
       showToast('error', typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t("文件夹打开失败，请重试"));
+    }
+  }
+
+  async function refreshFiles() {
+    const root = localWorkspace?.root;
+    if (!root || refreshingFiles) return;
+    setRefreshingFiles(true);
+    try {
+      const refreshed = await refreshMarkdownFolder(root);
+      // Another folder may have been opened meanwhile.
+      setLocalWorkspace(current => current?.root === root ? refreshed : current);
+    } catch (reason) {
+      showToast('error', uiMessage(typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t('无法刷新文件夹')));
+    } finally {
+      setRefreshingFiles(false);
     }
   }
 
@@ -1188,13 +1252,6 @@ function Home() {
     } catch (reason) {
       showToast('error', typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t("文件读取失败，请重试"));
     }
-  }
-
-  function openAssistant(action: AssistAction, opener: HTMLButtonElement) {
-    assistantOpener.current = opener;
-    setAssistantMode('edit');
-    setAssistantAction(action);
-    setAssistantOpen(true);
   }
 
   function closeAssistant() {
@@ -1218,18 +1275,20 @@ function Home() {
     window.requestAnimationFrame(() => editorRef.current?.view?.focus());
   }
 
+  const resumeWriting = useCallback(() => editorRef.current?.view?.focus(), []);
+
   function captureWorkbenchInsertion() {
     workbenchOpenSnapshotRef.current = readEditorSnapshot();
   }
 
-  function openMermaidWorkbench(createNew = false) {
+  function openMermaidWorkbench() {
     // Capture on pointer-down, before blur/selection updates caused by toolbar
     // focus. Keyboard activation reads the current CodeMirror selection.
     const captured = workbenchOpenSnapshotRef.current;
     workbenchOpenSnapshotRef.current = null;
     const current = readEditorSnapshot();
     const snapshot = captured?.document === current.document ? captured : current;
-    openMermaidTarget(createNew ? null : findMermaidTarget(snapshot.document, snapshot.head), snapshot);
+    openMermaidTarget(findMermaidTarget(snapshot.document, snapshot.head), snapshot);
   }
 
   function openMermaidTarget(target: MermaidTarget, editorSnapshot = readEditorSnapshot()) {
@@ -1294,16 +1353,17 @@ function Home() {
 
   async function runAssistant(instruction: string) {
     if (!configured) {
-      setSettingsOpen(true);
+      setSettingsTab('models');
       return;
     }
 
     const isMermaid = assistantAction === 'mermaid';
+    const useSelection = selection.from !== selection.to && !wholeDocument;
     const target = isMermaid
       ? mermaidTarget
         ? { from: mermaidTarget.from, to: mermaidTarget.to, original: mermaidTarget.source, displayedOriginal: mermaidTarget.fenced }
         : { from: selection.from, to: selection.from, original: '', displayedOriginal: '' }
-      : selection.from !== selection.to
+      : useSelection
         ? { from: selection.from, to: selection.to, original: content.slice(selection.from, selection.to), displayedOriginal: content.slice(selection.from, selection.to) }
         : { from: 0, to: content.length, original: content, displayedOriginal: content };
 
@@ -1337,7 +1397,7 @@ function Home() {
     try {
       const references = await projectContext.resolve(aiContextDocumentsRef.current);
       if (controller.signal.aborted || proposalIdRef.current !== id) return;
-      const prompts = createAiPrompts(assistantAction, target.original, instruction, !isMermaid && selection.from !== selection.to, references);
+      const prompts = createAiPrompts(assistantAction, target.original, instruction, !isMermaid && useSelection, references);
       prompts.system += '\n历史输出可能尚未应用或已被人工修改。以最新用户消息中的文档和处理范围为准，并延续历史中仍适用的要求。';
       const history = await conversation.prepare(
         config,
@@ -1391,7 +1451,7 @@ function Home() {
       if (documentRevisionRef.current !== initial.documentRevision) throw new Error(t('文档已发生变化，请重新生成建议'));
       const inserted = isMermaid && !mermaidTarget ? `\n\n${finalText}\n` : finalText;
       setProposal((current) => current?.id === id ? { ...current, modified: inserted, status: 'ready' } : current);
-      conversation.append({ id: String(id), instruction: `${t(ACTION_LABELS[assistantAction])}${instruction ? ': ' + instruction : ''}`, output: finalText || t('（此建议将清空处理范围内的文字）'), status: 'proposed' });
+      conversation.append({ id: String(id), instruction: assistantAction === 'custom' ? instruction : `${t(ACTION_LABELS[assistantAction])}${instruction ? ': ' + instruction : ''}`, output: finalText || t('（此建议将清空处理范围内的文字）'), status: 'proposed' });
     } catch (reason) {
       if (controller.signal.aborted) return;
       const message = typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t("生成失败，请检查模型配置");
@@ -1429,18 +1489,23 @@ function Home() {
     showToast('success', t("已接受修改"));
   }
 
-  const targetLength = assistantAction === 'mermaid'
-    ? (mermaidTarget?.source.length ?? 0)
-    : (selection.text.length || content.length);
-
   const assistantToggle = <button type="button" className={`workspace-assistant-toggle${assistantVisible ? ' active' : ''}`}
     aria-label={t('AI 文字助手')} aria-expanded={assistantVisible} aria-controls="writing-assistant"
     onClick={event => {
       assistantOpener.current = event.currentTarget;
       if (focusMode) setFocusAssistantOpen(open => !open);
       else setAssistantOpen(open => !open);
-      if (!assistantVisible) requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('#writing-assistant .assistant-mode-switch [aria-pressed="true"]')?.focus({ preventScroll: true }));
-    }}><Bot size={15} aria-hidden="true" />{t('AI 助手')}</button>;
+      if (!assistantVisible) requestAnimationFrame(() => document.querySelector<HTMLElement>('#writing-assistant :is(textarea, .configure-callout)')?.focus({ preventScroll: true }));
+    }}><Sparkles size={15} aria-hidden="true" /><span className="wide-label">{t('AI 助手')}</span><span className="compact-label">AI</span></button>;
+
+  const share = roomInBackground ? <button type="button" className="header-button share-return" aria-label={t('返回共享文档')} title={t('返回共享文档')} onClick={() => setRoomInBackground(false)}><Users size={16} aria-hidden="true" /><span>{t('返回共享文档')}</span></button>
+    : <HeaderMenu className="share-menu" label={t(hostRunning ? '本机开房中' : '共享')} icon={<Users size={16} aria-hidden="true" />} items={[
+      { id: 'share', label: t(hostRunning ? '管理本机协作服务' : '共享此文档'), icon: <Users size={15} aria-hidden="true" />,
+        onSelect: () => setSharingDraft({ title: safeDocumentName(documentName), markdown: editorRef.current?.view?.state.doc.toString() ?? content }) },
+      { id: 'join', label: t('加入共享文档'), icon: <LogIn size={15} aria-hidden="true" />, onSelect: () => setSharingDraft('join') },
+    ]} />;
+
+  const diagramAction = mermaidTarget ? t('编辑当前图表') : t('新建图表');
 
   return (<>
     <main
@@ -1450,129 +1515,59 @@ function Home() {
       onDragLeave={(event) => { if (event.currentTarget === event.target) setDragging(false); }}
       onDrop={(event) => { event.preventDefault(); setDragging(false); const file = event.dataTransfer.files[0]; if (file) void loadFile(file); }}
     >
-      <header className="topbar">
-        {focusMode ? <button type="button" className="focus-exit" onClick={() => changeFocus(false)} aria-label={t('退出专注')} aria-keyshortcuts="Escape">
-          <ArrowLeft size={16} aria-hidden="true" />{t('退出专注')}<kbd aria-hidden="true">Esc</kbd>
-        </button> : <div className="brand">
-          <span className="brand-mark">P</span>
-          <div><strong>ProseMap</strong><small>Markdown &amp; Mermaid</small></div>
+      <TopBar name={documentName} onNameChange={setDocumentName} path={localPath} dirty={isDirty} saving={isSaving}
+        onSave={() => void saveDocument()} onSaved={resumeWriting}
+        fileItems={[
+          { id: 'new-document', label: t('新建文档'), icon: <FilePlus2 size={15} aria-hidden="true" />, shortcut: shortcut('Mod+N'), onSelect: newDocument },
+          { id: 'open-file', label: t('打开文件'), icon: <FolderOpen size={15} aria-hidden="true" />, shortcut: shortcut('Mod+O'), onSelect: () => void openFile() },
+          { id: 'open-folder', label: t('打开文件夹'), icon: <Folder size={15} aria-hidden="true" />, onSelect: () => void openFolder() },
+          { id: 'save-as', label: t('另存为'), icon: <FileDown size={15} aria-hidden="true" />, shortcut: shortcut('Mod+Shift+S'), disabled: isSaving, onSelect: () => void saveDocument(true) },
+          ...(localPath ? [{ id: 'reload', label: t('重新载入'), icon: <RefreshCw size={15} aria-hidden="true" />, title: t('重新读取磁盘文件；未保存的修改会先确认'), onSelect: () => void reloadDocument() }] : []),
+        ]}
+        view={viewMode} onViewChange={chooseView}
+        focusMode={focusMode} onFocusChange={changeFocus} focusToggle={focusToggleRef}
+        sidebarOpen={sidebarOpen} onSidebarToggle={toggleSidebar}
+        share={share} assistant={assistantToggle} onSettings={() => setSettingsTab(configured ? 'general' : 'models')} />
+
+      <section className={`workspace ${assistantVisible ? 'with-assistant' : ''}`}>
+        {sidebarOpen && <div id="sidebar" className="sidebar">
+          <FileTree key={localWorkspace?.root ?? 'empty'} workspace={localWorkspace} activePath={localPath} refreshing={refreshingFiles}
+            onNewDocument={newDocument} onOpen={entry => void openWorkspaceFile(entry)} onChooseFolder={() => void openFolder()} onRefresh={() => void refreshFiles()} />
+          <DocumentOutline key={documentSessionRef.current} markdown={previewContent}
+            activeLine={viewMode === 'preview' ? previewOutlineLine : cursorLine} onNavigate={navigateToHeading} />
         </div>}
 
-        <div className="document-control">
-          <FileText size={15} aria-hidden="true" />
-          <input value={documentName} title={documentName} onChange={(event) => setDocumentName(event.target.value)} aria-label={t("文档名称")} />
-          <span className={`saved-state ${isDirty ? 'dirty' : ''}`} role="status" aria-atomic="true">
-            {isSaving ? <LoaderCircle size={12} className="is-spinning" aria-hidden="true" /> : isDirty || !localPath ? <Circle size={8} aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
-            <span className="saved-state-label">{isSaving ? t("正在保存…") : isDirty ? t("未保存") : localPath ? t("已保存到本地") : t("本机内存")}</span>
-          </span>
-        </div>
-
-        <div className="top-actions">
-          {focusMode && assistantToggle}
-          <select className="language-switcher" aria-label={t('界面语言')} title={t('界面语言')} value={locale} onChange={(event) => setLocale(event.target.value === 'zh-CN' ? 'zh-CN' : 'en')}>
-            <option value="en" lang="en">EN</option>
-            <option value="zh-CN" lang="zh-CN">中文</option>
-          </select>
-          <div className="header-model-switcher"><ModelSwitcher settings={modelProfiles} disabled={modelsLoading || modelsSaving || settingsOpen} onSelect={(id) => void switchModel(id)} onManage={() => setSettingsOpen(true)} /></div>
-          <HeaderMenu className="file-menu" label={t('文件')} icon={<FolderOpen size={15} aria-hidden="true" />} items={[
-            { id: 'new-document', label: t('新建文档'), icon: <FilePlus2 size={15} aria-hidden="true" />, shortcut: '⌘/Ctrl N', onSelect: newDocument },
-            { id: 'open-file', label: t('打开文件'), icon: <FolderOpen size={15} aria-hidden="true" />, shortcut: '⌘/Ctrl O', onSelect: () => void openFile() },
-            { id: 'open-folder', label: t('打开文件夹'), icon: <Folder size={15} aria-hidden="true" />, onSelect: () => void openFolder() },
-            { id: 'save-as', label: t('另存为'), icon: <FileDown size={15} aria-hidden="true" />, shortcut: '⌘/Ctrl Shift S', disabled: isSaving, onSelect: () => void saveDocument(true) },
-            ...(localPath ? [{ id: 'reload', label: t('重新载入'), icon: <RefreshCw size={15} aria-hidden="true" />, title: t('重新读取磁盘文件；未保存的修改会先确认'), onSelect: () => void reloadDocument() }] : []),
-          ]} />
-          {roomInBackground ? <button type="button" className="header-button" onClick={() => setRoomInBackground(false)}><Users size={15}/>{t('返回共享文档')}</button>
-            : <HeaderMenu className="share-menu" label={t(hostRunning ? '本机开房中' : '共享')} icon={<Users size={15} aria-hidden="true" />} items={[
-              { id: 'share', label: t(hostRunning ? '管理本机协作服务' : '共享此文档'), icon: <Users size={15} aria-hidden="true" />,
-                onSelect: () => setSharingDraft({ title: safeDocumentName(documentName), markdown: editorRef.current?.view?.state.doc.toString() ?? content }) },
-              { id: 'join', label: t('加入共享文档'), icon: <LogIn size={15} aria-hidden="true" />, onSelect: () => setSharingDraft('join') },
-            ]} />}
-          <button type="button" className="header-primary" disabled={isSaving} aria-busy={isSaving} onClick={() => void saveDocument()} title={`${t("保存")} (⌘/Ctrl S)`} aria-label={t("保存")}>
-            {isSaving ? <LoaderCircle size={15} className="is-spinning" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}<span>{t("保存")}</span>
-          </button>
-          <button type="button" className="icon-button header-settings" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }} aria-label={t("设置")} title={t("设置")}><Settings2 size={17} /></button>
-        </div>
-      </header>
-
-      <div className="view-controls" role="group" aria-label={t("编辑器视图")}>
-        <div className="navigation-controls">
-        <button type="button" className={`files-toggle ${fileExplorerOpen ? 'active' : ''}`} aria-expanded={fileExplorerOpen} aria-controls="local-files" onClick={() => setNavigationPanel(current => current === 'files' ? null : 'files')}><FolderOpen size={14} aria-hidden="true" /> {t("本地文件")}</button>
-        <button ref={outlineToggleRef} type="button" className={outlineOpen ? 'active' : ''} aria-expanded={outlineOpen} aria-controls="document-outline" onClick={() => setNavigationPanel(current => current === 'outline' ? null : 'outline')}><ListTree size={14} /> {t("大纲")}</button>
-        {!focusMode && assistantToggle}
-        </div>
-        <div className="view-mode-switch" role="group" aria-label={t("文档布局")}>
-        <button type="button" aria-pressed={viewMode === 'editor'} className={viewMode === 'editor' ? 'active' : ''} onClick={(event) => {
-          // A pointer return from reading resumes writing at the retained selection.
-          // Keyboard and assistive activation keep focus on the control.
-          const resume = viewMode === 'preview' && event.detail > 0;
-          event.currentTarget.focus({ preventScroll: true }); changeViewMode('editor');
-          if (resume) returnToDocument();
-        }}><PenLine size={14} />  {t("纯编辑")}</button>
-        <button type="button" aria-pressed={viewMode === 'preview'} className={viewMode === 'preview' ? 'active' : ''} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); changeViewMode('preview'); }}><Eye size={14} />  {t("纯预览")}</button>
-        <button type="button" aria-pressed={viewMode === 'split'} className={viewMode === 'split' ? 'active' : ''} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); changeViewMode('split'); }}><PanelLeft size={14} aria-hidden="true" /><span className="wide-label">{t("左编辑右预览")}</span><span className="compact-label">{t("编辑与预览")}</span></button>
-        </div>
-        <div className="view-utilities">
-          <button ref={focusToggleRef} type="button" className="focus-toggle" onClick={() => changeFocus(true)} aria-label={workspaceView === 'preview' ? t('专注阅读') : t('专注写作')} title={workspaceView === 'preview' ? t('专注阅读') : t('专注写作')}><Scan size={15} aria-hidden="true" /><span>{workspaceView === 'preview' ? t('专注阅读') : t('专注写作')}</span></button>
-        </div>
-      </div>
-
-      <section className={`workspace ${assistantVisible ? 'with-assistant' : ''} ${navigationPanel && !focusMode ? 'with-files' : ''}`}>
-
-        {fileExplorerOpen && <FileExplorer key={localWorkspace?.root ?? 'empty'} workspace={localWorkspace} activePath={localPath}
-          onNewDocument={newDocument} onOpen={entry => void openWorkspaceFile(entry)} onChooseFolder={() => void openFolder()} onClose={() => setNavigationPanel(null)} />}
-
-        {outlineOpen && <DocumentOutline key={documentSessionRef.current} markdown={previewContent}
-          activeLine={viewMode === 'preview' ? previewOutlineLine : cursorLine}
-          onNavigate={navigateToHeading} onClose={() => { setNavigationPanel(null); outlineToggleRef.current?.focus(); }} />}
-
-        <section className="editor-pane">
-          <header className="pane-header editor-header">
-            <div className="pane-title"><PenLine size={14} aria-hidden="true" /> {t("编辑器")} <small>Markdown</small></div>
-            <div className="editor-ai-actions">
-              <button type="button" title={t("润色")} onClick={event => openAssistant('polish', event.currentTarget)}><Sparkles size={14} /> {t("润色")}</button>
-              <button type="button" title={t("续写")} onClick={event => openAssistant('continue', event.currentTarget)}><PenLine size={14} /> {t("续写")}</button>
-              <button type="button" title={t("总结")} onClick={event => openAssistant('summarize', event.currentTarget)}><TextQuote size={14} /> {t("总结")}</button>
-              <button type="button" className="mermaid-quick" title={t("智能绘图")} onClick={event => openAssistant('mermaid', event.currentTarget)}><Workflow size={14} /> {t("智能绘图")}</button>
-              <button type="button" className="mermaid-workbench-quick" title={mermaidTarget ? t("编辑当前图表") : t("新建图表")} onPointerDown={captureWorkbenchInsertion} onPointerCancel={() => { workbenchOpenSnapshotRef.current = null; }} onKeyDown={() => { workbenchOpenSnapshotRef.current = null; }} onMouseDown={(event) => event.preventDefault()} onClick={() => openMermaidWorkbench()}><Braces size={14} /> {mermaidTarget ? t("编辑当前图表") : t("新建图表")}</button>
-            </div>
+        <div className="panes">
+          <section className="editor-pane">
             <MarkdownFormattingToolbar history={forward => editorAction(forward ? redo : undo)} search={() => { const view = editorRef.current?.view; if (view) openSearchPanel(view); }}
               formatLines={formatLines} formatSelection={formatSelection} indentSelection={indentSelection} insertBlock={insertBlock} formatCurrentCodeBlock={formatCurrentCodeBlock}
-              diagram={<button type="button" className="compact-insert-diagram" onPointerDown={captureWorkbenchInsertion} onPointerCancel={() => { workbenchOpenSnapshotRef.current = null; }} onKeyDown={() => { workbenchOpenSnapshotRef.current = null; }} onClick={() => openMermaidWorkbench()} aria-label={mermaidTarget ? t('编辑当前图表') : t('新建图表')} title={mermaidTarget ? t('编辑当前图表') : t('新建图表')}><Workflow size={15} /></button>}/>
+              diagram={<button type="button" className="format-diagram" aria-label={diagramAction} title={diagramAction}
+                onPointerDown={captureWorkbenchInsertion} onPointerCancel={() => { workbenchOpenSnapshotRef.current = null; }} onKeyDown={() => { workbenchOpenSnapshotRef.current = null; }}
+                onClick={() => openMermaidWorkbench()}><Workflow size={15} aria-hidden="true" /><span>{t('图表')}</span></button>} />
+            <div className="editor-surface">
+              <CodeMirror
+                key={documentSessionRef.current}
+                ref={editorRef}
+                onCreateEditor={handleEditorCreated}
+                value={content}
+                height="100%"
+                extensions={editorExtensions}
+                basicSetup={editorBasicSetup}
+                onChange={handleEditorChange}
+                onUpdate={handleEditorUpdate}
+                theme="none"
+                aria-label={t("Markdown 编辑器")}
+              />
+            </div>
+            <p className="statusbar">{t('第 {0} 行 · {1} 字', cursorLine, readableCharacters.toLocaleString(locale))}</p>
+          </section>
 
-          </header>
+          {viewMode === 'split' && <SplitDivider />}
 
-          <div className="editor-surface">
-            <CodeMirror
-              key={documentSessionRef.current}
-              ref={editorRef}
-              onCreateEditor={handleEditorCreated}
-              value={content}
-              height="100%"
-              extensions={editorExtensions}
-              basicSetup={editorBasicSetup}
-              onChange={handleEditorChange}
-              onUpdate={handleEditorUpdate}
-              theme="light"
-              aria-label={t("Markdown 编辑器")}
-            />
-          </div>
-          <footer className="statusbar">
-            <span>{viewMode === 'split' ? <><i className="live-dot" /> {t("实时预览已开启")}</> : <><PenLine size={12} aria-hidden="true" /> {t("纯编辑")}</>}</span>
-            <span>{t("行")} {cursorLine} · {readableCharacters.toLocaleString('zh-CN')}  {t("字 · UTF-8")}</span>
-          </footer>
-        </section>
-
-        <section className="preview-pane">
-          <header className="pane-header preview-header">
-            <div className="pane-title"><Eye size={14} aria-hidden="true" /> {t("可视化预览")}</div>
-            {/* With the editor visible, its action row and toolbar own these entries. */}
-            {viewMode === 'preview' && <div className="preview-tools">
-              <button type="button" className="diagram-workbench-chip" onPointerDown={captureWorkbenchInsertion} onPointerCancel={() => { workbenchOpenSnapshotRef.current = null; }} onKeyDown={() => { workbenchOpenSnapshotRef.current = null; }} onMouseDown={(event) => event.preventDefault()} onClick={() => openMermaidWorkbench(true)}><Braces size={13} />  {t("新建图表")}</button>
-              <button type="button" className="ai-chip" onClick={event => openAssistant('custom', event.currentTarget)}><Sparkles size={13} aria-hidden="true" />{t("AI 改写")}</button>
-            </div>}
-          </header>
-          <div ref={previewScrollRef} className="preview-scroll" role="region" aria-label={t('可视化预览')} tabIndex={focusMode && viewMode === 'preview' ? 0 : undefined}><MarkdownPreview key={JSON.stringify([documentSessionRef.current, localPath])} markdown={previewContent} documentPath={localPath} revealHeading={previewHeading} onEditMermaid={deferredPreview.session === documentSession ? editPreviewMermaid : undefined} /></div>
-        </section>
+          <section className="preview-pane">
+            <div ref={previewScrollRef} className="preview-scroll" role="region" aria-label={t('可视化预览')} tabIndex={focusMode && viewMode === 'preview' ? 0 : undefined}><MarkdownPreview key={JSON.stringify([documentSessionRef.current, localPath])} markdown={previewContent} documentPath={localPath} revealHeading={previewHeading} onEditMermaid={deferredPreview.session === documentSession ? editPreviewMermaid : undefined} /></div>
+          </section>
+        </div>
 
         {(assistantOpen || assistantVisible) ? (
           <AssistantPanel
@@ -1581,17 +1576,16 @@ function Home() {
             instruction={assistantInstructionDrafts[assistantAction] ?? ''}
             config={config}
             modelSwitcher={modelSwitcher}
-            targetLength={targetLength}
-            hasSelection={selection.from !== selection.to}
+            selectionLength={selection.text.length}
+            wholeDocument={wholeDocument}
+            onWholeDocumentChange={setWholeDocument}
             hasMermaidTarget={Boolean(mermaidTarget)}
-            contextDocuments={aiContextDocuments}
-            contextPanel={<AiContextPanel documents={aiContextDocuments} project={projectContext} onPickFiles={() => void addAiContextFiles()} onRemoveFile={removeAiContextFile} />}
-            conversation={<AiConversation turns={conversation.turns} memory={conversation.memory} onReset={conversation.reset} />}
+            referenceCount={aiContextDocuments.length + projectContext.paths.length}
+            references={<AiContextPanel documents={aiContextDocuments} project={projectContext} onPickFiles={() => void addAiContextFiles()} onRemoveFile={removeAiContextFile} />}
+            conversation={conversation}
             onActionChange={setAssistantAction}
             onInstructionChange={(instruction) => setAssistantInstructionDrafts((current) => ({ ...current, [assistantAction]: instruction }))}
-            onPickContext={() => void addAiContextFiles()}
-            onRemoveContext={removeAiContextFile}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => setSettingsTab('models')}
             onRun={runAssistant}
             onClose={closeAssistant}
           />
@@ -1613,7 +1607,7 @@ function Home() {
           mode={mermaidWorkbench.target ? 'edit' : 'create'}
           onApply={(source) => applyMermaidWorkbench(mermaidWorkbench.id, source)}
           onClose={() => closeMermaidWorkbench(mermaidWorkbench.id)}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={() => setSettingsTab('models')}
           onPickContext={() => void addAiContextFiles()}
           onRemoveContext={removeAiContextFile}
           onPendingChangesChange={handleWorkbenchPendingChanges}
@@ -1621,28 +1615,27 @@ function Home() {
           interactionSuspended={Boolean(confirmation)}
         />
       ) : null}
-      {settingsOpen && (modelsLoading || modelsLoadError) ? <ModelLoadDialog
-        error={modelsLoadError}
-        onClose={() => setSettingsOpen(false)}
-        onRetry={() => {
-          configLoadRef.current = null;
-          setModelsLoadError(null);
-          setModelsLoading(true);
-          setModelsLoadAttempt(attempt => attempt + 1);
-        }}
-      /> : null}
-      {settingsOpen && !modelsLoading && !modelsLoadError && !modelsSaving ? (
+      {settingsTab ? (
         <SettingsModal
           settings={modelProfiles}
-          onCollaborationServers={() => setServersOpen(true)}
+          initialTab={settingsTab}
+          models={modelsLoading || modelsSaving || modelsLoadError ? {
+            error: modelsLoadError,
+            onRetry: () => {
+              configLoadRef.current = null;
+              setModelsLoadError(null);
+              setModelsLoading(true);
+              setModelsLoadAttempt(attempt => attempt + 1);
+            },
+          } : undefined}
           storage={credentialStorage}
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => setSettingsTab(null)}
           onSave={async (next) => {
             try {
               const storage = await saveModelProfiles(next);
               configChangedRef.current = true;
               setModelProfiles(next);
-              setSettingsOpen(false);
+              setSettingsTab(null);
               showToast(
                 storage === 'memory' ? 'info' : 'success',
                 storage === 'system'
@@ -1656,16 +1649,15 @@ function Home() {
         />
       ) : null}
       {proposal ? <DiffModal key={proposal.id} proposal={proposal} onAccept={acceptProposal} onReject={rejectProposal} onStop={stopGeneration} onContinue={() => { setProposal(null); if (focusMode) setFocusAssistantOpen(true); else setAssistantOpen(true); setAssistantInstructionDrafts(current => ({ ...current, [assistantAction]: '' })); }} /> : null}
-      {confirmation ? (
-        <ConfirmDialog
-          {...confirmation.request}
-          onConfirm={() => resolveConfirmation(confirmation.id, true)}
-          onCancel={() => resolveConfirmation(confirmation.id, false)}
-        />
-      ) : null}
+      {confirmation && ('unsaved' in confirmation.question
+        ? <SaveChangesDialog key={confirmation.id} name={confirmation.question.unsaved} note={confirmation.question.note} onChoose={choice => answerQuestion(confirmation.id, choice)} />
+        : <ConfirmDialog
+          {...confirmation.question.request}
+          onConfirm={() => answerQuestion(confirmation.id, 'discard')}
+          onCancel={() => answerQuestion(confirmation.id, 'cancel')}
+        />)}
       {toast ? <div className={`toast ${toast.kind}`} role="status">{toast.kind === 'success' ? <Check size={15} /> : toast.kind === 'error' ? <X size={15} /> : <FileText size={15} />}{uiMessage(toast.message)}</div> : null}
     </main>
-    {serversOpen && <Suspense fallback={null}><CollaborationServers onClose={() => setServersOpen(false)}/></Suspense>}
     {sharingDraft && <Suspense fallback={null}><CollaborationFlow current={sharingDraft === 'join' ? undefined : sharingDraft}
       background={roomInBackground} onLocalWorkspace={pick => { setRoomInBackground(true); if (pick) void openFile(); }}
       onPending={sharedPending} onClose={() => { setSharingDraft(null); setRoomInBackground(false); }}/></Suspense>}

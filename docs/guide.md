@@ -3,15 +3,21 @@
 Practical controls, workflows and limits for the desktop application.
 For an introduction and downloads, see the [README](../README.md).
 
-## Files, sharing and the view bar
+<a id="files-sharing-and-the-view-bar"></a>
 
-Choose **File → New document** (`Cmd/Ctrl+N`) or right-click empty space in the **Local files** list and choose **New document**. If the current document has unsaved edits, choose **Keep editing** to go back and save them, or **Discard and create** to start with a blank document.
+## Files, sharing and the window
 
-**Save** (`Cmd/Ctrl+S`) opens the system file picker the first time you save. It starts in the open workspace folder when available. **File → Save as** (`Cmd/Ctrl+Shift+S`) lets you choose another name or location. After saving a copy, subsequent saves update the copy. Cancelling leaves the current document and its edits intact. Only the Markdown file is saved. If you change folders, move or copy any linked images and attachments separately to keep relative links working.
+The document's name is at the left of the top bar. The menu beside it, **File**, holds **New document** (`Cmd/Ctrl+N`), **Open file** (`Cmd/Ctrl+O`), **Open folder**, **Save as** (`Cmd/Ctrl+Shift+S`) and, once the document has a file on disk, **Reload from disk**. Click the name to change it before the first save. Afterwards, use **Save as** to give the document another one.
 
-The **File** menu also holds **Open file** (`Cmd/Ctrl+O`), **Open folder** and, once the document has a file on disk, **Reload from disk**. **Share** holds **Share this document** and **Join shared document**. While a shared room runs in the background, **Return to shared document** takes its place. **Settings** is the last button in the top bar. In a narrow window, File and Share show only their icons.
+A **Save** button appears whenever the document on screen is not on disk. Otherwise the bar says **Saved**. **Save** (`Cmd/Ctrl+S`) opens the system file picker the first time, in the open folder when there is one. After **Save as**, later saves update the copy. Only the Markdown file is saved. If you change folders, move or copy any linked images and attachments separately to keep relative links working.
 
-The view bar opens **Local files**, **Outline** and **AI assistant**, switches between **Editor only**, **Preview only** and **Side by side**, and enters focus mode. A wide Mermaid diagram in the preview keeps its labels readable instead of shrinking to fit the column, while staying within 60% of the window height: drag it to see the rest, or view it fullscreen.
+If you start a new document, open another file or close the window with unsaved edits, ProseMap offers **Save**, **Don’t save** and **Cancel**. The document stays open if you cancel the file picker or saving fails. A diagram draft that has not been applied to the document cannot be saved with it, so in that case you can only keep editing or discard.
+
+The first button in the top bar opens the sidebar. **Local files** shows the folder as a tree; the magnifier finds files by any part of their path, and refresh picks up files added or removed elsewhere. Right-click empty space in the list for a new document. **Outline** follows the section you are writing or reading.
+
+**Write**, **Split** and **Read** switch the view. In Split, drag the line between the editor and the preview, or double-click it to centre it. The button to the right hides everything but the text. **Share** holds **Share this document** and **Join shared document**; while a shared room runs in the background, **Return to shared document** takes its place. **AI assistant** and **Settings** come last.
+
+A wide Mermaid diagram in the preview keeps its labels readable instead of shrinking to fit. It fades where it is cut off: drag it to see the rest, or view it full screen. Scrolling with the pointer over a diagram scrolls the page. To zoom the diagram, hold Cmd or Ctrl while scrolling, or pinch.
 
 ## Shared editing sessions
 
@@ -36,7 +42,7 @@ When sharing or joining, enter an optional **Display name** of up to 32 Unicode 
 
 The updated client and service support 10 MiB (10,485,760 bytes) of UTF-8 Markdown per document. This includes link text and inline data. Large documents use a paged preview and export in full. Ordinary top-level code and Mermaid fences stay on one page. Embedded base64 images count towards the 10 MiB, but they neither add preview pages nor get split between them. Markup or reference definitions spanning preview sections can render differently at a section boundary. The older desktop v0.17.0 and server v0.17.1 creation limit is 2 MiB. Update the server and desktop clients, or reopen the updated server’s browser editor, for the full limit. A separate 16 MiB limit bounds the encoded Yjs state including edit history. If the service rejects a change, export your current text and create a new shared copy after reducing its size if needed.
 
-For a cloud or VPN deployment, open **Settings → Configure remote servers**. Enter the full HTTP or HTTPS origin and select **Save as default server**. You can keep several addresses on the device. In **Share this document → Remote server**, the app checks the selected address. You can switch to the host tab and back with the remote form still filled in. Guests can use **Join** or **Join with an invitation** to open an invitation to a different server. Service checks send no document or invitation credentials.
+For a cloud or VPN deployment, open **Settings → Sharing**. Enter the full HTTP or HTTPS origin and select **Save as default server**. You can keep several addresses on the device. In **Share this document → Remote server**, the app checks the selected address. You can switch to the host tab and back with the remote form still filled in. Guests can use **Join** or **Join with an invitation** to open an invitation to a different server. Service checks send no document or invitation credentials.
 
 The service persists rooms in SQLite. HTTPS addresses use WSS. HTTP addresses use WS and transmit text and access credentials in cleartext. Both the owner and guests confirm before using HTTP. Use the desktop app or open the HTTP invitation directly in a browser. An HTTPS editor page can only connect to encrypted services.
 
@@ -63,7 +69,7 @@ The archive captures the text and attachment list when you click. If the text re
 
 To get the attachment viewer, image paste and faster shared previews, update the desktop app to v0.18.2. For browser participants, update the host to server-v0.18.2 and reopen the invitation. Existing rooms and attachments on server-v0.18.0 and v0.18.1 are compatible. Older server-v0.17.1 rooms support text editing and require a server upgrade for attachments.
 
-The room uses the desktop editor’s Markdown commands, find/replace, personal undo/redo, outline, split view and Mermaid workbench. A reader can navigate, search, copy and export. Owners can rename the room in **Manage invitations**. **Local workspace** keeps the room connected while you open local files or folders. **Return to shared document** resumes the room. In a direct browser invitation, use a separate tab for an ordinary document.
+The room uses the desktop editor’s Markdown commands, find/replace, personal undo/redo, outline, split view and diagram editor. A reader can navigate, search, copy and export. Owners can rename the room in **Manage invitations**. **Local workspace** keeps the room connected while you open local files or folders. **Return to shared document** resumes the room. In a direct browser invitation, use a separate tab for an ordinary document.
 
 On a desktop with a configured model, select a passage or place the caret in a paragraph and choose **AI rewrite**. Review the excerpt, confirm sending it to your model, then review the proposed changes before applying. If someone edits that target in the meantime, select the new text and generate again. The room receives the accepted Markdown edit. Personal model keys, local reference folders and conversations stay on the device. The browser supports manual Mermaid editing and viewing. Model requests use the desktop app.
 
@@ -71,11 +77,13 @@ See the [ordinary, shared and view-only editing matrix](shared-editing-parity.zh
 
 ## Project context and conversations
 
-Open **AI assistant / AI 助手** from the view bar in editor, preview or split view. In focus mode the same control is in the header. Choose **Document Q&A / 文档问答** to ask about the whole document or the current editor selection. **Summarize / 总结要点** starts a summary. Ask follow-up questions in the same panel. Each request reads the current editor text and sends the selected scope and references to your configured model. Answers stay in the current document session. Choose **Edit document / 编辑文档** when you want to review a proposed change.
+Open **AI assistant / AI 助手** from the top bar, in any view and in focus mode. Below the conversation, one box shows what will be sent: the whole document or your selection, the reference files and the model. Without a model, a button there connects one.
 
-In the writing assistant or the Mermaid workbench's **AI assist** tab, choose **Choose repository or folder / 选择代码仓或文件夹**. Select a local clone or reference directory, search file paths, and check the files to include. Selecting a folder lists candidate files; only the checked files are read into model requests. Use the refresh button after adding or removing files. This folder selection is shared by both assistants for the current document.
+Choose **Ask a question / 文档问答** to ask about the whole document or the current editor selection. **Summarize / 总结要点** starts a summary. Ask follow-up questions in the same panel. Each request reads the current editor text and sends the selected scope and references to your configured model. Answers stay in the current document session. Choose **Edit document / 编辑文档** when you want to review a proposed change. Type what to change, or pick **Polish**, **Continue**, **Summarize** or **Draw a diagram** first. Click a chosen action again to undo it. Each keeps its own words.
 
-Ask for a new document, a rewrite, an architecture view, or another supported Mermaid diagram, then keep adding instructions. Markdown suggestions open in the diff preview; **Continue conversation / 继续对话** keeps the proposal in history without applying it. Accepted and rejected suggestions are marked accordingly, and the next request includes the current editor content. Mermaid conversations use the latest workbench draft, including manual changes. **New conversation / 新对话** clears both history and its compressed summary, keeping the current content and selected references.
+In the assistant, open **References / 参考资料**. In the diagram editor, use the **AI assist** tab. Then choose **Choose repository or folder / 选择代码仓或文件夹**. Select a local clone or reference directory, search file paths, and check the files to include. Selecting a folder lists candidate files; only the checked files are read into model requests. Use the refresh button after adding or removing files. This folder selection is shared by both assistants for the current document.
+
+Ask for a new document, a rewrite, an architecture view, or another supported Mermaid diagram, then keep adding instructions. Markdown suggestions open in the diff preview; **Continue conversation / 继续对话** keeps the proposal in history without applying it. Accepted and rejected suggestions are marked accordingly, and the next request includes the current editor content. Mermaid conversations use the latest workbench draft, including manual changes. **New chat / 新对话** clears both history and its compressed summary, keeping the current content and selected references.
 
 The initial implementation has explicit limits:
 
@@ -91,13 +99,13 @@ Automated checks use synthetic repositories and model responses. They validate r
 
 ## Code editing
 
-The Markdown toolbar preserves the current selection. In a narrow editor, undo, redo and search stay visible; open **Format / 格式** for the other commands. Bold, italic, inline code, headings, lists, quotes and task lists toggle their markers; line actions support multiline selections. Use `Cmd/Ctrl+B`, `Cmd/Ctrl+I`, and `Cmd/Ctrl+K` for inline formatting, or `Cmd/Ctrl+F` for find and replace.
+The format bar keeps the current selection and stays on one line. In a narrower editor, groups of commands move into **More formatting / 更多格式**, which always holds indenting and code-block formatting. Bold, italic, inline code, headings, lists, quotes and task lists toggle their markers; line actions support multiline selections. Use `Cmd/Ctrl+B`, `Cmd/Ctrl+I`, and `Cmd/Ctrl+K` for inline formatting, or `Cmd/Ctrl+F` for find and replace. The find bar shows which match you are on and how many there are, up to 1,000.
 
 Add a language after the opening fence, such as `json`, `jsonc`, `javascript`, `typescript`, `python`, `sql`, or `yaml`. Highlighting grammars are loaded locally on demand; unknown languages remain readable as plain text.
 
 | Action | Shortcut / control |
 | --- | --- |
-| Format the current code block | `Cmd+Shift+F` on macOS / `Ctrl+Shift+F` on Windows, or the format button in the editor toolbar |
+| Format the current code block | `Cmd+Shift+F` on macOS / `Ctrl+Shift+F` on Windows, or **More formatting → Format code block** |
 | Indent / outdent | `Tab` / `Shift+Tab` |
 | Leave Tab indentation mode | Press `Esc`, then `Tab` to move keyboard focus |
 | Undo formatting | `Cmd+Z` / `Ctrl+Z` |
@@ -295,8 +303,8 @@ AI features require network access to the provider selected by the user. Local e
 
 ProseMap is available under the [MIT License](../LICENSE).
 
-### Interface language and workspace size
+### Language, appearance and workspace size
 
-The app starts in English. Use **EN / 中文** in the top bar or **Settings → Interface language** to switch languages. The choice is saved locally and applies immediately; changing the interface language does not translate or replace your document or diagram draft.
+ProseMap starts in Simplified Chinese on a Chinese system and in English on any other. **Settings → General** changes the language and the appearance: light, dark, or following the system. Both apply immediately and are saved on this device. Changing them does not translate or replace your document or diagram draft.
 
-In the Mermaid workspace, use **Expand workspace** in the upper-right corner to fill the app window, and **Restore workspace** to return to the dialog. Canvas, templates, AI assist, and source editing all retain the current draft when resizing.
+In the diagram editor, use **Expand workspace** in the upper-right corner to fill the app window, and **Restore workspace** to return to the dialog. Canvas, templates, AI assist, and source editing all retain the current draft when resizing.

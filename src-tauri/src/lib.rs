@@ -129,6 +129,7 @@ pub fn run() {
             ai::cancel_ai,
             files::pick_markdown_file,
             files::pick_markdown_folder,
+            files::refresh_markdown_folder,
             files::pick_ai_context_files,
             context::pick_ai_context_folder,
             context::refresh_ai_context_folder,

@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import fixtures from '../fixtures/label-history-templates.json' with { type: 'json' };
-import { launchDocument } from './helpers';
+import { launchDocument, setLanguage } from './helpers';
 
 for (const locale of ['en', 'zh-CN']) {
   test(`sequence quick add after fitting the parent stays fully visible (${locale})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const item = fixtures.templates.find(item => item.kind === 'sequence')!;
     await launchDocument(page, `# SYNTHETIC fitted sequence reveal\n\n\`\`\`mermaid\n${item.source}\n\`\`\`\n`);
-    if (locale === 'en') await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+    if (locale === 'en') await setLanguage(page, 'en');
     await page.getByRole('button', { name: locale === 'en' ? 'Edit diagram on the visual canvas' : '在可视化画布中编辑图表', exact: true }).click();
     const parent = page.locator(`.mermaid-canvas-node[data-mermaid-node-id="${item.nodeId}"]`);
     await parent.click();

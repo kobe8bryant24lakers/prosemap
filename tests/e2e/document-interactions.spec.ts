@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { fixture, launchDocument, mod, openDiagram, savedSource } from './helpers';
+import { editorSource, fixture, launchDocument, mod, openDiagram, savedSource, setLanguage, setView } from './helpers';
 
 const sample = '# 原生与浏览器分开记录\n\n段落中文 emoji 🧭\n下一行\n\n尾部保持\n';
 
 test('all document view modes restore after reopening the frontend', async ({ page }) => {
   await launchDocument(page, sample);
-  for (const name of ['纯编辑', '纯预览', '左编辑右预览']) {
+  for (const name of ['编辑', '阅读', '双栏']) {
     await page.getByRole('button', { name, exact: true }).click();
     await page.reload();
     await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -21,9 +21,9 @@ for (const name of ['粗体', '斜体', '链接', '行内代码', '二级标题'
     await page.getByRole('button', { name, exact: true }).click();
     const changed = await savedSource(page);
     expect(changed).not.toBe(sample);
-    await page.getByRole('button', { name: '纯预览', exact: true }).click();
+    await setView(page, 'read');
     await expect(editor).toBeHidden();
-    await page.getByRole('button', { name: '左编辑右预览', exact: true }).click();
+    await setView(page, 'split');
     await page.getByRole('button', { name: '撤销', exact: true }).click();
     expect(await savedSource(page)).toBe(sample);
     await page.getByRole('button', { name: '重做', exact: true }).click();
@@ -62,9 +62,9 @@ test('document navigation returns from preview to the original edit selection', 
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Shift+ArrowRight');
   const selected = await page.evaluate(() => window.getSelection()?.toString());
-  await page.getByRole('button', { name: '纯预览', exact: true }).click();
-  await page.getByRole('button', { name: '纯编辑', exact: true }).click();
-  await expect(page.getByRole('button', { name: '纯编辑', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await setView(page, 'read');
+  await setView(page, 'write');
+  await expect(page.getByRole('button', { name: '编辑', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.cm-content')).toBeFocused();
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(selected);
   expect(await savedSource(page)).toBe(sample);
@@ -77,15 +77,15 @@ test('view controls activated without a pointer take focus and preserve the edit
   await page.keyboard.press(`${mod}+Home`);
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Shift+ArrowRight');
-  for (const name of ['纯编辑', '纯预览', '左编辑右预览']) {
+  for (const name of ['编辑', '阅读', '双栏']) {
     const button = page.getByRole('button', { name, exact: true });
     // Accessibility activation doesn't necessarily perform a pointer focus.
     await button.evaluate((element: HTMLButtonElement) => element.click());
     await expect(button).toBeFocused();
   }
   // From reading, a pointer return to the editor resumes at the retained selection.
-  await page.getByRole('button', { name: '纯预览', exact: true }).click();
-  await page.getByRole('button', { name: '纯编辑', exact: true }).click();
+  await setView(page, 'read');
+  await setView(page, 'write');
   await expect(editor).toBeFocused();
   await page.keyboard.insertText('REPLACED');
   expect(await savedSource(page)).toBe(sample.slice(0, 1) + 'REPLACED' + sample.slice(2));
@@ -96,7 +96,7 @@ test('pure preview rejects a native text paste delivered to the retained hidden 
   const editor = page.locator('.cm-content');
   await editor.click();
   await page.keyboard.press(`${mod}+a`);
-  await page.getByRole('button', { name: '纯预览', exact: true }).evaluate((element: HTMLButtonElement) => element.click());
+  await page.getByRole('button', { name: '阅读', exact: true }).evaluate((element: HTMLButtonElement) => element.click());
   await expect(editor).toBeHidden();
   // WKWebView can route Edit > Paste to the last contenteditable selection
   // even after that editor disappears. Preserve this observed native case.
@@ -135,10 +135,10 @@ test('search replace, options, locale change and undo keep the document consiste
   await page.getByRole('checkbox', { name: '全词匹配', exact: true }).check();
   await page.getByRole('button', { name: '全部替换', exact: true }).click();
   expect(await savedSource(page)).toBe('替换 Word words\n替换\n');
-  await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+  await setLanguage(page, 'en');
   await expect(page.getByRole('textbox', { name: 'Find', exact: true })).toHaveValue('word');
-  await expect(page.getByRole('textbox', { name: 'Replace', exact: true })).toHaveValue('替换');
-  await page.getByRole('combobox', { name: 'Interface language', exact: true }).selectOption('zh-CN');
+  await expect(page.getByRole('textbox', { name: 'Replace with', exact: true })).toHaveValue('替换');
+  await setLanguage(page, 'zh-CN');
   await page.getByRole('button', { name: '撤销', exact: true }).click();
   expect(await savedSource(page)).toBe('word Word words\nword\n');
 });
@@ -151,9 +151,9 @@ test('8406-line document: scroll to end, edit, switch views, save and undo', asy
   await page.keyboard.press(`${mod}+End`);
   await page.keyboard.press('Enter');
   await page.keyboard.insertText('末尾验收_8406🧭');
-  await page.getByRole('button', { name: '纯编辑', exact: true }).click();
+  await setView(page, 'write');
   expect(await savedSource(page)).toBe(original + '\n末尾验收_8406🧭');
-  await page.getByRole('button', { name: '左编辑右预览', exact: true }).click();
+  await setView(page, 'split');
   await page.getByRole('button', { name: '撤销', exact: true }).click();
   const afterUndo = await savedSource(page);
   // Browser typing/composition can group the newline and text into one edit.
@@ -171,7 +171,7 @@ test('8406-line document: scroll to end, edit, switch views, save and undo', asy
 test('pure preview routes document undo and redo after applying a diagram without focusing hidden editor', async ({ page }) => {
   const original = '# Preview history\n\n```mermaid\nflowchart LR\n  A[Original] --> B[End]\n```\n';
   await launchDocument(page, original);
-  await page.getByRole('button', { name: '纯预览', exact: true }).click();
+  await setView(page, 'read');
   await openDiagram(page);
   await page.locator('.mermaid-canvas-node[data-mermaid-node-id="A"]').dblclick();
   const input = page.locator('.mermaid-canvas-node input');
@@ -185,7 +185,7 @@ test('pure preview routes document undo and redo after applying a diagram withou
   await page.keyboard.press(`${mod}+Shift+z`);
   expect(await page.locator('.cm-content').evaluate(element => element.contains(document.activeElement))).toBe(false);
   expect(await savedSource(page)).toBe(original.replace('Original', 'Changed'));
-  await expect(page.getByRole('button', { name: '纯预览', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '阅读', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('pure preview supports explicit Control+Y redo independently of the platform Mod key', async ({ page }) => {
@@ -196,7 +196,7 @@ test('pure preview supports explicit Control+Y redo independently of the platfor
   await editor.click();
   await page.keyboard.press(`${mod}+a`);
   await page.keyboard.insertText(changed);
-  await page.getByRole('button', { name: '纯预览', exact: true }).click();
+  await setView(page, 'read');
   await expect(editor).toBeHidden();
   await page.keyboard.press(`${mod}+z`);
   expect(await editor.evaluate(element => element.contains(document.activeElement))).toBe(false);
@@ -206,7 +206,22 @@ test('pure preview supports explicit Control+Y redo independently of the platfor
   await page.keyboard.press('Control+y');
   expect(await editor.evaluate(element => element.contains(document.activeElement))).toBe(false);
   expect(await savedSource(page)).toBe(changed);
-  await expect(page.getByRole('button', { name: '纯预览', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '阅读', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('undo in the document name changes the name, not the document', async ({ page }) => {
+  await launchDocument(page, '# Original\n');
+  await page.keyboard.press(`${mod}+n`);
+  await page.locator('.cm-content').fill('Synthetic text');
+  const name = page.getByRole('textbox', { name: '文档名称', exact: true });
+  await expect(name).toHaveValue('未命名文档');
+  await name.focus();
+  await name.press('End');
+  await name.pressSequentially(' local');
+  await expect(name).toHaveValue('未命名文档 local');
+  await name.press(`${mod}+z`);
+  await expect(name).toHaveValue('未命名文档');
+  expect(await editorSource(page)).toBe('Synthetic text');
 });
 
 test('document history shortcuts respect ordinary inputs and modal ownership', async ({ page }) => {
@@ -216,18 +231,11 @@ test('document history shortcuts respect ordinary inputs and modal ownership', a
   await page.keyboard.press(`${mod}+a`);
   await page.keyboard.insertText('# Changed\n');
   expect(await savedSource(page)).toBe('# Changed\n');
-  await page.getByRole('button', { name: '纯预览', exact: true }).click();
+  await setView(page, 'read');
   const name = page.getByRole('textbox', { name: '文档名称', exact: true });
   await name.focus();
   await expect(name).toBeFocused();
   await page.keyboard.press(`${mod}+z`);
-  expect(await savedSource(page)).toBe('# Changed\n');
-  const previousName = await name.inputValue();
-  await name.focus();
-  await name.press('End');
-  await name.pressSequentially(' local');
-  await name.press(`${mod}+z`);
-  await expect(name).toHaveValue(previousName);
   expect(await savedSource(page)).toBe('# Changed\n');
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.keyboard.press(`${mod}+z`);

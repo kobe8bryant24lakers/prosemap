@@ -133,6 +133,8 @@ pub struct FileAccessState {
     save_lock: Mutex<()>,
 }
 
+const NOT_AUTHORIZED: &str = "该路径尚未通过系统选择器授权";
+
 impl FileAccessState {
     pub fn with_pending(target: Result<Option<LaunchTarget>, String>) -> Self {
         let state = Self::default();
@@ -405,6 +407,26 @@ pub async fn pick_markdown_folder(
     Ok(Some(workspace))
 }
 
+/// A folder can be scanned again only if it was picked itself, not because it lies inside one.
+fn picked_root(root: &Path, state: &FileAccessState) -> Result<PathBuf, String> {
+    let picked = state.roots.lock().expect("root access lock").contains(root);
+    if !picked || canonical_existing(root)? != root {
+        return Err(NOT_AUTHORIZED.to_string());
+    }
+    Ok(root.to_path_buf())
+}
+
+#[tauri::command]
+pub async fn refresh_markdown_folder(
+    root: String,
+    state: State<'_, FileAccessState>,
+) -> Result<LocalWorkspace, String> {
+    let root = picked_root(Path::new(&root), &state)?;
+    tauri::async_runtime::spawn_blocking(move || workspace_from_canonical(&root))
+        .await
+        .map_err(|_| "无法刷新文件夹".to_string())?
+}
+
 #[tauri::command]
 pub async fn pick_ai_context_files(
     state: State<'_, FileAccessState>,
@@ -455,7 +477,7 @@ pub fn read_local_markdown(
 ) -> Result<LocalDocument, String> {
     let canonical = canonical_existing(Path::new(&path))?;
     if !state.is_authorized(&canonical) {
-        return Err("该路径尚未通过系统选择器授权".to_string());
+        return Err(NOT_AUTHORIZED.to_string());
     }
     document_from_canonical(&canonical)
 }
@@ -526,7 +548,7 @@ fn relative_attachment_path(document: &Path, source: &str) -> Result<PathBuf, St
 fn authorized_document(path: &Path, state: &FileAccessState) -> Result<PathBuf, String> {
     let document = canonical_existing(path)?;
     if !state.is_authorized(&document) || !document.is_file() || !is_markdown(&document) {
-        return Err("该路径尚未通过系统选择器授权".into());
+        return Err(NOT_AUTHORIZED.into());
     }
     Ok(document)
 }
@@ -690,7 +712,7 @@ fn load_local_image(
 ) -> Result<LocalImage, String> {
     let document = canonical_existing(document_path)?;
     if !state.is_authorized(&document) || !is_markdown(&document) {
-        return Err("该路径尚未通过系统选择器授权".into());
+        return Err(NOT_AUTHORIZED.into());
     }
     let path = canonical_existing(&relative_image_path(&document, source)?)?;
     let extension = path
@@ -1099,7 +1121,7 @@ pub async fn save_local_markdown(
     let destination = if let Some(path) = path {
         let canonical = canonical_existing(Path::new(&path))?;
         if !state.is_authorized(&canonical) {
-            return Err("该路径尚未通过系统选择器授权".to_string());
+            return Err(NOT_AUTHORIZED.to_string());
         }
         if !canonical.is_file() || !is_markdown(&canonical) {
             return Err("只能保存 Markdown 文件".to_string());
@@ -1282,6 +1304,54 @@ mod tests {
                 .all(|pair| pair[0].relative_path <= pair[1].relative_path));
         }
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn refresh_rescans_only_a_folder_the_user_picked() {
+        let root = workspace_fixture();
+        let beside = workspace_fixture();
+        let inside = root.join("inside");
+        fs::create_dir(&inside).unwrap();
+        for name in ["kept.md", "removed.md"] {
+            fs::write(root.join(name), "# Synthetic").unwrap();
+        }
+        let state = FileAccessState::default();
+        assert_eq!(picked_root(&root, &state), Err(NOT_AUTHORIZED.into()));
+        state.authorize_root(root.clone());
+        for refused in [&inside, &beside, &root.join("kept.md"), &inside.join("..")] {
+            assert_eq!(
+                picked_root(refused, &state),
+                Err(NOT_AUTHORIZED.into()),
+                "{refused:?}"
+            );
+        }
+
+        fs::remove_file(root.join("removed.md")).unwrap();
+        fs::write(inside.join("added.md"), "# Synthetic").unwrap();
+        let workspace = workspace_from_canonical(&picked_root(&root, &state).unwrap()).unwrap();
+        let found: Vec<_> = workspace
+            .files
+            .iter()
+            .map(|file| PathBuf::from(&file.relative_path))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                Path::new("inside").join("added.md"),
+                PathBuf::from("kept.md")
+            ]
+        );
+
+        fs::remove_dir_all(&root).unwrap();
+        assert!(picked_root(&root, &state).is_err());
+        // A link put in the folder's place must not lead the scan somewhere else.
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&beside, &root).unwrap();
+            assert_eq!(picked_root(&root, &state), Err(NOT_AUTHORIZED.into()));
+            fs::remove_file(&root).unwrap();
+        }
+        fs::remove_dir_all(beside).unwrap();
     }
 
     #[test]

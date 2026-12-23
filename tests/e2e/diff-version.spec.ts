@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument, mod } from './helpers';
+import { chooseAction, connectModel, launchDocument, mod, setLanguage } from './helpers';
 
 const compact = '{"synthetic":true,"value":1}';
 const formatted = '{\n  "synthetic": true,\n  "value": 1\n}';
@@ -38,12 +38,8 @@ export async function formatCode(source, language) {
       return invoke(command, args);
     };
   }, selected ? 'SYNTHETIC_RESULT' : original.replace('SYNTHETIC_TARGET', 'SYNTHETIC_RESULT'));
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  await page.getByLabel('模型名称', { exact: true }).fill('SYNTHETIC_MODEL');
-  await page.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await page.getByRole('button', { name: '安全保存', exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  if (en) await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+  await connectModel(page);
+  if (en) await setLanguage(page, 'en');
 }
 
 async function generate(page: Page, selected: boolean, en: boolean) {
@@ -54,8 +50,8 @@ async function generate(page: Page, selected: boolean, en: boolean) {
     await page.keyboard.press('Shift+Home');
     expect(await page.locator('.cm-content').evaluate(el => { const v = (el as any).cmTile.root.view; const s = v.state.selection.main; return v.state.sliceDoc(s.from, s.to); })).toBe('SYNTHETIC_TARGET');
   }
-  await page.getByRole('button', { name: en ? 'AI writing assistant' : 'AI 文字助手', exact: true }).click();
-  await page.getByRole('button', { name: en ? 'Generate suggestion' : '生成建议', exact: true }).click();
+  await chooseAction(page, 'polish');
+  await page.getByRole('button', { name: en ? 'Suggest' : '生成建议', exact: true }).click();
   await expect(page.getByRole('button', { name: en ? 'Accept and replace' : '接受并替换', exact: true })).toBeEnabled();
 }
 async function save(page: Page) {

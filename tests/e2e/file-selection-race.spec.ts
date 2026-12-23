@@ -24,7 +24,7 @@ async function prepare(page: Page) {
   await fileAction(page, '打开文件夹');
 }
 
-const choose = (page: Page, id: string) => page.locator('.file-list').getByRole('button', { name: `SYNTHETIC_${id}.md`, exact: true }).click();
+const choose = (page: Page, id: string) => page.locator('.file-list').getByRole('button', { name: `SYNTHETIC_${id}`, exact: true }).click();
 async function release(page: Page, id: number) {
   await expect.poll(() => page.evaluate(i => typeof (window as any).__fileRace.releases[i], id)).toBe('function');
   await page.evaluate(i => (window as any).__fileRace.releases[i](), id);
@@ -44,10 +44,10 @@ for (const order of ['ABC', 'ACB', 'BAC', 'BCA', 'CAB', 'CBA']) {
       await release(page, id);
       await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue(`SYNTHETIC_${last}`);
     }
-    await expect(page.locator('.file-list button.active')).toHaveText(`SYNTHETIC_${last}.md`);
+    await expect(page.locator('.file-list button.active')).toHaveText(`SYNTHETIC_${last}`);
     expect(await savedSource(page)).toBe(body(last));
     expect(await page.evaluate(() => (window as any).__acceptance.saved.at(-1).path)).toBe(`/acceptance/SYNTHETIC_${last}.md`);
-    await expect(page.locator('.saved-state')).toContainText('已保存到本地');
+    await expect(page.locator('.saved-state')).toContainText('已保存');
   });
 }
 

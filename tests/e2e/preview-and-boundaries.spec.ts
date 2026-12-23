@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { draftSource, fixture, launchDocument, mod, savedSource } from './helpers';
+import { draftSource, fixture, launchDocument, mod, savedSource, setView } from './helpers';
 
 test('code copy reports clipboard rejection and recovers with exact displayed text', async ({ page }) => {
   const source = '# Synthetic clipboard test\n\n```synthetic-unknown\nplain <marker> & text\n    preserved indentation\n```\n';
@@ -111,7 +111,7 @@ test('1000-node graph hits a recoverable edge limit without losing document cont
   await expect(page.locator('.preview-pane .mermaid-error')).toBeVisible();
   await expect(page.locator('.preview-pane .mermaid-error')).toContainText(/edge|max|边/i);
   expect(await savedSource(page)).toBe(original);
-  await page.getByRole('button', { name: '纯编辑', exact: true }).click();
+  await setView(page, 'write');
   await page.locator('.cm-content').click();
   await page.keyboard.press(`${mod}+a`);
   await page.keyboard.insertText('# 错误后编辑仍可用');

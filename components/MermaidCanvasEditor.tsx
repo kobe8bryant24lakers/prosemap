@@ -11,6 +11,7 @@ import { canvasPointerDragMoved } from '@/lib/canvas-pointer';
 import { reconcileCanvasHistorySelection, type CanvasHistorySelection as Selection } from '@/lib/canvas-history-selection';
 import { beginCanvasLabelEdit, cancelCanvasLabelEdit, canvasLabelKeyAction, type CanvasLabelEdit } from '@/lib/canvas-label-edit';
 import { t } from '@/lib/i18n';
+import { inSentence, objectCounts } from '@/lib/diagram-words';
 import { useLocale } from '@/lib/use-locale';
 import CanvasObjectFinder, { type CanvasObject } from './CanvasObjectFinder';
 
@@ -2725,14 +2726,14 @@ export default function MermaidCanvasEditor({ active = true, suspended = false, 
       </div>
 
       <div id={canvasId + '-tools'} className={'canvas-tool-shelf' + (toolsOpen ? ' open' : '')}>
-        <div className="canvas-tool-group"><button type="button" onClick={applyAutomaticLayout} title={t("重新排列{0}", copy.nodes)}><RefreshCcw size={14} />  {t("自动排列")}</button></div>
+        <div className="canvas-tool-group"><button type="button" onClick={applyAutomaticLayout} title={t("重新排列{0}", inSentence(copy.nodes))}><RefreshCcw size={14} />  {t("自动排列")}</button></div>
         {graph.kind === 'flowchart' ? <div className="canvas-tool-group"><button type="button" onClick={addGroup}>{graph.data?.diagramType === 'usecase' ? t("系统边界") : t("包 / 分组")}</button></div> : null}
         {graph.data?.diagramType === 'usecase' ? <div className="canvas-tool-group">
           <button type="button" onClick={() => addUseCaseObject(true)}>{t("参与者")}</button>
           <button type="button" onClick={() => addUseCaseObject(false)}>{t("用例")}</button>
         </div> : null}
-        <div className="canvas-node-library" role="group" aria-label={t("{0}库", copy.node)}>
-          <span>{t("对象")}</span>
+        {/* Use cases have buttons of their own above, so the general shapes take less room. */}
+        <div className={`canvas-node-library${graph.data?.diagramType === 'usecase' ? ' icons-only' : ''}`} role="group" aria-label={t("{0}库", copy.node)}>
           {nodePresets.map((preset) => {
             const Icon = preset.icon;
             const disabled = Boolean(preset.requiresSelection && (!selectedNode || selectedNode.data?.stateRole !== 'state'));
@@ -2762,7 +2763,7 @@ export default function MermaidCanvasEditor({ active = true, suspended = false, 
                 aria-label={label}
                 title={label}
               >
-                <Icon size={14} /><span>{label}</span>
+                <Icon size={15} aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -2788,12 +2789,12 @@ export default function MermaidCanvasEditor({ active = true, suspended = false, 
         <div className="canvas-context-bar" aria-live="polite" onMouseDown={(event) => { if ((event.target as Element).closest('button')) event.preventDefault(); }}>
           {connectMode ? (
             <>
-              <span className="canvas-selection-title"><Link2 size={13} /><b>{connectingNode ? t("起点：{0}", nodeDisplayLabel(connectingNode, graph.kind) || connectingNode.id) : t("添加{0}", copy.edge)}</b></span>
+              <span className="canvas-selection-title"><Link2 size={13} /><b>{connectingNode ? t("起点：{0}", nodeDisplayLabel(connectingNode, graph.kind) || connectingNode.id) : t("添加{0}", inSentence(copy.edge))}</b></span>
               <span className="canvas-context-divider" />
               <span className="canvas-connect-guidance">
                 {connectingNode
-                  ? t("点击目标{0}{1}完成{2}；可连续添加", copy.node, graph.kind === 'sequence' ? t("或其生命线") : '', copy.edge)
-                  : t("先点击一个{0}作为起点", copy.node)}
+                  ? t("点击目标{0}{1}完成{2}；可连续添加", inSentence(copy.node), graph.kind === 'sequence' ? t("或其生命线") : '', inSentence(copy.edge))
+                  : t("先点击一个{0}作为起点", inSentence(copy.node, true))}
               </span>
               {connectingNode ? <button type="button" onClick={() => { setConnectionIssue(null); setConnectingFrom(null); setSelection(null); }}>{t("重选起点")}</button> : null}
               <button type="button" onClick={() => { setConnectionIssue(null); setConnectMode(false); setConnectingFrom(null); }}>{t("完成")}</button>
@@ -2821,7 +2822,8 @@ export default function MermaidCanvasEditor({ active = true, suspended = false, 
               {canRenameSelectedNode ? <button type="button" onClick={() => setEditingNodeId(selectedNode.id)}><Pencil size={13} />  {t("改名")}</button> : null}
               {!(graph.kind === 'state' && selectedNode.data?.stateRole !== 'state') ? <button type="button" onClick={duplicateSelectedNode} title={t("复制（⌘/Ctrl D）")}><Plus size={13} />  {t("复制")}</button> : null}
               {graph.kind === 'flowchart' ? (
-                <div className="canvas-shape-tools" role="group" aria-label={t("节点形状与快速创建")}>
+                <div className="canvas-shape-tools" role="group" aria-label={t("节点形状")}>
+                  <span className="canvas-property-label" aria-hidden="true">{t("节点形状")}</span>
                   {SHAPE_OPTIONS.map(({ value, label, icon: Icon }) => (
                     <button
                       type="button"
@@ -2834,6 +2836,11 @@ export default function MermaidCanvasEditor({ active = true, suspended = false, 
                       <Icon size={13} /><span>{label}</span>
                     </button>
                   ))}
+                </div>
+              ) : null}
+              {graph.kind === 'flowchart' ? (
+                <div className="canvas-shape-tools" role="group" aria-label={t("在其后添加")}>
+                  <span className="canvas-property-label" aria-hidden="true">{t("在其后添加")}</span>
                   <button type="button" onClick={() => addConnectedNode(selectedNode.id, 'right', 'flow-process')}><ArrowRight size={13} />  {t("下游流程")}</button>
                   <button type="button" onClick={() => addConnectedNode(selectedNode.id, 'bottom', 'flow-decision')}><Diamond size={13} />  {t("分支判断")}</button>
                 </div>
@@ -2878,9 +2885,9 @@ export default function MermaidCanvasEditor({ active = true, suspended = false, 
             </>
           ) : selectedEdge ? (
             <>
-              <span className="canvas-selection-title"><Link2 size={13} /><b>{selectedEdge.label || t("已选{0}", copy.edge)}</b></span>
+              <span className="canvas-selection-title"><Link2 size={13} /><b>{selectedEdge.label || t("已选{0}", inSentence(copy.edge))}</b></span>
               <span className="canvas-context-divider" />
-              {edgeSupportsLabel ? <button type="button" onClick={() => setEditingEdgeId(selectedEdge.id)}><Pencil size={13} /> {selectedEdge.label ? t("改{0}", graph.kind === 'sequence' ? t("消息") : t("说明")) : t("加{0}", graph.kind === 'sequence' ? t("消息") : t("说明"))}</button> : null}
+              {edgeSupportsLabel ? <button type="button" onClick={() => setEditingEdgeId(selectedEdge.id)}><Pencil size={13} /> {t(selectedEdge.label ? "改{0}" : "加{0}", inSentence(t(graph.kind === 'sequence' ? "消息" : "说明")))}</button> : null}
               {graph.kind === 'flowchart' ? (
                 <div className="canvas-edge-style-tools" role="group" aria-label={t("连线样式")}>
                   {EDGE_OPTIONS.map(({ value, label }) => (
@@ -2895,11 +2902,11 @@ export default function MermaidCanvasEditor({ active = true, suspended = false, 
                   <button type="button" disabled={selectedSequenceIndex < 0 || selectedSequenceIndex >= graph.edges.length - 1} onClick={() => moveEdge(selectedEdge.id, 1)}><ArrowDown size={13} />  {t("延后")}</button>
                 </div>
               ) : null}
-              {canReverseSelectedEdge ? <button type="button" onClick={reverseSelectedEdge}><RefreshCcw size={13} />  {t("反向")}{copy.edge}</button> : null}
+              {canReverseSelectedEdge ? <button type="button" onClick={reverseSelectedEdge}><RefreshCcw size={13} />  {t("反向{0}", inSentence(copy.edge))}</button> : null}
               {canRemoveSelectedEdge ? <button type="button" className="danger" onClick={removeSelection}><Trash2 size={13} /> {graph.kind === 'mindmap' ? t("移到根主题") : t("删除")}</button> : null}
             </>
           ) : (
-            <div className="canvas-idle-hint"><strong>{t('选择一个{0}或{1}', copy.node, copy.edge)}</strong>
+            <div className="canvas-idle-hint"><strong>{t('选择一个{0}或{1}', inSentence(copy.node, true), inSentence(copy.edge))}</strong>
               <span>{t('在图上点选，或按名称查找。')}</span>
               <button type="button" onClick={event => openFinder(event.currentTarget)}><ScanSearch size={15} aria-hidden="true" />{t('查找对象')}</button>
             </div>
@@ -2923,7 +2930,7 @@ export default function MermaidCanvasEditor({ active = true, suspended = false, 
                   <button type="button" className="canvas-detail-remove" onClick={() => removeNodeDetail(selectedNode.id, index)} aria-label={t("删除第 {0} 项", index + 1)}><Trash2 size={12} /></button>
                 </label>
               ))}
-              <button type="button" className="canvas-detail-add" onClick={() => addNodeDetail(selectedNode.id)}><Plus size={12} />  {t("添加")}{graph.kind === 'class' ? t("成员") : t("字段")}</button>
+              <button type="button" className="canvas-detail-add" onClick={() => addNodeDetail(selectedNode.id)}><Plus size={12} aria-hidden="true" />{t("添加{0}", inSentence(t(graph.kind === 'class' ? "成员" : "字段")))}</button>
             </div>
           </div>
         ) : null}
@@ -3433,8 +3440,8 @@ export default function MermaidCanvasEditor({ active = true, suspended = false, 
                       onPointerCancel={(event) => cancelPointerInteractions(event.pointerId)}
                       onLostPointerCapture={(event) => cancelPointerInteractions(event.pointerId)}
                       onClick={(event) => event.stopPropagation()}
-                      aria-label={t("从 {0} 创建{1}", displayLabel, copy.edge)}
-                      title={t("点击后再选目标，或直接拖到另一{0}", copy.node)}
+                      aria-label={t("从 {0} 创建{1}", displayLabel, inSentence(copy.edge))}
+                      title={t("点击后再选目标，或直接拖到另一{0}", inSentence(copy.node))}
                     >
                       <Plus size={13} />
                     </button>
@@ -3455,7 +3462,7 @@ export default function MermaidCanvasEditor({ active = true, suspended = false, 
       </div>
       {connectionIssue && <div className="canvas-navigation-hint canvas-connection-error"><span role="status">{t(CANVAS_CONNECTION_MESSAGES[connectionIssue])}</span></div>}
       <div className="canvas-editor-status">
-        <span>{graph.nodes.length}  {t("个")}{copy.nodes} · {graph.edges.length}  {t("条")}{copy.edges}</span>
+        <span>{objectCounts(graph.kind, graph.nodes.length, graph.edges.length, copy)}</span>
         <span>{graph.kind === 'sequence' ? t("点击参与者或生命线选择 · ") : ''}{t("Tab 创建并连接 · C 连线 · N 新建 · V 选择 · H 平移 · F 适配")}</span>
       </div>
     </div>

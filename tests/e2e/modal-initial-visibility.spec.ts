@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { editorSource, launchDocument, openDiagram } from './helpers';
+import { chooseAction, connectModel, editorSource, launchDocument, openDiagram } from './helpers';
 
 const original = '# SYNTHETIC modal visibility\n\n```mermaid\nflowchart LR\n  A["SYNTHETIC Alpha"] --> B["SYNTHETIC Beta"]\n```\n';
 
@@ -26,8 +26,8 @@ async function expectOpaqueDialog(dialog: Locator) {
 
 test('model settings is visible before any entrance animation can advance', async ({ page }) => {
   await launchWithPausedAnimations(page);
-  await page.getByRole('button', { name: '管理模型', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   await expectOpaqueDialog(dialog);
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -60,11 +60,7 @@ test('fullscreen diagram is visible with a suspended animation timeline', async 
 test('AI diff is visible with a suspended animation timeline and leaves the document intact', async ({ page }) => {
   await launchWithPausedAnimations(page);
   const editorBefore = await editorSource(page);
-  await page.getByRole('button', { name: '管理模型', exact: true }).click();
-  await page.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
-  await page.getByLabel('API 密钥', { exact: true }).fill('synthetic-not-a-secret');
-  await page.getByRole('button', { name: '安全保存', exact: true }).click();
-  await expect(page.locator('.settings-modal')).toHaveCount(0);
+  await connectModel(page);
   await page.evaluate(() => {
     const w = window as any;
     const invoke = w.__TAURI_INTERNALS__.invoke;
@@ -76,7 +72,7 @@ test('AI diff is visible with a suspended animation timeline and leaves the docu
       return invoke(command, args);
     };
   });
-  await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+  await chooseAction(page, 'polish');
   await page.getByRole('button', { name: '生成建议', exact: true }).click();
   const diff = page.locator('.diff-modal');
   await expectOpaqueDialog(diff);

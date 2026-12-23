@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { draftSource, launchDocument, openDiagram, savedSource, showCanvas } from './helpers';
+import { draftSource, launchDocument, openDiagram, savedSource, showCanvas, showSidebar } from './helpers';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -84,6 +84,7 @@ for (const [solid, dotted, shape] of [['-x', '--x', 'cross'], ['-)', '--)', 'asy
   test(`sequence ${shape} keeps complete markers on dotted canvas, inline and fullscreen messages`, async ({ page }, info) => {
     const source = sourceFor(solid), changedSource = sourceFor(dotted);
     await launchDocument(page, markdown(source), 'synthetic-marker-shape.md');
+    await showSidebar(page, false); // the arms are measured at the scale of a wide preview
     const previewLine = page.locator('.preview-pane .mermaid-svg .messageLine0,.preview-pane .mermaid-svg .messageLine1').first();
     const inline = await capture(page, previewLine, info, 'solid-inline');
     assertShape(inline, inline, shape); assertShaft(inline, false);

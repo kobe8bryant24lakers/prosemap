@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorSource, launchDocument } from './helpers';
+import { chooseAction, connectModel, editorSource, launchDocument, openAssistant, openReferences, setLanguage } from './helpers';
 
 // Synthetic project content and credentials. The native IPC boundary is mocked;
 // these tests do not establish native folder access or live-provider acceptance.
@@ -57,22 +57,13 @@ async function setup(page: Page) {
       return invoke(command, args);
     };
   });
-  await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.getByRole('dialog');
-  await settings.getByLabel('API endpoint', { exact: true }).fill('http://127.0.0.1:1/v1');
-  await settings.getByLabel('Model name', { exact: true }).fill('synthetic-model');
-  await settings.getByLabel('API key', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await settings.getByRole('button', { name: 'Save securely', exact: true }).click();
+  await setLanguage(page, 'en');
+  await connectModel(page);
   await openAssistant(page);
 }
 
-async function openAssistant(page: Page) {
-  await page.getByRole('button', { name: 'AI writing assistant', exact: true }).click();
-  await expect(page.locator('.assistant-panel')).toBeVisible();
-}
-
 async function chooseFolder(page: Page) {
+  await openReferences(page);
   await page.getByRole('button', { name: 'Choose repository or folder', exact: true }).click();
   await expect(page.locator('.project-context-heading')).toContainText('SYNTHETIC repository');
 }
@@ -84,9 +75,9 @@ async function selectFile(page: Page, path: string) {
 async function generate(page: Page, instruction: string, response = firstOutput) {
   const oldText = await editorSource(page);
   await page.evaluate(response => { (window as any).__projectConversation.response = response; }, JSON.stringify({ edits: [{ oldText, newText: response }] }));
-  await page.locator('.assistant-action').filter({ hasText: 'Custom instruction' }).click();
+  await chooseAction(page, 'custom');
   await page.getByLabel('Tell AI what you need', { exact: true }).fill(instruction);
-  await page.getByRole('button', { name: 'Generate suggestion', exact: true }).click();
+  await page.getByRole('button', { name: 'Suggest', exact: true }).click();
 }
 
 async function readyProposal(page: Page) {
@@ -126,10 +117,6 @@ test('project files are read fresh on follow-up and conversation records propose
   await expect(turns).toHaveCount(1);
   await expect(turns.first()).toContainText('Not applied');
   await expect(page.getByLabel('Tell AI what you need', { exact: true })).toHaveValue('');
-  await page.locator('.assistant-scroll').evaluate(element => {
-    const compose = element.querySelector('.assistant-compose')!;
-    element.scrollTop += compose.getBoundingClientRect().top - element.getBoundingClientRect().top;
-  });
   await page.screenshot({ path: `outputs/project-conversation-${browserName}.png` });
 
   await page.evaluate(() => { (window as any).__projectConversation.contents['src/service.ts'] = 'export const syntheticVersion = 2;'; });
@@ -159,7 +146,7 @@ test('project files are read fresh on follow-up and conversation records propose
   await readyProposal(page);
   expect((await request(page, 3)).history[4].content).toContain('was discarded');
   await page.getByRole('button', { name: 'Continue conversation', exact: true }).click();
-  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  await page.getByRole('button', { name: 'New chat', exact: true }).click();
   await expect(turns).toHaveCount(0);
   expect(await editorSource(page)).toBe(appliedOutput);
   await generate(page, 'SYNTHETIC isolated new conversation');
@@ -181,6 +168,7 @@ test('failed project file reads prevent model calls and allow retry with the sel
   await page.getByRole('button', { name: 'Reject', exact: true }).click();
   await openAssistant(page);
   await expect(page.locator('.ai-conversation-turns > li')).toHaveCount(0);
+  await openReferences(page);
   await expect(page.locator('.project-context-selected')).toContainText('README.md');
   await page.evaluate(() => { (window as any).__projectConversation.readError = ''; });
   await generate(page, 'SYNTHETIC retry with readable reference');
@@ -201,6 +189,7 @@ test('switching documents clears project and conversation and ignores a pending 
   await expect.poll(() => page.evaluate(() => typeof (window as any).__projectConversation.releaseRead)).toBe('function');
   await externalOpen(page);
   await openAssistant(page);
+  await openReferences(page);
   await expect(page.locator('.ai-conversation-turns > li')).toHaveCount(0);
   await expect(page.locator('.project-context-heading')).toHaveCount(0);
   await page.evaluate(async () => {

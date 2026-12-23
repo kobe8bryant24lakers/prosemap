@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument, mod, savedSource } from './helpers';
+import { chooseAction, launchDocument, mod, openAssistant, openSettings, savedSource } from './helpers';
 
 // Synthetic credentials and an IPC boundary only: no keychain or external AI requests.
 async function boundary(page: Page) {
@@ -40,8 +40,8 @@ async function boundary(page: Page) {
   });
 }
 async function configure(page: Page) {
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  await openSettings(page, 'models');
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   await dialog.getByLabel('配置名称', { exact: true }).fill('验收模型');
   await dialog.getByLabel('API 地址', { exact: true }).fill('http://127.0.0.1:1/v1');
   await dialog.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
@@ -56,7 +56,7 @@ async function ready(page: Page, original = '# 原文\n\n保持内容\n') {
   await expect(dialog).toHaveCount(0);
 }
 async function generate(page: Page) {
-  await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+  await chooseAction(page, 'polish');
   await page.getByRole('button', { name: '生成建议', exact: true }).click();
   await expect(page.locator('.diff-modal')).toBeVisible();
 }
@@ -64,8 +64,8 @@ async function generate(page: Page) {
 test('settings: required validation, endpoint rejection, provider reset, show/hide and cancel isolation', async ({ page }) => {
   await launchDocument(page, '# 配置取消不改文档\n');
   await boundary(page);
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  let dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  await openSettings(page, 'models');
+  let dialog = page.getByRole('dialog', { name: '设置', exact: true });
   await expect(dialog.getByRole('button', { name: '安全保存', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
   dialog = await configure(page);
@@ -86,7 +86,7 @@ test('settings: required validation, endpoint rejection, provider reset, show/hi
   await expect(dialog.getByLabel('API 密钥', { exact: true })).toHaveValue('');
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => (window as any).__assistantAcceptance.profiles)).toBeNull();
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'models');
   await expect(page.getByLabel('模型名称', { exact: true })).toHaveValue('');
   await page.keyboard.press('Escape');
   expect(await savedSource(page)).toBe('# 配置取消不改文档\n');
@@ -104,29 +104,28 @@ test('settings: save failure preserves draft, retry commits and later cancel doe
   await page.evaluate(() => { (window as any).__assistantAcceptance.saveError = ''; });
   await dialog.getByRole('button', { name: '安全保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'models');
   await page.getByLabel('模型名称', { exact: true }).fill('不应保存');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'models');
   await expect(page.getByLabel('模型名称', { exact: true })).toHaveValue('synthetic-model');
 });
 
-test('assistant: missing model and custom instruction disable generation; a new action starts with an empty draft', async ({ page }) => {
+test('assistant: nothing can be sent without a model or without words; a new action starts with an empty draft', async ({ page }) => {
   await launchDocument(page, '原文');
   await boundary(page);
-  await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
-  await expect(page.getByRole('button', { name: '生成建议', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: '关闭 AI 助手', exact: true }).click();
+  await openAssistant(page);
+  await expect(page.getByRole('button', { name: /先连接一个模型/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '生成建议', exact: true })).toHaveCount(0);
   const dialog = await configure(page);
   await dialog.getByRole('button', { name: '安全保存', exact: true }).click();
-  await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
-  await page.getByRole('button', { name: '自定义指令', exact: true }).click();
+  await chooseAction(page, 'custom');
   await expect(page.getByRole('button', { name: '生成建议', exact: true })).toBeDisabled();
   await page.getByLabel('告诉 AI 你的要求', { exact: true }).fill('  ');
   await expect(page.getByRole('button', { name: '生成建议', exact: true })).toBeDisabled();
   await page.getByLabel('告诉 AI 你的要求', { exact: true }).fill('保留原意');
   await expect(page.getByRole('button', { name: '生成建议', exact: true })).toBeEnabled();
-  await page.locator('.assistant-panel').getByRole('button', { name: /Mermaid 智能绘图 用自然/ }).click();
+  await chooseAction(page, 'mermaid');
   await expect(page.getByLabel('告诉 AI 你的要求', { exact: true })).toHaveValue('');
 });
 

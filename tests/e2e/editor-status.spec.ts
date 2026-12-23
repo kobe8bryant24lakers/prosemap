@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument, mod, savedSource, fileAction } from './helpers';
+import { fileAction, launchDocument, mod, savedSource, setLanguage } from './helpers';
 
 test('status counts visible Unicode characters and updates without changing source', async ({ page }) => {
   await launchDocument(page, '中文 😀\n');
@@ -13,8 +13,8 @@ test('status counts visible Unicode characters and updates without changing sour
   // Non-whitespace source punctuation and code still count.
   await expect(status).toContainText('24 字');
   expect(await savedSource(page)).toBe('中文 😀\n👨‍👩‍👧‍👦 e\u0301 🇨🇳 👍🏽\n```js\nconst x = 1;\n```\n');
-  await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
-  await expect(status).toContainText('24 chars');
+  await setLanguage(page, 'en');
+  await expect(status).toContainText('24 characters');
 });
 
 test('status leaves image data out of the count while typing, undoing and starting a new document', async ({ page }) => {
@@ -28,7 +28,7 @@ test('status leaves image data out of the count while typing, undoing and starti
   await page.keyboard.press(`${mod}+z`);
   await expect(status).toContainText(/ 33\s+字/);
   await fileAction(page, '新建文档');
-  await page.getByRole('button', { name: '放弃并新建', exact: true }).click();
+  await page.getByRole('button', { name: '不保存', exact: true }).click();
   await expect(status).toContainText(/ 0\s+字/);
 });
 
@@ -38,18 +38,18 @@ test('status follows the selection head in both directions and resets for anothe
   await page.locator('.cm-content').click();
   await page.keyboard.press(`${mod}+Home`);
   await page.keyboard.press('Shift+ArrowDown');
-  await expect(status).toContainText('行 2 ·');
+  await expect(status).toContainText('第 2 行 ·');
   await page.keyboard.press('Shift+ArrowDown');
-  await expect(status).toContainText('行 3 ·');
+  await expect(status).toContainText('第 3 行 ·');
   await page.keyboard.press('ArrowLeft');
-  await expect(status).toContainText('行 1 ·');
+  await expect(status).toContainText('第 1 行 ·');
   await page.keyboard.press(`${mod}+End`);
   await page.keyboard.press('Shift+ArrowUp');
-  await expect(status).toContainText('行 4 ·');
+  await expect(status).toContainText('第 4 行 ·');
   await page.keyboard.press('Shift+ArrowUp');
-  await expect(status).toContainText('行 3 ·');
+  await expect(status).toContainText('第 3 行 ·');
   await page.evaluate(() => { (window as any).__acceptance.nextFile = { path: '/acceptance/second.md', name: 'second.md', content: 'Second synthetic file' }; });
   await fileAction(page, '打开文件');
-  await expect(status).toContainText('行 1 ·');
+  await expect(status).toContainText('第 1 行 ·');
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('second');
 });

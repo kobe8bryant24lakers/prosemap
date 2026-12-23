@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument } from './helpers';
+import { chooseAction, connectModel, launchDocument, mod } from './helpers';
 
 // Synthetic document/model data only; no keychain or external model request.
 async function showSuggestion(page: Page, original: string, modified: string) {
@@ -16,12 +16,8 @@ async function showSuggestion(page: Page, original: string, modified: string) {
       return invoke(command, args);
     };
   }, modified);
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  const settings = page.getByRole('dialog');
-  await settings.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
-  await settings.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await settings.getByRole('button', { name: '安全保存', exact: true }).click();
-  await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+  await connectModel(page);
+  await chooseAction(page, 'polish');
   await page.getByRole('button', { name: '生成建议', exact: true }).click();
   const dialog = page.locator('.diff-modal');
   await expect(dialog.getByRole('group', { name: '对比视图' })).toBeVisible();
@@ -84,6 +80,6 @@ test('sparse changes link to the matching source in the full comparison without 
   await dialog.getByRole('button', { name: '只看改动', exact: true }).click();
   await expect(content.getByRole('heading')).toHaveCount(2);
   await dialog.getByRole('button', { name: '拒绝', exact: true }).click();
-  await page.getByRole('button', { name: '保存', exact: true }).click();
+  await page.keyboard.press(`${mod}+s`);
   await expect.poll(() => page.evaluate(() => (window as any).__acceptance.saved.at(-1)?.content)).toBe(original);
 });

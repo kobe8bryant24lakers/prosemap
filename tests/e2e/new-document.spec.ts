@@ -1,20 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorSource, fileAction, launchDocument, mod, openFileMenu, savedSource } from './helpers';
+import { connectModel, editorSource, fileAction, findFiles, launchDocument, mod, nameInSavePicker, openAssistant, openFileMenu, savedSource, setLanguage, setView } from './helpers';
 
 const original = '# Synthetic source\r\n\r\nOriginal on disk.\r\n';
-const name = (page: Page) => page.locator('.document-control input');
+const name = (page: Page) => page.locator('.document-name input');
 const saves = (page: Page) => page.evaluate(() => (window as any).__acceptance.calls
   .filter((call: any) => call.command === 'save_local_markdown').map((call: any) => call.args));
 
 test('New from preview starts a focused blank draft, then Save and Save as keep separate files', async ({ page }) => {
   await launchDocument(page, original);
   await fileAction(page, '打开文件夹');
-  await page.getByRole('button', { name: '纯预览', exact: true }).click();
+  await setView(page, 'read');
   await fileAction(page, '新建文档');
   await expect(page.locator('.cm-content')).toBeFocused();
-  await expect(page.getByRole('button', { name: '纯编辑', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '编辑', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(name(page)).toHaveValue('未命名文档');
-  await expect(page.locator('.saved-state')).toHaveText('本机内存');
+  await expect(page.locator('.saved-state')).toHaveText('尚未保存到文件');
   await expect(page.locator('.file-list button.active')).toHaveCount(0);
   expect(await editorSource(page)).toBe('');
   expect(await saves(page)).toEqual([]);
@@ -34,10 +34,10 @@ test('New from preview starts a focused blank draft, then Save and Save as keep 
   await page.evaluate(() => { (window as any).__acceptance.cancelSave = false; });
   await name(page).fill('synthetic-new.md');
   expect(await savedSource(page)).toBe(draft);
-  await expect(page.locator('.file-list button.active')).toHaveText('synthetic-new.md');
-  await name(page).fill('synthetic-copy');
+  await expect(page.locator('.file-list button.active')).toHaveText('synthetic-new');
+  await nameInSavePicker(page, 'synthetic-copy.md');
   await page.keyboard.press(`${mod}+Shift+s`);
-  await expect(page.locator('.file-list button.active')).toHaveText('synthetic-copy.md');
+  await expect(page.locator('.file-list button.active')).toHaveText('synthetic-copy');
   expect((await saves(page))[2]).toMatchObject({
     path: null, expectedContent: null, pickerContext: '/acceptance/synthetic-new.md', content: draft,
   });
@@ -53,12 +53,13 @@ test('New from preview starts a focused blank draft, then Save and Save as keep 
 test('New protects edits, preserves the current session on cancel and clears its history on discard', async ({ page }) => {
   await launchDocument(page, original);
   const editor = page.locator('.cm-content');
-  await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+  await connectModel(page);
+  await openAssistant(page);
   await page.locator('#ai-instruction').fill('Synthetic instruction');
   await editor.fill('Synthetic unsaved edits');
   await editor.press(`${mod}+n`);
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog.getByRole('button', { name: '继续编辑' })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: '保存', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(editor).toBeFocused();
   await expect(name(page)).toHaveValue('acceptance');
@@ -66,7 +67,7 @@ test('New protects edits, preserves the current session on cancel and clears its
   await expect(page.locator('#ai-instruction')).toHaveValue('Synthetic instruction');
   expect(await editorSource(page)).toBe('Synthetic unsaved edits');
   await fileAction(page, '新建文档');
-  await dialog.getByRole('button', { name: '放弃并新建' }).click();
+  await dialog.getByRole('button', { name: '不保存' }).click();
   await expect(editor).toBeFocused();
   await expect(name(page)).toHaveValue('未命名文档');
   await expect(page.locator('#ai-instruction')).toHaveValue('');
@@ -76,18 +77,24 @@ test('New protects edits, preserves the current session on cancel and clears its
   expect(await saves(page)).toEqual([]);
 });
 
+async function rightClickBelowFiles(page: Page) {
+  const list = (await page.locator('.file-list').boundingBox())!;
+  await page.mouse.click(list.x + list.width / 2, list.y + list.height - 8, { button: 'right' });
+}
+
 test('only the local list background opens the context menu, including empty search results', async ({ page }) => {
   await launchDocument(page, original);
   await fileAction(page, '打开文件夹');
   const menu = page.getByRole('menu', { name: '本地文件' });
   const item = menu.getByRole('menuitem', { name: '新建文档' });
+  await findFiles(page, '');
   for (const selector of ['.file-list button span', '.file-search input', '.file-explorer header', '.cm-content', '.preview-scroll']) {
     const prevented = await page.locator(selector).evaluate(element => !element.dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })));
     expect(prevented, selector).toBe(false);
     await expect(menu).toHaveCount(0);
   }
-  await page.locator('.file-list').click({ button: 'right' });
+  await rightClickBelowFiles(page);
   await expect(item).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
@@ -98,14 +105,14 @@ test('only the local list background opens the context menu, including empty sea
   await expect(menu).toHaveCount(0);
   await page.locator('.file-search input').press('Escape');
   await page.locator('.cm-content').fill('Synthetic pending changes');
-  await page.locator('.file-list').click({ button: 'right' });
+  await rightClickBelowFiles(page);
   await item.click();
   await expect(menu).toHaveCount(0);
-  await page.getByRole('button', { name: '继续编辑', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '取消', exact: true }).click();
   expect(await editorSource(page)).toBe('Synthetic pending changes');
-  await page.locator('.file-list').click({ button: 'right' });
+  await rightClickBelowFiles(page);
   await item.press('Enter');
-  await page.getByRole('button', { name: '放弃并新建', exact: true }).click();
+  await page.getByRole('button', { name: '不保存', exact: true }).click();
   await expect(page.locator('.cm-content')).toBeFocused();
   await expect(page.locator('.file-list button.active')).toHaveCount(0);
   expect(await editorSource(page)).toBe('');
@@ -114,7 +121,7 @@ test('only the local list background opens the context menu, including empty sea
 test('English on a narrow screen keeps the menu in view and reveals the new editor', async ({ page }) => {
   await launchDocument(page, original);
   await page.setViewportSize({ width: 320, height: 720 });
-  await page.locator('.language-switcher').selectOption('en');
+  await setLanguage(page, 'en');
   await openFileMenu(page);
   await expect(page.locator('.file-menu .header-menu-popover')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'New document', exact: true })).toBeInViewport({ ratio: 1 });
@@ -145,7 +152,7 @@ for (const action of ['新建文档', '另存为']) {
     await expect.poll(() => page.evaluate(() => !!(window as any).__acceptance.releaseRead)).toBe(true);
     if (action === '新建文档') await page.keyboard.press(`${mod}+n`);
     else {
-      await name(page).fill('synthetic-copy');
+      await nameInSavePicker(page, 'synthetic-copy.md');
       await fileAction(page, action);
       await expect(page.locator('.toast')).toContainText('已保存为 synthetic-copy.md');
     }

@@ -1,7 +1,7 @@
 /**
  * Marks the page while someone is using the mouse, and the stylesheet hides the keyboard's focus
- * ring. The engine of the Mac app draws that ring around whatever a script focuses, even right
- * after a click.
+ * ring. Engines guess when to show that ring, and the Mac app's guesses wrong for anything a script
+ * focuses: it can appear right after a click, or stay away once the arrow keys take over.
  */
 export function trackPointer(): void {
   const page = document.documentElement;

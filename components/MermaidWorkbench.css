@@ -438,7 +438,7 @@
 .canvas-marquee { position: absolute; z-index: 20; border: 1px solid var(--accent); pointer-events: none; }
 .canvas-marquee::before { content: ""; position: absolute; inset: 0; background: var(--accent); opacity: .12; }
 .canvas-context-bar button:disabled { opacity: .4; cursor: not-allowed; }
-.canvas-editor-toolbar button:focus-visible, .canvas-context-bar button:focus-visible { outline: var(--ring); outline-offset: 2px; }
+.canvas-editor-toolbar button:focus, .canvas-context-bar button:focus { outline: var(--ring); outline-offset: 2px; }
 @media (max-height: 650px) {
   .canvas-navigation-hint { display: none; }
   .canvas-primary-tools { gap: 4px 8px; padding-block: 3px; }
@@ -518,7 +518,7 @@
 .canvas-finder footer { flex: none; display: flex; justify-content: space-between; padding: 7px 12px; border-top: 1px solid var(--line); background: var(--tint); }
 .canvas-finder footer > span { display: inline-flex; align-items: center; gap: 4px; }
 .canvas-finder-empty { padding: 8px 12px; color: var(--muted); }
-.mermaid-workbench :is(button,summary):focus-visible { outline: var(--ring); outline-offset: -2px; }
+.mermaid-workbench :is(button,summary):focus { outline: var(--ring); outline-offset: -2px; }
 
 .workbench-control-scroll.ai-mode { overflow: hidden; }
 .workbench-controls .workbench-ai-panel { height: 100%; min-height: 0; padding: 0; display: flex; flex-direction: column; }

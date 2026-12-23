@@ -511,11 +511,15 @@ test('Escape closes a menu that was opened with the mouse', async ({ page }) => 
 });
 
 test('the focus ring shows while the keyboard is in use, not after a click', async ({ page }) => {
-  // The WebKit in macOS 26 draws the keyboard's ring around whatever a script focuses, even right
-  // after a click. The newer one these tests run in does not, so this asks it to.
+  // The WebKit in macOS 26 guesses from the last click, and gets it wrong both ways: a ring right after
+  // a click, or none once the arrow keys take over. The one these tests run in guesses better, so this
+  // makes it guess wrong each time.
   await page.addInitScript(() => {
     const focus = HTMLElement.prototype.focus;
-    HTMLElement.prototype.focus = function (options) { focus.call(this, { ...options, focusVisible: true } as FocusOptions); };
+    let mouse = false;
+    addEventListener('pointerdown', () => { mouse = true; }, true);
+    addEventListener('keydown', () => { mouse = false; }, true);
+    HTMLElement.prototype.focus = function (options) { focus.call(this, { ...options, focusVisible: mouse } as FocusOptions); };
   });
   await launchDocument(page, draft);
   const ring = async (locator: Locator) => {

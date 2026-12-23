@@ -105,6 +105,13 @@ export function searchPanel(view: EditorView): Panel {
     if (event.target === replace) replaceNext(view); else (event.shiftKey ? findPrevious : findNext)(view);
   });
 
+  // Clicking a button must not take the keyboard out of the bar, where Enter and Escape work.
+  dom.addEventListener('mousedown', event => {
+    if (!(event.target as Element).closest('button, .find-option')) return;
+    event.preventDefault();
+    if (!dom.contains(document.activeElement)) search.focus({ preventScroll: true });
+  });
+
   let waiting: number | undefined;
   return {
     dom, top: true,

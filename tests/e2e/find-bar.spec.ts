@@ -85,6 +85,47 @@ test('replace all is one step to undo, and Escape returns to the editor', async 
   expect(await editorSource(page)).toBe(source);
 });
 
+// WebKit, the engine of the Mac app, gives a clicked button no focus of its own.
+test('clicking in the bar leaves the keyboard there, and closing it returns to the text', async ({ page }) => {
+  await launchDocument(page, source);
+  await openFind(page);
+  const button = (name: string) => bar(page).getByRole('button', { name, exact: true });
+  const matchCase = bar(page).getByRole('checkbox', { name: '区分大小写', exact: true });
+  await search(page).fill('plan');
+  await button('下一个').click();
+  await expect(search(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(count(page)).toHaveText('2 / 4');
+  await matchCase.click();
+  await expect(matchCase).toBeChecked();
+  await expect(search(page)).toBeFocused();
+  await matchCase.click();
+  await page.locator('.cm-content').click();
+  await button('下一个').click();
+  await expect(search(page)).toBeFocused(); // not in the text, where Enter would replace the match
+  await replace(page).fill('route');
+  await button('全部替换').click();
+  await expect(replace(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(bar(page)).toHaveCount(0);
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await page.keyboard.press(`${mod}+f`);
+  await button('关闭查找').click();
+  await expect(bar(page)).toHaveCount(0);
+  await expect(page.locator('.cm-content')).toBeFocused();
+});
+
+test('a button pressed from the keyboard keeps its focus', async ({ page }) => {
+  await launchDocument(page, source);
+  await openFind(page);
+  await search(page).fill('plan');
+  const next = bar(page).getByRole('button', { name: '下一个', exact: true });
+  await next.focus();
+  await page.keyboard.press('Enter');
+  await expect(count(page)).toHaveText('1 / 4');
+  await expect(next).toBeFocused();
+});
+
 test('Enter while choosing a Chinese word does not search', async ({ page }) => {
   await launchDocument(page, source);
   await openFind(page);

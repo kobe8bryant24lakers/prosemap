@@ -486,3 +486,26 @@ test('the diagram loading spinner draws its track in the accent line colour', as
   });
   expect(colours).toEqual({ track: accentLine, head: accent });
 });
+
+// WebKit, the engine of the Mac app, gives a clicked button no focus of its own.
+test('Escape closes a menu that was opened with the mouse', async ({ page }) => {
+  await launchDocument(page, '# Synthetic plan\n\nSynthetic text.\n');
+  const openers = {
+    file: page.locator('.file-menu .header-menu-trigger'),
+    name: page.getByRole('textbox', { name: '文档名称', exact: true }),
+    share: page.locator('.share-menu .header-menu-trigger'),
+    more: page.locator('.editor-pane .format-more .header-menu-trigger'),
+  };
+  for (const [name, opener] of Object.entries(openers)) {
+    await page.locator('.cm-content').click();
+    await opener.click();
+    await expect(page.locator('.header-menu-popover'), name).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.header-menu-popover'), name).toHaveCount(0);
+    await expect(opener.locator('xpath=ancestor::*[contains(@class, "header-menu")][1]').locator('.header-menu-trigger'), name).toBeFocused();
+  }
+  // From the opened menu, the arrow keys reach its items.
+  await openers.file.click();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.file-menu .header-menu-popover button').first()).toBeFocused();
+});

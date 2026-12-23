@@ -78,20 +78,24 @@ export default function HeaderMenu({ label, icon, className, items, align = 'end
     item.onSelect();
   }
 
+  // Pressed on the trigger, on an item or on what stands beside the trigger.
+  function onEscape(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Escape' || !open) return;
+    // Close only this popover; workspace-level Escape handling must not run.
+    event.preventDefault();
+    event.stopPropagation();
+    close(true);
+  }
+
   function onTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      pendingFocus.current = event.key === 'ArrowDown' ? 'first' : 'last';
-      if (open) {
-        const buttons = enabledItems();
-        (event.key === 'ArrowDown' ? buttons[0] : buttons.at(-1))?.focus({ preventScroll: true });
-        pendingFocus.current = null;
-      } else setOpen(true);
-    } else if (event.key === 'Escape' && open) {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    pendingFocus.current = event.key === 'ArrowDown' ? 'first' : 'last';
+    if (open) {
+      const buttons = enabledItems();
+      (event.key === 'ArrowDown' ? buttons[0] : buttons.at(-1))?.focus({ preventScroll: true });
+      pendingFocus.current = null;
+    } else setOpen(true);
   }
 
   function onPopoverKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -102,13 +106,7 @@ export default function HeaderMenu({ label, icon, className, items, align = 'end
     else if (event.key === 'ArrowUp') next = buttons[(index - 1 + buttons.length) % buttons.length];
     else if (event.key === 'Home') next = buttons[0];
     else if (event.key === 'End') next = buttons.at(-1);
-    else if (event.key === 'Escape') {
-      // Close only this popover; workspace-level Escape handling must not run.
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-      return;
-    } else return;
+    else return;
     event.preventDefault();
     next?.focus({ preventScroll: true });
   }
@@ -120,11 +118,15 @@ export default function HeaderMenu({ label, icon, className, items, align = 'end
   }
 
   return (
-    <div ref={root} className={`header-menu ${className}`} data-align={align} onBlur={onBlur}>
+    <div ref={root} className={`header-menu ${className}`} data-align={align} onBlur={onBlur} onKeyDown={onEscape}>
       {leading?.(() => setOpen(current => !current))}
       <button ref={trigger} type="button" className={`${iconOnly ? 'icon-button' : 'header-button'} header-menu-trigger`} aria-label={label} title={label}
         aria-expanded={open} aria-controls={open ? popoverId : undefined}
-        onClick={() => setOpen(current => !current)} onKeyDown={onTriggerKeyDown}>
+        onClick={event => {
+          // WebKit does not focus a clicked button, and Escape would not reach this menu.
+          event.currentTarget.focus({ preventScroll: true });
+          setOpen(current => !current);
+        }} onKeyDown={onTriggerKeyDown}>
         {icon}{!iconOnly && <span>{label}</span>}{(!iconOnly || !icon) && <ChevronDown size={13} aria-hidden="true" className="header-menu-chevron" />}
       </button>
       {open && (

@@ -30,7 +30,7 @@ make those workflows clear and invite people to try the tool.
   Changes require acceptance; AI requests send content to the configured provider.
 - OpenAI-compatible and Anthropic endpoints and multiple model profiles are supported.
 - English and Simplified Chinese are available. A first launch follows the system's language.
-- v0.22.2 is a desktop preview. Sharing creates a Markdown copy on an explicitly
+- v0.22.3 is a desktop preview. Sharing creates a Markdown copy on an explicitly
   started desktop LAN host or standalone service. Members can export Markdown and shared attachments together as a ZIP. Writers can identify cursors by name, attach selected
   files, paste screenshots, edit Mermaid diagrams and review AI edits to a passage.
   Readers can view shared images, PDFs and UTF-8 text in the document. Desktop formats and remaining
@@ -39,7 +39,7 @@ make those workflows clear and invite people to try the tool.
 
 ## Evidence on Hand
 
-- Release notes for [v0.22.2](docs/releases/v0.22.2.md), [v0.22.1](docs/releases/v0.22.1.md) and [v0.22.0](docs/releases/v0.22.0.md) record current behavior and validation limits.
+- Release notes for [v0.22.3](docs/releases/v0.22.3.md), [v0.22.2](docs/releases/v0.22.2.md), [v0.22.1](docs/releases/v0.22.1.md) and [v0.22.0](docs/releases/v0.22.0.md) record current behavior and validation limits.
 - [User guide](docs/guide.md) describes workflows and detailed constraints.
 - [Application design](DESIGN.md) records the interface, called Chart, in light and dark.
 - Product screenshots use the actual frontend with explicitly synthetic documents

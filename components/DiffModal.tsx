@@ -3,6 +3,7 @@
 import { t, uiMessage } from '@/lib/i18n';
 import { useLocale } from '@/lib/use-locale';
 import { useModalFocus } from '@/lib/use-modal-focus';
+import { shortenImageData } from '@/lib/embedded-images';
 
 import { buildProposalReview } from '@/lib/proposal-review';
 import ProposalComparison from '@/components/ProposalComparison';
@@ -65,7 +66,7 @@ export default function DiffModal({ proposal, onAccept, onReject, onStop, onCont
         </div> : null}
 
         {review ? <ProposalComparison review={review} /> : <div className="diff-content diff-pending">
-          {proposal.action !== 'custom' && modified ? <pre className="proposal-draft">{modified}{status === 'streaming' && <span className="stream-caret" />}</pre>
+          {proposal.action !== 'custom' && modified ? <pre className="proposal-draft">{shortenImageData(modified)}{status === 'streaming' && <span className="stream-caret" />}</pre>
             : status === 'error' ? <div className="diff-waiting diff-failed"><CircleAlert size={22} /><span>{t('未收到可审阅的建议')}</span></div>
             : <div className="diff-waiting" role="status"><LoaderCircle size={22} /><span>{proposal.phase === 'compressing' ? t('正在整理历史中的目标、约束和决策…') : t('正在准备第一段建议…')}</span></div>}
         </div>}

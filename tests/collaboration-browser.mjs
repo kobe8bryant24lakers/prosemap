@@ -1197,6 +1197,31 @@ test('raster image data shows for owners and guests, and no other format can tak
     // The raster is 32 pixels wide. The vector would be 48.
     await expect.poll(() => body.locator('img').evaluateAll(images => images.map(img => img.naturalWidth))).toEqual([32, 32]);
     await expect(body.getByRole('status')).toHaveText('Synthetic vector — Image data is damaged or its format is not supported.');
+    // The source shows a short name in place of the data.
+    await expect(content(page).locator('.cm-line').first()).toHaveText('![Synthetic raster](base64 PNG · 1 KB)');
+  }
+  // So does the box with the text that an AI request sends.
+  await content(owner).locator('.cm-line').first().click();
+  await owner.locator('.shared-workspace').getByRole('button', { name: 'AI rewrite', exact: true }).click();
+  await expect(owner.locator('.shared-ai-source')).toHaveText('![Synthetic raster](base64 PNG · 1 KB)');
+});
+
+test('HTML gives a shared picture its size', { timeout: 60000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-picture-size-'));
+  const service = await serverProcess('remote', root); await service.start();
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  const owner = await browser.newPage(), reader = await browser.newPage();
+  const links = await openCopy(owner, service, 'remote', service.origin, {
+    attachment: { name: 'Synthetic.png', mimeType: 'image/png', buffer: readFileSync('tests/fixtures/assets/中文 图标.png') },
+  });
+  await enter(reader, links.read);
+  const [, path] = /!\[[^\]]*\]\(<?([^)>]+)/.exec(await source(owner));
+  await content(owner).locator('.cm-line').last().click();
+  await owner.keyboard.press('ControlOrMeta+End');
+  await owner.keyboard.insertText(`\n\n<img src="${path}" alt="Synthetic size" width="16">\n`);
+  for (const page of [owner, reader]) {
+    await expect.poll(() => page.locator('.shared-workspace .markdown-body').getByAltText('Synthetic size').evaluate(img => [img.naturalWidth, img.width, img.height])).toEqual([32, 16, 16]);
   }
 });
 

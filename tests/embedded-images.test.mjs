@@ -5,7 +5,7 @@ import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkRehype from 'remark-rehype';
 import rehypeRaw from 'rehype-raw';
-import { isEmbeddedImage, liftEmbeddedImages, restoreEmbeddedImages } from '../lib/embedded-images.ts';
+import { isEmbeddedImage, liftEmbeddedImages, restoreEmbeddedImages, shortenImageData } from '../lib/embedded-images.ts';
 import { previewLineBreaks } from '../lib/markdown-preview.ts';
 import { previewHtmlSanitize } from '../lib/preview-html.ts';
 import { relativeFileLinks } from '../lib/relative-file-links.ts';
@@ -72,4 +72,16 @@ test('local previews take any base64 image, and rooms only the formats they show
   for (const source of ['', 'figure.png', 'https://example.com/figure.png', 'data:text/html;base64,PGI+', 'data:image/svg+xml,%3Csvg%3E', 'data:image/png,U3ludGhldGlj']) {
     assert.equal(isEmbeddedImage(source), false, source);
   }
+});
+
+test('where people read the source, image data is named by its format and size', () => {
+  const data = (type, bytes) => `data:image/${type};base64,` + Buffer.alloc(bytes, 'Synthetic pixels').toString('base64');
+  for (const [source, shown] of [
+    [`![A](${data('png', 24 * 1024)} "Title")`, '![A](base64 PNG · 24 KB "Title")'],
+    [`<img src="${data('svg+xml;charset=utf-8', 100)}">`, '<img src="base64 SVG · 1 KB">'],
+    [`![A](${data('x-icon', 3 * 1024 * 1024)}) and ![B](${data('jpeg', 1.4 * 1024 * 1024)})`, '![A](base64 ICON · 3 MB) and ![B](base64 JPEG · 1.4 MB)'],
+    [`[figure]: <${data('vnd.microsoft.icon', 2048)}>`, '[figure]: <base64 ICON · 2 KB>'],
+  ]) assert.equal(shortenImageData(source), shown);
+  // Shorter than its name, or not an image.
+  for (const source of ['![A](data:image/png;base64,AAAA)', '![A](./synthetic.png)', `[A](data:text/plain;base64,${'QUJD'.repeat(40)})`]) assert.equal(shortenImageData(source), source);
 });

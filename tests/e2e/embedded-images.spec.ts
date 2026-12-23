@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { draftSource, launchDocument, savedSource } from './helpers';
+import { chooseAction, connectModel, draftSource, editorSource, launchDocument, mod, openAssistant, savedSource } from './helpers';
 
 const icon = readFileSync(new URL('../fixtures/assets/中文 图标.png', import.meta.url));
 const embed = (type: string, data: Buffer | string) => `data:${type};base64,${Buffer.from(data).toString('base64')}`;
@@ -20,6 +20,18 @@ test('base64 images display in every Markdown form and leave the source alone', 
   }
   await expect(page.locator('.preview-code-block code')).toHaveText(`<img src="${png}">`);
   expect(await savedSource(page)).toBe(source);
+});
+
+test('a picture has the size that its HTML gives it, and is never stretched', async ({ page }) => {
+  const banner = embed('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="300"/>');
+  const picture = (src: string, size: string) => `<img src="${src}" alt="Synthetic" ${size}>\n\n`;
+  await launchDocument(page, picture(png, '') + picture(png, 'width="20"') + picture(png, 'height="16"') + picture('./synthetic.png', 'width="24" height="90"') + picture(png, 'width="50%"') + picture(banner, 'width="2000"'));
+  const images = page.locator('.preview-pane .markdown-body img');
+  await expect(images).toHaveCount(6);
+  await expect.poll(() => widths(page)).toEqual([32, 32, 32, 32, 32, 3000]);
+  const sizes = await images.evaluateAll(all => all.map(image => { const { width, height } = image.getBoundingClientRect(); return [Math.round(width), Math.round(height)]; }));
+  const page100 = await page.locator('.preview-pane .markdown-body').evaluate(body => { const { paddingLeft, paddingRight } = getComputedStyle(body); return body.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight); });
+  expect(sizes).toEqual([[32, 32], [20, 20], [16, 16], [24, 24], [Math.round(page100 / 2), Math.round(page100 / 2)], [Math.round(page100), Math.round(page100 / 10)]]);
 });
 
 for (const [kind, data] of [
@@ -66,4 +78,127 @@ test('a document made large by its images stays on one page and edits the right 
   await page.getByRole('button', { name: '应用到文档', exact: true }).click();
   await expect(page.locator('.mermaid-workbench')).toHaveCount(0);
   expect(await savedSource(page)).toBe(before + '```mermaid\nflowchart LR\n  A[Edited] --> B[Review]\n```\n' + after);
+});
+
+// Decoders ignore bytes after the end of a PNG, so this one displays although most of it is filler.
+const large = embed('image/png', Buffer.concat([icon, Buffer.alloc(60 * 1024 - icon.length, 'Synthetic pixels')]));
+const labels = (page: Page) => page.locator('.cm-content .cm-image-data');
+const caret = (page: Page, at?: number) => page.locator('.cm-content').evaluate((el, at) => {
+  const { view } = (el as any).cmTile.root;
+  if (at !== undefined) { view.dispatch({ selection: { anchor: at } }); view.focus(); }
+  return view.state.selection.main.head as number;
+}, at);
+
+test('in the editor an image is one short label, and the document keeps all of its data', async ({ page }) => {
+  const source = `Synthetic text.\n\n![Inline](${large} "Title") after\n\n![Reference][figure]\n\n<img src="${large}" alt="HTML">\n\n[figure]: <${large}>\n`;
+  await launchDocument(page, source);
+  await expect(labels(page)).toHaveText(Array(3).fill('base64 PNG · 60 KB'));
+  await expect(page.locator('.cm-line').nth(2)).toHaveText('![Inline](base64 PNG · 60 KB "Title") after');
+  const heights = await page.locator('.cm-line').evaluateAll(lines => lines.map(line => line.getBoundingClientRect().height));
+  expect(Math.max(...heights), 'every line is one line high').toBeLessThan(heights[0] * 1.2);
+  await expect.poll(() => widths(page), 'the preview shows the images').toEqual([32, 32, 32]);
+  expect(await savedSource(page)).toBe(source);
+  // Writing on the same line, or adding an image, keeps it that way.
+  await caret(page, source.indexOf('Inline'));
+  await page.keyboard.insertText('An ');
+  await caret(page, 0);
+  await page.keyboard.insertText(`![First](${large})\n\n`);
+  await expect(labels(page)).toHaveText(Array(4).fill('base64 PNG · 60 KB'));
+  expect(await editorSource(page)).toBe(`![First](${large})\n\n` + source.replace('Inline', 'An Inline'));
+});
+
+test('the caret steps over the label, copying takes the data along and Backspace removes it as a whole', async ({ page }) => {
+  const source = `![Figure](${large}) after`, from = source.indexOf('data:'), to = from + large.length;
+  await launchDocument(page, source);
+  await caret(page, from);
+  await page.keyboard.press('ArrowRight');
+  expect(await caret(page)).toBe(to);
+  await page.keyboard.press('ArrowLeft');
+  expect(await caret(page)).toBe(from);
+  // A click puts the caret beside the label, and a double click selects the data it stands for.
+  await labels(page).click({ position: { x: 4, y: 6 } });
+  expect(await caret(page)).toBe(from);
+  const selected = () => page.locator('.cm-content').evaluate(el => { const { from, to } = (el as any).cmTile.root.view.state.selection.main; return [from, to]; });
+  await labels(page).dblclick();
+  expect(await selected()).toEqual([from, to]);
+  // The word at the caret would be a hidden one here.
+  await caret(page, from);
+  await page.keyboard.press(`${mod}+d`);
+  expect(await selected()).toEqual([from, to]);
+  await page.keyboard.press(`${mod}+a`);
+  expect(await page.locator('.cm-content').evaluate(el => {
+    const clipboardData = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }));
+    return clipboardData.getData('text/plain');
+  })).toBe(source);
+  await caret(page, to);
+  await page.keyboard.press('Backspace');
+  expect(await editorSource(page)).toBe('![Figure]() after');
+  await page.keyboard.press(`${mod}+z`);
+  expect(await editorSource(page)).toBe(source);
+  await expect(labels(page)).toHaveCount(1);
+});
+
+test('selecting every occurrence of a word stays out of image data', async ({ page }) => {
+  const source = `![image](${large})\n\n![image](${large}) image\n`, photos = source.replaceAll(/(?<!:)image/g, 'photo');
+  await launchDocument(page, source);
+  const selectFirst = () => page.locator('.cm-content').evaluate(el => { const { view } = (el as any).cmTile.root; view.dispatch({ selection: { anchor: 2, head: 7 } }); view.focus(); });
+  await selectFirst();
+  // One more press than there are words to find: it changes nothing.
+  for (let i = 0; i < 3; i++) await page.keyboard.press(`${mod}+d`);
+  await page.keyboard.type('photo');
+  expect(await editorSource(page)).toBe(photos);
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Backspace');
+  expect(await editorSource(page)).toBe(photos.replaceAll('photo', 'pho'));
+  await expect(labels(page)).toHaveCount(2);
+  await page.keyboard.type('to');
+  await selectFirst();
+  await page.keyboard.press(`${mod}+Shift+l`);
+  await page.keyboard.type('image');
+  expect(await editorSource(page)).toBe(source);
+});
+
+test('Find and Replace all leave image data alone', async ({ page }) => {
+  const zeros = embed('image/png', Buffer.alloc(9000)); // its data is one long run of the letter A
+  await launchDocument(page, `AAAA is in an image.\n\n![An image](${zeros})\n`);
+  await page.locator('.cm-content').click();
+  await page.keyboard.press(`${mod}+f`);
+  const bar = page.locator('.find-bar');
+  await bar.locator('input[name="search"]').fill('AAAA');
+  await expect(bar.locator('.find-count')).toHaveText('共 1 处');
+  await bar.locator('input[name="search"]').fill('image');
+  await expect(bar.locator('.find-count')).toHaveText('共 2 处');
+  await bar.locator('input[name="replace"]').fill('picture');
+  await bar.getByRole('button', { name: '全部替换', exact: true }).click();
+  expect(await editorSource(page)).toBe(`AAAA is in an picture.\n\n![An picture](${zeros})\n`);
+  // An expression may still take in a whole image.
+  await bar.locator('input[name="regexp"]').check();
+  await bar.locator('input[name="search"]').fill('!\\[.*\\]\\(.*\\)');
+  await expect(bar.locator('.find-count')).toHaveText('共 1 处');
+});
+
+test('an AI suggestion shows the label while it arrives, in the comparison and in the conversation', async ({ page }) => {
+  const source = `Synthetic words ![Figure](${large}) after.\n`;
+  await launchDocument(page, source, 'synthetic.md', 'ready', 'memory');
+  await page.evaluate(response => {
+    const w = window as any, invoke = w.__TAURI_INTERNALS__.invoke;
+    w.__TAURI_INTERNALS__.invoke = async (command: string, args: any = {}) => {
+      if (command !== 'stream_ai') return invoke(command, args);
+      args.onEvent.onmessage({ type: 'delta', text: response });
+      await new Promise<void>(resolve => { w.__finish = resolve; });
+      args.onEvent.onmessage({ type: 'done' });
+    };
+  }, source.replace('words', 'sentences'));
+  await connectModel(page);
+  await chooseAction(page, 'polish');
+  await page.getByRole('button', { name: '生成建议', exact: true }).click();
+  await expect(page.locator('.proposal-draft')).toHaveText('Synthetic sentences ![Figure](base64 PNG · 60 KB) after.');
+  await page.evaluate(() => (window as any).__finish());
+  await expect(page.locator('.review-version .diff-line')).toHaveText(['Synthetic words ![Figure](base64 PNG · 60 KB) after.', 'Synthetic sentences ![Figure](base64 PNG · 60 KB) after.']);
+  await page.getByRole('button', { name: '全文对照', exact: true }).click();
+  await expect(page.locator('.review-source')).not.toContainText('U3ludGhldGlj');
+  await page.getByRole('button', { name: '接受并替换', exact: true }).click();
+  expect(await editorSource(page)).toBe(source.replace('words', 'sentences'));
+  await openAssistant(page);
+  await expect(page.locator('.ai-conversation-turns pre')).toHaveText('Synthetic sentences ![Figure](base64 PNG · 60 KB) after.');
 });

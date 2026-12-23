@@ -64,6 +64,9 @@ Settings. In forced-colours mode the system's colours and controls win.
 - **Format bar, 42px, one line at every width.** Whole groups move into More as
   the editor narrows, so the text below never shifts. The caret never moves a
   toolbar.
+- **The base64 data of an image is one small label** in the source, such as
+  `base64 PNG · 24 KB`. The caret steps over it, a double click selects the data, and
+  Find leaves it alone. AI suggestions show the same label.
 - **One sidebar** holds the files as a tree and the outline as a route: the line is
   coloured up to the section being read or written.
 - **A divider** between editor and preview can be dragged, or moved with the
@@ -78,8 +81,12 @@ Settings. In forced-colours mode the system's colours and controls win.
 
 ## Preview and diagrams
 
-- Prose is at most 720px wide when reading. Tables and diagrams line up with it, and
-  grow, to at most 1,040px, only when what they hold needs the room.
+- When reading, prose, tables and diagrams share one width, 720px. A table that cannot
+  fit there even with its text wrapped, or a diagram that would shrink below three
+  quarters, gets 1,040px if the window has room for it. There is nothing in between.
+- In a table, words, dates and short labels stay whole and longer text wraps. Only a
+  path or web address may break, after a slash if it can. Beside the editor, tables
+  use 13px letters and less padding, so that an ordinary one fits.
 - A diagram sits in a plain card with Edit and Full screen always visible. Zoom and
   copy appear on hover and keyboard focus, in space already kept for them.
 - Labels never shrink below 10px. A wider diagram fades at the cut edge and says how

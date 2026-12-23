@@ -22,6 +22,7 @@ import { compactJsonPreviewIndentation, previewLineBreaks } from '@/lib/markdown
 import { relativeFileLinks } from '@/lib/relative-file-links';
 import MermaidDiagram from './MermaidDiagram';
 import { previewSourceLines } from '@/lib/preview-source-lines';
+import { previewTables } from '@/lib/preview-tables';
 
 type MarkdownPreviewProps = {
   markdown: string;
@@ -31,19 +32,19 @@ type MarkdownPreviewProps = {
   onEditMermaid?: (target: NonNullable<MermaidTarget>) => void;
 };
 
-const PreviewImg = ({ src, alt, title }: ImgHTMLAttributes<HTMLImageElement>) => {
+const PreviewImg = ({ src, alt, title, width, height }: ImgHTMLAttributes<HTMLImageElement>) => {
   const { documentPath, shared } = useContext(PreviewContext);
   const source = typeof src === 'string' ? src : '';
   // Rooms load files as attachments. Image data is already in the document.
-  if (shared && !source.startsWith('data:')) return <SharedAttachmentPreview src={source} alt={alt} image/>;
-  return <PreviewImage src={source} alt={alt} title={title} documentPath={documentPath} shared={shared} />;
+  if (shared && !source.startsWith('data:')) return <SharedAttachmentPreview src={source} alt={alt} width={width} height={height} image/>;
+  return <PreviewImage src={source} alt={alt} title={title} width={width} height={height} documentPath={documentPath} shared={shared} />;
 };
 
 const PreviewContext = createContext<MarkdownPreviewProps & { offset: number }>({ markdown: '', offset: 0 });
 
 const PreviewTable: Components['table'] = ({ node, ...props }) => (
-  <div className="preview-table-scroll" role="group" aria-label={t('表格')} tabIndex={0} data-source-line={node?.properties.dataSourceLine}>
-    <table {...props} data-source-line={undefined} />
+  <div className="preview-table-scroll" role="group" aria-label={t('表格')} tabIndex={0} data-source-line={node?.properties.dataSourceLine} data-wide={node?.properties.dataWide}>
+    <table {...props} data-source-line={undefined} data-wide={undefined} />
   </div>
 );
 
@@ -198,7 +199,7 @@ const PageContent = memo(function PageContent({ visible, linesBefore, shared, do
   };
 
   const lifted = liftEmbeddedImages(visible);
-  return <ReactMarkdown remarkPlugins={[remarkGfm, [relativeFileLinks, { roomImages: shared }], previewLineBreaks]} rehypePlugins={[rehypeRaw, [previewHtmlSanitize, { shared }], [restoreEmbeddedImages, lifted], [previewHeadingIds, linesBefore], [previewSourceLines, linesBefore]]} urlTransform={previewUrlTransform} components={components}>{lifted.text}</ReactMarkdown>;
+  return <ReactMarkdown remarkPlugins={[remarkGfm, [relativeFileLinks, { roomImages: shared }], previewLineBreaks]} rehypePlugins={[rehypeRaw, [previewHtmlSanitize, { shared }], [restoreEmbeddedImages, lifted], [previewHeadingIds, linesBefore], [previewSourceLines, linesBefore], previewTables]} urlTransform={previewUrlTransform} components={components}>{lifted.text}</ReactMarkdown>;
 });
 
 export default memo(MarkdownPreview);

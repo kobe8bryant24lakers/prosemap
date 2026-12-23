@@ -18,6 +18,26 @@ export function withoutImageData(source: string) {
   return source.replace(imageData, '$1');
 }
 
+// Shorter data needs no other name.
+const LONG = 40;
+
+function nameOf(prefix: string, data: string) {
+  const format = /^data:image\/(?:x-|vnd\.(?:[\w-]+\.)*)?([\w-]+)/i.exec(prefix)?.[1] ?? 'image';
+  const bytes = Math.floor(data.replace(/=+$/, '').length * 3 / 4), megabytes = bytes / 1024 / 1024;
+  return `base64 ${format.toUpperCase()} · ${megabytes < 1 ? `${Math.ceil(bytes / 1024)} KB` : `${Number(megabytes.toFixed(1))} MB`}`;
+}
+
+/** Where a text holds the data of an image, and what people see there instead: its format and size. */
+export function imageDataIn(source: string) {
+  return [...source.matchAll(imageData)].flatMap(({ 0: url, 1: prefix, 2: data, index }) =>
+    data.length < LONG ? [] : [{ from: index, to: index + url.length, name: nameOf(prefix, data) }]);
+}
+
+/** Markdown source for people to read, with a short name in place of the data of each image. */
+export function shortenImageData(source: string) {
+  return source.replace(imageData, (url, prefix: string, data: string) => data.length < LONG ? url : nameOf(prefix, data));
+}
+
 export function liftEmbeddedImages(source: string) {
   const images: string[] = [];
   const ends: number[] = [];

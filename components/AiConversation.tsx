@@ -3,6 +3,7 @@
 import { Check, MessageSquare, RotateCcw, Sparkles } from 'lucide-react';
 import type { AiConversationTurn } from '@/lib/ai-conversation';
 import type { AiConversationMemory } from '@/lib/ai-compaction';
+import { shortenImageData } from '@/lib/embedded-images';
 import { t } from '@/lib/i18n';
 import { useLocale } from '@/lib/use-locale';
 import './AiConversation.css';
@@ -61,7 +62,7 @@ function History({ turns, memory, feed = false }: { turns: AiConversationTurn[];
                 <span>{feed ? t('修改建议') : t('查看生成内容')}</span>
                 <small>{feed && turn.status === 'applied' && <Check size={12} aria-hidden="true" />}{turn.status === 'applied' ? t('已应用') : turn.status === 'discarded' ? t('已放弃') : t('待应用')}</small>
               </summary>
-              <pre>{turn.output}</pre>
+              <pre>{shortenImageData(turn.output)}</pre>
             </details>
           </li>
         ))}

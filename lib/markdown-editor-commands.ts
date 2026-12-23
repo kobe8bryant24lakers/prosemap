@@ -6,6 +6,7 @@ import { foldGutter, indentUnit, syntaxHighlighting } from '@codemirror/language
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { classHighlighter } from '@lezer/highlight';
 import { languages } from './code-blocks';
+import { shortImageData } from './editor-image-data';
 import { searchPanel } from './editor-search-panel';
 import { inlineMarkdownEdit, type MarkdownEdit } from './markdown-editing';
 import { t } from './i18n';
@@ -40,7 +41,7 @@ export const baseEditorExtensions = [gutters, search({ top: true, createPanel: s
   { key: 'Mod-b', run: inlineCommand('**') },
   { key: 'Mod-i', run: inlineCommand('*') },
   { key: 'Mod-k', run: inlineCommand('[', '](https://)', '链接文字') },
-])), markdown({ base: markdownLanguage, codeLanguages: languages }), indentUnit.of('  '), syntaxHighlighting(classHighlighter), keymap.of([indentWithTab]), EditorView.lineWrapping];
+])), markdown({ base: markdownLanguage, codeLanguages: languages }), indentUnit.of('  '), syntaxHighlighting(classHighlighter), keymap.of([indentWithTab]), EditorView.lineWrapping, shortImageData];
 
 /** Tells CodeMirror which theme is on, and gives its own popups and matches the app's colours. */
 export function editorTheme(theme: Theme): Extension {

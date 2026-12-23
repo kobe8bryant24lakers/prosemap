@@ -5,6 +5,7 @@ import { createAiPrompts } from '@/lib/ai-writing-prompts';
 import { applyTextEdits } from '@/lib/ai-text-edits';
 import { buildProposalReview } from '@/lib/proposal-review';
 import { useModalFocus } from '@/lib/use-modal-focus';
+import { shortenImageData } from '@/lib/embedded-images';
 import { t, uiMessage } from '@/lib/i18n';
 import type { ModelConfig } from '@/lib/editor';
 import type { SharedRange } from '@/lib/shared-range';
@@ -49,7 +50,7 @@ export default function SharedAiEditor({ session, target, config, close, setting
     <header><h2 id="shared-ai-title">{t('AI 改写')}</h2><button className="icon-button" aria-label={t('关闭')} onClick={close}><X size={17}/></button></header>
     <div className="collab-fields"><label>{t('处理方式')}<select value={action} disabled={busy} onChange={e => { setAction(e.target.value as Action); setResult(undefined); }}>
       {Object.entries(actions).map(([id, name]) => <option key={id} value={id}>{t(name)}</option>)}</select></label>
-      <details><summary>{t('将发送的选区或段落')} · {target.original.length}</summary><pre className="shared-ai-source">{target.original}</pre></details>
+      <details><summary>{t('将发送的选区或段落')} · {target.original.length}</summary><pre className="shared-ai-source">{shortenImageData(target.original)}</pre></details>
       <label>{t('指令或问题')}<textarea value={instruction} disabled={busy} onChange={e => { setInstruction(e.target.value); setResult(undefined); }}/></label>
       {!native ? <p>{t('模型调用只能在 ProseMap 桌面应用中使用')}</p> : !config.model || !config.apiKey ? <button className="header-button" onClick={settings}>{t('模型设置')}</button> : <small>{config.model} · {config.baseUrl}</small>}
       {error && <p role="alert" className="collab-error">{uiMessage(error)}</p>}

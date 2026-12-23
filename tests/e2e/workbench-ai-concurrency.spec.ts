@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { draftSource, launchDocument, openDiagram, showCanvas } from './helpers';
+import { connectModel, draftSource, launchDocument, openDiagram, showCanvas } from './helpers';
 
 const initial = 'flowchart LR\n  A["Old"] --> B["Keep"]';
 const generated = 'flowchart LR\n  A["AI Result"] --> B["Keep"]\n  B --> C["AI Added"]';
@@ -20,13 +20,7 @@ async function start(page: Page) {
       return invoke(command, args);
     };
   });
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  const settings = page.getByRole('dialog', { name: '模型连接', exact: true });
-  await settings.getByLabel('配置名称', { exact: true }).fill('隔离验收模型');
-  await settings.getByLabel('API 地址', { exact: true }).fill('http://127.0.0.1:1/v1');
-  await settings.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
-  await settings.getByLabel('API 密钥', { exact: true }).fill('acceptance-placeholder-no-real-credential');
-  await settings.getByRole('button', { name: '安全保存', exact: true }).click();
+  await connectModel(page);
   await openDiagram(page);
   await page.locator('.workbench-tabs').getByRole('button', { name: 'AI 辅助', exact: true }).click();
   await page.getByLabel('描述你想要的图', { exact: true }).fill('新增一个节点并保留旧节点');

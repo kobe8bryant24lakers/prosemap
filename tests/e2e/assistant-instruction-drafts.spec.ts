@@ -163,15 +163,15 @@ test('cancelling a dirty document replacement retains the current instruction dr
   await chooseAction(page, 'custom');
   await instruction(page).fill(draft('custom'));
   await nextDocument(page);
-  const confirmation = page.getByRole('alertdialog', { name: '放弃未保存的修改？', exact: true });
+  const confirmation = page.getByRole('alertdialog', { name: '保存对“synthetic-instruction-a”的修改？', exact: true });
   await expect(confirmation).toBeVisible({ timeout: 1000 });
-  await confirmation.getByRole('button', { name: '继续编辑', exact: true }).click();
+  await confirmation.getByRole('button', { name: '取消', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('synthetic-instruction-a');
   await expect(instruction(page)).toHaveValue(draft('custom'));
   // The next confirmed replacement clears the same still-mounted action.
   await nextDocument(page);
   await expect(confirmation).toBeVisible({ timeout: 1000 });
-  await confirmation.getByRole('button', { name: '放弃并打开', exact: true }).click();
+  await confirmation.getByRole('button', { name: '不保存', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('synthetic-instruction-b');
   await expect(instruction(page)).toHaveValue('', { timeout: 1000 });
   expect(await savedSource(page)).toBe('SYNTHETIC DOCUMENT B\n');

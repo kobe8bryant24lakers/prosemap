@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fileAction, launchDocument, mod, openDiagram, setLanguage, setView, shareAction, showCanvas, showSidebar } from './helpers';
+import { fileAction, launchDocument, mod, openDiagram, openSettings, setLanguage, setView, shareAction, showCanvas, showSidebar } from './helpers';
 
 const ink = 'rgb(15, 39, 51)';
 const accent = 'rgb(10, 99, 136)';
@@ -294,6 +294,16 @@ test.describe('window buttons on a Mac', () => {
     expect((await box(page.locator('.mermaid-fullscreen-dialog'))).y).toBeGreaterThanOrEqual(36);
   });
 
+  test('never push a dialog out of the smallest window', async ({ page }) => {
+    await platform(page, 'MacIntel');
+    await launchDocument(page, draft);
+    await page.setViewportSize({ width: 900, height: 600 });
+    await openDiagram(page);
+    await expect(page.locator('.workbench-footer .confirm-button')).toBeInViewport({ ratio: 1 });
+    await page.locator('.mermaid-workbench').getByRole('button', { name: '全屏编辑', exact: true }).click();
+    expect(await box(page.locator('.mermaid-workbench'))).toMatchObject({ y: 0, height: 600 });
+  });
+
   test('leave the bar alone on other systems and in a browser', async ({ page }) => {
     await platform(page, 'Win32');
     await launchDocument(page, draft);
@@ -323,7 +333,7 @@ test('primary actions share the Save style', async ({ page }) => {
   await editText(page, 'Synthetic. ');
   expect(await style(page.locator('.topbar .header-primary'), 'background-color')).toBe(ink);
   await page.getByRole('button', { name: '设置', exact: true }).click();
-  const save = page.getByRole('dialog', { name: '模型连接', exact: true }).locator('.confirm-button');
+  const save = page.getByRole('dialog', { name: '设置', exact: true }).locator('.confirm-button');
   expect(await style(save, 'background-color')).toBe(ink);
   expect(await style(save, 'opacity')).toBe('0.48'); // still disabled: the form is empty
   await page.getByRole('button', { name: '取消', exact: true }).click();
@@ -354,7 +364,7 @@ test('top bar controls share one height', async ({ page }) => {
 
 async function saveModel(page: Page, name: string) {
   await page.getByRole('button', { name: '设置', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   await dialog.getByLabel('配置名称', { exact: true }).fill(name);
   await dialog.getByLabel('API 地址', { exact: true }).fill('http://127.0.0.1:1/v1');
   await dialog.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
@@ -371,12 +381,12 @@ const drawnControl = { appearance: 'none', chevron: true, room: true };
 test('workspace selects draw their own control', async ({ page }) => {
   await launchDocument(page, draft);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'general');
   const language = page.locator('#interface-language');
   expect(await drawn(language)).toEqual(drawnControl);
   await language.focus();
   expect(await style(language, 'outline-style')).toBe('solid');
-  await page.getByRole('button', { name: '取消', exact: true }).click();
+  await page.keyboard.press('Escape');
   await saveModel(page, 'Synthetic profile with a long descriptive name');
   await page.locator('.workspace-assistant-toggle').click();
   expect(await drawn(page.locator('.assistant-panel .model-switcher select'))).toEqual(drawnControl);
@@ -392,7 +402,7 @@ test('workspace selects draw their own control', async ({ page }) => {
 test('select boxes show the system arrow in forced-colors mode', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await launchDocument(page, draft);
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'general');
   expect(await drawn(page.locator('#interface-language'))).toMatchObject({ appearance: 'auto', chevron: false });
 });
 
@@ -432,11 +442,11 @@ test('fold arrows show while the pointer is over the gutter, and stay on a folde
 test('focus and selection in settings use the accent', async ({ page }) => {
   await launchDocument(page, draft);
   await page.getByRole('button', { name: '设置', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   const name = dialog.getByLabel('配置名称', { exact: true });
   await name.focus();
   expect(await style(name, 'border-top-color')).toBe(accent);
-  expect(await style(dialog.locator('.provider-option.selected'), 'border-top-color')).toBe(accentLine);
+  expect(await style(dialog.locator('.provider-option.selected'), 'border-top-color')).toBe(accent);
 });
 
 test('code-block formatting is not drawn with the AI sparkle icon', async ({ page }) => {

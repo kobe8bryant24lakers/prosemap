@@ -1,5 +1,7 @@
-.collab-dialog { width: min(100%, 470px); max-height: calc(100dvh - 32px); overflow: auto; background: var(--raised); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); }
-.collab-dialog > header, .collab-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+.collab-dialog { width: min(100%, 540px); max-height: calc(100dvh - 44px); overflow: auto; scroll-padding-block: 64px; background: var(--raised); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); }
+/* Long forms scroll between the title and the decision. */
+.collab-dialog > header, .collab-dialog footer { position: sticky; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 22px; background: var(--raised); }
+.collab-dialog > header { top: 0; border-bottom: 1px solid var(--line); }
 .collab-dialog h2, .collab-dialog h3, .shared-identity h1 { margin: 0; line-height: 1.35; }
 .collab-dialog h2 { font-size: 19px; }
 .collab-dialog h3 { font-size: 14px; }
@@ -27,10 +29,10 @@
 .collab-header-actions { display: flex; align-items: center; gap: 12px; }
 .collab-switch { display: flex; gap: 3px; margin: 16px 22px 0; padding: 3px; background: var(--well); border-radius: var(--radius-md); }
 .collab-switch button { flex: 1; padding: 6px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--muted); }
-.collab-switch button[aria-selected=true] { background: var(--page); border-color: var(--line); color: var(--ink); font-weight: 600; }
+.collab-switch button[aria-selected=true] { background: var(--thumb); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-sm); }
 .collab-fields .collab-consent { grid-template-columns: auto 1fr; align-items: start; gap: 8px; padding: 10px; background: var(--tint); border-radius: var(--radius-md); font-weight: 400; }
 .collab-consent input { accent-color: var(--accent); margin-top: 4px; }
-.collab-dialog footer { justify-content: flex-end; border-top: 1px solid var(--line); border-bottom: 0; }
+.collab-dialog footer { bottom: 0; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line); }
 .collab-host-actions { flex-wrap: wrap; }
 .collab-host-actions .header-primary { flex-grow: 1; }
 .collab-dialog .header-primary, .shared-workspace .header-primary { width: auto; padding-inline: 12px; }
@@ -52,6 +54,7 @@
 .invite-row > div:first-child { display: flex; justify-content: space-between; align-items: center; }
 .collab-text-button { color: var(--accent); background: none; border: 0; padding: 5px; font-weight: 600; }
 .collab-text-button:hover { text-decoration: underline; }
+.collab-fields > .collab-text-button { justify-self: start; padding-inline: 0; }
 .collab-copy { margin-block: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
 .collab-copy input { flex: 1; }
 .collab-copy small { flex-basis: 100%; }

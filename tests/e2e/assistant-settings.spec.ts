@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { chooseAction, launchDocument, mod, openAssistant, savedSource } from './helpers';
+import { chooseAction, launchDocument, mod, openAssistant, openSettings, savedSource } from './helpers';
 
 // Synthetic credentials and an IPC boundary only: no keychain or external AI requests.
 async function boundary(page: Page) {
@@ -40,8 +40,8 @@ async function boundary(page: Page) {
   });
 }
 async function configure(page: Page) {
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  await openSettings(page, 'models');
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   await dialog.getByLabel('配置名称', { exact: true }).fill('验收模型');
   await dialog.getByLabel('API 地址', { exact: true }).fill('http://127.0.0.1:1/v1');
   await dialog.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
@@ -64,8 +64,8 @@ async function generate(page: Page) {
 test('settings: required validation, endpoint rejection, provider reset, show/hide and cancel isolation', async ({ page }) => {
   await launchDocument(page, '# 配置取消不改文档\n');
   await boundary(page);
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  let dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  await openSettings(page, 'models');
+  let dialog = page.getByRole('dialog', { name: '设置', exact: true });
   await expect(dialog.getByRole('button', { name: '安全保存', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
   dialog = await configure(page);
@@ -86,7 +86,7 @@ test('settings: required validation, endpoint rejection, provider reset, show/hi
   await expect(dialog.getByLabel('API 密钥', { exact: true })).toHaveValue('');
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => (window as any).__assistantAcceptance.profiles)).toBeNull();
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'models');
   await expect(page.getByLabel('模型名称', { exact: true })).toHaveValue('');
   await page.keyboard.press('Escape');
   expect(await savedSource(page)).toBe('# 配置取消不改文档\n');
@@ -104,10 +104,10 @@ test('settings: save failure preserves draft, retry commits and later cancel doe
   await page.evaluate(() => { (window as any).__assistantAcceptance.saveError = ''; });
   await dialog.getByRole('button', { name: '安全保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'models');
   await page.getByLabel('模型名称', { exact: true }).fill('不应保存');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'models');
   await expect(page.getByLabel('模型名称', { exact: true })).toHaveValue('synthetic-model');
 });
 

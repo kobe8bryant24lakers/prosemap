@@ -6,7 +6,7 @@ test('pending credential read gives feedback, can close, and never blocks docume
   await launchDocument(page, original, 'acceptance.md', 'pending');
   const opener = page.getByRole('button', { name: '设置', exact: true });
   await opener.click();
-  const waiting = page.getByRole('dialog', { name: '读取模型配置', exact: true });
+  const waiting = page.getByRole('dialog', { name: '设置', exact: true });
   await expect(waiting).toBeVisible();
   await expect(waiting.getByRole('status')).toHaveText('正在读取本机模型配置…');
   await expect(page.getByLabel('API 密钥', { exact: true })).toHaveCount(0);
@@ -17,9 +17,8 @@ test('pending credential read gives feedback, can close, and never blocks docume
   expect(await savedSource(page)).toBe(original);
   await opener.click();
   await page.evaluate(() => { (window as any).__acceptance.releaseModelLoad(); });
-  const settings = page.getByRole('dialog', { name: '模型连接', exact: true });
-  await expect(settings).toBeVisible();
-  await expect(settings.getByRole('button', { name: '安全保存', exact: true })).toBeDisabled();
+  await expect(waiting.getByRole('button', { name: '安全保存', exact: true })).toBeDisabled();
+  await expect(waiting.getByLabel('API 密钥', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(opener).toBeFocused();
 });
@@ -27,7 +26,7 @@ test('pending credential read gives feedback, can close, and never blocks docume
 test('failed credential read cannot save an empty profile set and supports retry without duplicate pending requests', async ({ page }, testInfo) => {
   await launchDocument(page, '# 配置错误恢复\n', 'acceptance.md', 'failed');
   await page.getByRole('button', { name: '设置', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '读取模型配置', exact: true });
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   await expect(dialog.getByRole('status')).toHaveText('测试：读取系统配置失败');
   await expect(page.getByRole('button', { name: '安全保存', exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('read-error-recovery.png') });
@@ -37,6 +36,6 @@ test('failed credential read cannot save an empty profile set and supports retry
   await expect(dialog.getByRole('button', { name: '重新读取', exact: true })).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => (window as any).__acceptance.calls.filter((c: any) => c.command === 'load_model_profiles').length)).toBe(2);
   await page.evaluate(() => { const state = (window as any).__acceptance; state.modelLoad = 'ready'; state.releaseModelLoad(); });
-  await expect(page.getByRole('dialog', { name: '模型连接', exact: true })).toBeVisible();
+  await expect(dialog.getByLabel('API 密钥', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as any).__acceptance.calls.filter((c: any) => c.command === 'save_model_profiles').length)).toBe(0);
 });

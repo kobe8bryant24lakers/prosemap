@@ -241,7 +241,7 @@ for (const outcome of ['success', 'failure'] as const) {
     }, next);
     await fileAction(page, '打开文件');
     await expect(page.getByRole('alertdialog')).toBeVisible();
-    await page.getByRole('button', { name: '放弃并打开', exact: true }).click();
+    await page.getByRole('button', { name: '不保存', exact: true }).click();
     await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('next');
     await expect(page.locator('.cm-content')).toContainText('独立基线');
     await appendText(page, '新文件输入');

@@ -59,7 +59,7 @@ test('New protects edits, preserves the current session on cancel and clears its
   await editor.fill('Synthetic unsaved edits');
   await editor.press(`${mod}+n`);
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog.getByRole('button', { name: '继续编辑' })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: '保存', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(editor).toBeFocused();
   await expect(name(page)).toHaveValue('acceptance');
@@ -67,7 +67,7 @@ test('New protects edits, preserves the current session on cancel and clears its
   await expect(page.locator('#ai-instruction')).toHaveValue('Synthetic instruction');
   expect(await editorSource(page)).toBe('Synthetic unsaved edits');
   await fileAction(page, '新建文档');
-  await dialog.getByRole('button', { name: '放弃并新建' }).click();
+  await dialog.getByRole('button', { name: '不保存' }).click();
   await expect(editor).toBeFocused();
   await expect(name(page)).toHaveValue('未命名文档');
   await expect(page.locator('#ai-instruction')).toHaveValue('');
@@ -108,11 +108,11 @@ test('only the local list background opens the context menu, including empty sea
   await rightClickBelowFiles(page);
   await item.click();
   await expect(menu).toHaveCount(0);
-  await page.getByRole('button', { name: '继续编辑', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '取消', exact: true }).click();
   expect(await editorSource(page)).toBe('Synthetic pending changes');
   await rightClickBelowFiles(page);
   await item.press('Enter');
-  await page.getByRole('button', { name: '放弃并新建', exact: true }).click();
+  await page.getByRole('button', { name: '不保存', exact: true }).click();
   await expect(page.locator('.cm-content')).toBeFocused();
   await expect(page.locator('.file-list button.active')).toHaveCount(0);
   expect(await editorSource(page)).toBe('');

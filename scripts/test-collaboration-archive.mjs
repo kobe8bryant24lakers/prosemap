@@ -135,12 +135,18 @@ async function typeAtEnd(page, text) {
 async function share(owner, origin, key, body, displayName) {
   await owner.goto(origin);
   await owner.getByRole('button', { name: 'Settings', exact: true }).click();
-  await owner.getByRole('button', { name: 'Configure remote servers' }).click();
-  const settings = owner.getByRole('dialog', { name: 'Remote collaboration servers' });
+  // The baseline opens its server list from a button in Settings; current builds have a Sharing tab.
+  const sharingTab = owner.getByRole('tab', { name: 'Sharing', exact: true });
+  const configure = owner.getByRole('button', { name: 'Configure remote servers' });
+  await expect(sharingTab.or(configure).first()).toBeVisible();
+  const tabbed = await sharingTab.count() > 0;
+  await (tabbed ? sharingTab : configure).click();
+  const settings = tabbed ? owner.getByRole('tabpanel', { name: 'Sharing', exact: true })
+    : owner.getByRole('dialog', { name: 'Remote collaboration servers' });
   await settings.getByLabel('Service address (HTTP or HTTPS)').fill(origin);
   await expect(settings.getByText('ProseMap service online')).toBeVisible();
   await settings.getByRole('button', { name: 'Save as default server' }).click();
-  await owner.getByRole('button', { name: 'Close model settings' }).click();
+  await owner.getByRole('button', { name: tabbed ? 'Close settings' : 'Close model settings' }).click();
   await owner.locator('.cm-content').fill(body);
   // The v0.17.1 baseline shows Share this document as a button; current builds keep it in the Share menu.
   const shareMenu = owner.locator('.share-menu .header-menu-trigger');

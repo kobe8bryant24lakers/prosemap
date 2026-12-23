@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { draftSource, launchDocument, openDiagram, showCanvas } from './helpers';
+import { chooseAction, connectModel, draftSource, launchDocument, openDiagram, openSettings, shareAction, showCanvas } from './helpers';
 
 // The Chart palette from the design: page, step and decision colours in each theme.
 const light = { page: 'rgb(255, 255, 255)', step: 'rgb(227, 241, 247)' };
@@ -10,7 +10,7 @@ const pageColour = (page: Page) => style(page.locator('body'), 'background-color
 const stepColours = (page: Page) => page.locator('.preview-pane .mermaid-svg .node > rect').evaluateAll(steps => [...new Set(steps.map(step => getComputedStyle(step).fill))]);
 
 async function chooseAppearance(page: Page, name: '跟随系统' | '浅色' | '深色') {
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'general');
   await page.getByRole('radio', { name, exact: true }).check({ force: true });
 }
 const closeSettings = (page: Page) => page.keyboard.press('Escape');
@@ -78,4 +78,34 @@ test('switching themes keeps an unapplied diagram draft and recolours the canvas
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect.poll(() => style(step, 'background-color')).toBe(dark.step);
   expect(await draftSource(page)).toBe(draft);
+});
+
+test('the selected half of every switch is raised above its track in both themes', async ({ page }) => {
+  await launchDocument(page, plain);
+  await page.evaluate(() => {
+    const w = window as any, invoke = w.__TAURI_INTERNALS__.invoke;
+    w.__TAURI_INTERNALS__.invoke = async (command: string, args: any) => {
+      if (command === 'desktop_host') return args.request.action === 'networks' ? [] : { running: false, origin: '', rooms: [] };
+      if (command !== 'stream_ai') return invoke(command, args);
+      args.onEvent.onmessage({ type: 'delta', text: '# Synthetic suggestion\n' });
+      args.onEvent.onmessage({ type: 'done' });
+    };
+  });
+  const raised = (track: string, selected: string) => page.locator(track).evaluate((element, selected) => {
+    const light = (node: Element) => { const [r, g, b] = getComputedStyle(node).backgroundColor.match(/\d+/g)!.map(Number); return r + g + b; };
+    return light(element.querySelector(selected)!) - light(element);
+  }, selected);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await raised('.view-mode-switch', '.active'), colorScheme).toBeGreaterThan(20);
+    await shareAction(page, '共享此文档');
+    expect(await raised('.collab-switch', '[aria-selected="true"]'), colorScheme).toBeGreaterThan(20);
+    await page.keyboard.press('Escape');
+    if (colorScheme === 'light') await connectModel(page);
+    await chooseAction(page, 'polish');
+    await page.getByRole('button', { name: '生成建议', exact: true }).click();
+    await expect(page.locator('.review-switch')).toBeVisible();
+    expect(await raised('.review-switch', '[aria-pressed="true"]'), colorScheme).toBeGreaterThan(20);
+    await page.getByRole('button', { name: '拒绝', exact: true }).click();
+  }
 });

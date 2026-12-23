@@ -27,7 +27,7 @@ async function expectOpaqueDialog(dialog: Locator) {
 test('model settings is visible before any entrance animation can advance', async ({ page }) => {
   await launchWithPausedAnimations(page);
   await page.getByRole('button', { name: '设置', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true });
   await expectOpaqueDialog(dialog);
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
   await expect(dialog).toHaveCount(0);

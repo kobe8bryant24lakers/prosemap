@@ -24,7 +24,7 @@ export async function launchDocument(page: Page, content: string, name = 'accept
       disk: { [document.path]: content } as Record<string, string>, readError: '', pauseRead: false,
       releaseRead: null as null | (() => void),
       modelLoad, releaseModelLoad: null as null | (() => void), modelsLoaded: false,
-      saveAsName: '', fullscreen: false,
+      saveAsName: '', fullscreen: false, closed: false,
       emit(event: string, payload: unknown) {
         for (const [id, listener] of listeners) if (listener.event === event) callbacks.get(listener.handler)?.({ event, id, payload });
       },
@@ -47,6 +47,7 @@ export async function launchDocument(page: Page, content: string, name = 'accept
         }
         if (command === 'plugin:window|is_fullscreen') return state.fullscreen;
         if (command === 'plugin:window|set_theme') return;
+        if (command === 'plugin:window|destroy') { state.closed = true; return; }
         if (command === 'read_launch_target') return options.unsaved ? null : { kind: 'file', document };
         if (command === 'plugin:event|listen') { const id = nextId++; listeners.set(id, args); return id; }
         if (command === 'plugin:event|unlisten') { listeners.delete(args.eventId); return; }
@@ -149,8 +150,20 @@ export async function setView(page: Page, view: 'write' | 'split' | 'read') {
   await page.locator('.view-mode-switch').getByRole('button', { name: names[view] }).click();
 }
 
-export async function setLanguage(page: Page, locale: 'en' | 'zh-CN') {
+const settingsTabs = { general: /^(通用|General)$/, models: /^(AI 模型|AI models)$/, sharing: /^(协作|Sharing)$/ };
+/** Switches the open settings to this tab. */
+export async function settingsTab(page: Page, tab: keyof typeof settingsTabs) {
+  const button = page.locator('.settings-tabs').getByRole('tab', { name: settingsTabs[tab] });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-selected', 'true');
+}
+export async function openSettings(page: Page, tab: keyof typeof settingsTabs) {
   await page.getByRole('button', { name: /^(设置|Settings)$/ }).click();
+  await settingsTab(page, tab);
+}
+
+export async function setLanguage(page: Page, locale: 'en' | 'zh-CN') {
+  await openSettings(page, 'general');
   await page.locator('#interface-language').selectOption(locale);
   await page.keyboard.press('Escape');
   await expect(page.locator('.settings-modal')).toHaveCount(0);
@@ -207,7 +220,7 @@ export const smallestDiagramLabel = (page: Page) => page.locator('.preview-pane 
 
 /** Saves a synthetic model through Settings. Requests never leave the test's own boundary. */
 export async function connectModel(page: Page) {
-  await page.getByRole('button', { name: /^(设置|Settings)$/ }).click();
+  await openSettings(page, 'models');
   await page.getByLabel(/^(API 地址|API endpoint)$/).fill('http://127.0.0.1:1/v1');
   await page.getByLabel(/^(模型名称|Model name)$/).fill('synthetic-model');
   await page.getByLabel(/^(API 密钥|API key)$/).fill('SYNTHETIC-NOT-A-REAL-KEY');

@@ -33,7 +33,7 @@ async function setup(page: Page, configured = true, twoModels = false) {
   });
   if (configured) {
     await page.getByRole('button', { name: '设置', exact: true }).click();
-    await configure(page.getByRole('dialog', { name: '模型连接', exact: true }), twoModels);
+    await configure(page.getByRole('dialog', { name: '设置', exact: true }), twoModels);
   }
   await openDiagram(page);
   await aiTab(page);
@@ -278,7 +278,7 @@ test('connecting a model from AI preserves the prompt and an edited diagram draf
   const source = await sourceInAi(page); await source.fill(generated);
   const prompt = page.getByLabel('描述你想要的图', { exact: true }); await prompt.fill('SYNTHETIC keep this prompt');
   await workbench.getByRole('button', { name: '先连接模型', exact: true }).click();
-  await configure(page.getByRole('dialog', { name: '模型连接', exact: true }));
+  await configure(page.getByRole('dialog', { name: '设置', exact: true }));
   await expect(prompt).toHaveValue('SYNTHETIC keep this prompt');
   await expect(source).toHaveValue(generated);
   await expect(workbench.getByRole('button', { name: '先连接模型', exact: true })).toHaveCount(0);

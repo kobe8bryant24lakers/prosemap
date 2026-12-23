@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { t, uiMessage } from '@/lib/i18n';
+import { tabForKey } from '@/lib/tab-keys';
 import { useLocale } from '@/lib/use-locale';
 import { useModalFocus } from '@/lib/use-modal-focus';
 import { parseSessionLink, serviceOrigin, sessionUrl, type SessionLink } from '@/lib/collaboration-address';
@@ -72,13 +73,8 @@ function ConnectionForm({ current, invitation = '', onClose, enter }: Props & { 
   }
   function navigateTabs(event: KeyboardEvent<HTMLDivElement>) {
     if (busy) return;
-    let next: ShareTab;
-    switch (event.key) {
-      case 'ArrowLeft': case 'ArrowRight': next = tab === 'host' ? 'remote' : 'host'; break;
-      case 'Home': next = 'host'; break;
-      case 'End': next = 'remote'; break;
-      default: return;
-    }
+    const next = tabForKey(event.key, ['host', 'remote'] as const, tab);
+    if (!next) return;
     event.preventDefault();
     setTab(next);
     tabList.current?.querySelector<HTMLButtonElement>('#collab-tab-' + next)?.focus();

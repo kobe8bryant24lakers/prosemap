@@ -53,7 +53,7 @@ test('synthetic outline updates with edits and undo, resets on file switch and p
   await page.locator('.cm-content').press(`${mod}+z`);
   await page.evaluate(() => { (window as any).__acceptance.nextFile = { path: '/acceptance/synthetic-next.md', name: 'synthetic-next.md', content: '# Synthetic next' }; });
   await fileAction(page, '打开文件');
-  await page.getByRole('button', { name: '放弃并打开', exact: true }).click();
+  await page.getByRole('button', { name: '不保存', exact: true }).click();
   await expect(page.locator('.outline-link')).toHaveText(['H1 Synthetic next']);
   await toggle.click();
   await page.reload();

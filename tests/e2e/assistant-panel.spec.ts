@@ -129,7 +129,7 @@ test('without a model the box gives way to one button, and comes back once conne
     await expect(panel(page).locator('textarea, .run-button')).toHaveCount(0);
   }
   await connect.click();
-  await expect(page.getByRole('dialog', { name: '模型连接', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '设置', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await connectModel(page);
   await expect(page.locator('#document-question')).toBeVisible();

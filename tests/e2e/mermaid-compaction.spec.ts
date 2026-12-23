@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { draftSource, editorSource, launchDocument, openDiagram } from './helpers';
+import { connectModel, draftSource, editorSource, launchDocument, openDiagram } from './helpers';
 
 // Synthetic data and mocked native IPC. These exercise actual Mermaid validation,
 // draft state and compaction lifecycle without claiming real-model acceptance.
@@ -23,13 +23,7 @@ async function setup(page: Page) {
       return invoke(command, args);
     };
   });
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  const settings = page.getByRole('dialog', { name: '模型连接', exact: true });
-  await settings.getByLabel('配置名称', { exact: true }).fill('SYNTHETIC compaction');
-  await settings.getByLabel('API 地址', { exact: true }).fill('http://127.0.0.1:1/v1');
-  await settings.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
-  await settings.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await settings.getByRole('button', { name: '安全保存', exact: true }).click();
+  await connectModel(page);
   await openDiagram(page);
   await aiTab(page);
 }

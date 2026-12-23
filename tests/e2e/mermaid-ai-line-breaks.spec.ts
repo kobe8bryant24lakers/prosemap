@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { draftSource, editorSource, launchDocument, mod, openDiagram, savedSource } from './helpers';
+import { connectModel, draftSource, editorSource, launchDocument, mod, openDiagram, savedSource } from './helpers';
 
 // Synthetic model responses and native IPC only. Mermaid parsing/rendering and
 // the complete generate/apply/save path run unchanged; no real AI or keychain.
@@ -55,14 +55,7 @@ async function setup(page: Page, response: string) {
       return invoke(command, args);
     };
   }, response);
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '模型连接', exact: true });
-  await dialog.getByLabel('配置名称', { exact: true }).fill('SYNTHETIC line-break model');
-  await dialog.getByLabel('API 地址', { exact: true }).fill('http://127.0.0.1:1/v1');
-  await dialog.getByLabel('模型名称', { exact: true }).fill('synthetic-line-break-model');
-  await dialog.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await dialog.getByRole('button', { name: '安全保存', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  await connectModel(page);
 }
 
 async function startWorkbench(page: Page) {

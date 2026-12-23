@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument } from './helpers';
+import { launchDocument, openSettings, settingsTab } from './helpers';
 
 // All profiles and keys are synthetic; the native storage boundary is substituted.
 test('incomplete profiles remain identifiable while editing another profile and after changing language', async ({ page }) => {
   await launchDocument(page, '# Synthetic profile validation\n', 'synthetic-profiles.md', 'ready', 'memory');
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'models');
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('配置名称', { exact: true }).fill('Synthetic A');
   await dialog.getByLabel('模型名称', { exact: true }).fill('synthetic-a');
@@ -23,7 +23,9 @@ test('incomplete profiles remain identifiable while editing another profile and 
   await dialog.getByLabel('API 地址', { exact: true }).fill('https://api.example.test/v1?synthetic=invalid');
   await expect(b).toContainText('未完成');
   await expect(dialog.locator('#base-url')).toHaveAccessibleErrorMessage('API 地址不能包含查询参数（?）');
+  await settingsTab(page, 'general');
   await dialog.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+  await settingsTab(page, 'models');
   await expect(b).toContainText('Incomplete');
   await expect(dialog.locator('#base-url')).toHaveAccessibleErrorMessage('API endpoints cannot contain query parameters (?)');
   await a.click();
@@ -37,14 +39,14 @@ test('incomplete profiles remain identifiable while editing another profile and 
   await expect(dialog.locator('.profile-incomplete')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Save securely', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page, 'models');
   await expect(dialog.locator('.profile-incomplete')).toHaveCount(0);
   await expect(dialog.locator('.profile-list button')).toHaveCount(2);
 });
 
 test('20 profile limit keeps each draft editable, hides synthetic keys and saves all completed profiles', async ({ page }) => {
   await launchDocument(page, '# Synthetic profile limit\n', 'synthetic-profiles.md', 'ready', 'memory');
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'models');
   const dialog = page.getByRole('dialog');
   for (let index = 1; index <= 20; index++) {
     if (index > 1) await dialog.getByRole('button', { name: '添加模型', exact: true }).click();
@@ -58,7 +60,7 @@ test('20 profile limit keeps each draft editable, hides synthetic keys and saves
   await expect(dialog.getByRole('button', { name: '添加模型', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: '安全保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'models');
   await expect(dialog.locator('.profile-list button')).toHaveCount(20);
   await dialog.locator('.profile-list button').filter({ hasText: 'synthetic-20' }).click();
   await expect(dialog.getByLabel('模型名称', { exact: true })).toHaveValue('synthetic-20');
@@ -69,7 +71,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 900, height: 600 }]) 
   test(`settings keyboard focus remains visible above the footer at ${size.width}x${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
     await launchDocument(page, '# Synthetic settings keyboard\n', 'synthetic-profiles.md', 'ready', 'memory');
-    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await openSettings(page, 'models');
     const dialog = page.getByRole('dialog');
     await expect.poll(() => dialog.evaluate(element => element.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
     for (const key of ['Tab', 'Shift+Tab']) {
@@ -103,7 +105,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 900, height: 600 }]) 
 
 test('API endpoint validation explains each invalid address accessibly and clears after correction', async ({ page }) => {
   await launchDocument(page, '# Synthetic endpoint validation\n', 'synthetic-endpoints.md', 'ready', 'memory');
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await openSettings(page, 'models');
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
   await dialog.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
@@ -139,7 +141,9 @@ test('API endpoint validation explains each invalid address accessibly and clear
     await expect(save).toBeDisabled();
     await expect(dialog.locator('.profile-incomplete')).toHaveCount(1);
   }
+  await settingsTab(page, 'general');
   await dialog.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
+  await settingsTab(page, 'models');
   await expect(error).toHaveText('API port must be between 1 and 65535');
   for (const valid of [
     'https://api.example.test:8443/v1',

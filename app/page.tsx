@@ -6,6 +6,7 @@ import { documentLineEndings, normalizeDocumentText, serializeDocument } from '@
 import { minimalDocumentChanges } from '@/lib/document-changes';
 import { t, uiMessage } from '@/lib/i18n';
 import { desktopHost, localHostRunning, subscribeLocalHost } from '@/lib/desktop-host';
+import { leavingChoices } from '@/lib/leaving-document';
 import { useLocale } from '@/lib/use-locale';
 import { useTheme } from '@/lib/use-theme';
 
@@ -25,6 +26,7 @@ import { useAiProjectContext } from '@/lib/use-ai-project-context';
 import { useAiConversation } from '@/lib/use-ai-conversation';
 import { useDocumentQuestions } from '@/lib/use-document-questions';
 import ConfirmDialog, { type ConfirmationRequest } from '@/components/ConfirmDialog';
+import SaveChangesDialog, { type SaveChoice } from '@/components/SaveChangesDialog';
 import DiffModal from '@/components/DiffModal';
 import MarkdownPreview from '@/components/MarkdownPreview';
 import HeaderMenu from '@/components/HeaderMenu';
@@ -35,7 +37,7 @@ import DocumentOutline from '@/components/DocumentOutline';
 import FileTree from '@/components/FileTree';
 import type { OutlineHeading } from '@/lib/document-outline';
 import MermaidWorkbench from '@/components/MermaidWorkbench';
-import SettingsModal from '@/components/SettingsModal';
+import SettingsModal, { type SettingsTab } from '@/components/SettingsModal';
 import { isDesktopRuntime, streamAi } from '@/lib/ai-client';
 import { createAiPrompts } from '@/lib/ai-writing-prompts';
 import { applyTextEdits } from '@/lib/ai-text-edits';
@@ -43,7 +45,6 @@ import { mergeAiContextDocuments, type AiContextDocument } from '@/lib/ai-contex
 import { onModelProfileChange, loadModelProfiles, saveModelProfiles, selectModelProfile, modelConfigStorage, type ModelConfigStorage } from '@/lib/model-config';
 import { activeModelProfile, emptyModelConfig, emptyModelProfiles, type ModelProfiles } from '@/lib/model-profiles';
 import ModelSwitcher from '@/components/ModelSwitcher';
-import ModelLoadDialog from '@/components/ModelLoadDialog';
 import { parseMermaid } from '@/lib/mermaid-runtime';
 import { mermaidSafetyError } from '@/lib/mermaid-workbench';
 import { anchoredScrollTop } from '@/lib/scroll-sync';
@@ -79,7 +80,6 @@ import { includeSavedFile } from '@/lib/local-workspace';
 import { shortcut } from '@/lib/shortcuts';
 
 const CollaborationFlow = lazy(() => import('@/components/CollaborationFlow'));
-const CollaborationServers = lazy(() => import('@/components/CollaborationServers'));
 
 function restoredViewMode(): ViewMode {
   try {
@@ -128,10 +128,9 @@ type MermaidWorkbenchSession = {
 
 type ReplaceableDocument = Omit<LocalDocument, 'path'> & { path: string | null };
 
-type ActiveConfirmation = {
-  id: number;
-  request: ConfirmationRequest;
-};
+// Either a yes-or-no question, or what to do with the edits of the document named here.
+type Question = { request: ConfirmationRequest } | { unsaved: string; note: string };
+type ActiveConfirmation = { id: number; question: Question };
 
 type EditorSnapshot = {
   document: string;
@@ -221,10 +220,10 @@ function Home() {
     return () => window.clearInterval(timer);
   }, [hostRunning]);
   const [sharingDraft, setSharingDraft] = useState<{ title: string; markdown: string } | 'join' | null>(null);
-  const [serversOpen, setServersOpen] = useState(false);
   const sharedPendingRef = useRef(false);
   const sharedPending = useCallback((value: boolean) => { sharedPendingRef.current = value; }, []);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
+  const settingsOpen = settingsTab !== null;
   const [modelProfiles, setModelProfiles] = useState<ModelProfiles>(emptyModelProfiles);
   const [modelsLoading, setModelsLoading] = useState(true);
   const [credentialStorage, setCredentialStorage] = useState<ModelConfigStorage>('memory');
@@ -279,13 +278,16 @@ function Home() {
   const configChangedRef = useRef(false);
   const configLoadRef = useRef<Promise<[ModelProfiles | null, ModelConfigStorage]> | null>(null);
   const confirmationIdRef = useRef(0);
-  const confirmationResolverRef = useRef<{ id: number; resolve: (confirmed: boolean) => void } | null>(null);
+  const confirmationResolverRef = useRef<{ id: number; resolve: (choice: SaveChoice) => void } | null>(null);
   const closeConfirmationPendingRef = useRef(false);
   const activeWorkbenchSessionRef = useRef<number | null>(null);
   const workbenchPendingRef = useRef(false);
   const documentPathRef = useRef<string | null>(null);
   const savedContentRef = useRef<string | null>(null);
   const savePendingRef = useRef(false);
+  // The save being written, and what leaving a document needs. Listeners that outlive a render read them here.
+  const saveTaskRef = useRef<Promise<void>>(Promise.resolve());
+  const currentDocumentRef = useRef<{ name: string; save: () => Promise<unknown> }>({ name: '', save: async () => {} });
   const imagePasteHandlerRef = useRef<((files: File[], view: EditorView) => void) | null>(null);
   const imagePasteQueueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingPastesRef = useRef(new Set<{ from: number; to: number; selected: string }>());
@@ -346,7 +348,7 @@ function Home() {
   const showToast = useCallback((kind: 'success' | 'error' | 'info', message: string) => {
     setToast({ kind, message });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2800);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), kind === 'error' ? 8000 : 2800);
   }, []);
 
   const formatCurrentCodeBlock = useCallback(async () => {
@@ -454,20 +456,21 @@ function Home() {
     if (update.selectionSet) setWholeDocument(false);
   }, []);
 
-  const askConfirmation = useCallback((request: ConfirmationRequest) => new Promise<boolean>((resolve) => {
+  const ask = useCallback((question: Question) => new Promise<SaveChoice>((resolve) => {
     const id = ++confirmationIdRef.current;
     const previous = confirmationResolverRef.current;
     confirmationResolverRef.current = { id, resolve };
-    setConfirmation({ id, request });
-    previous?.resolve(false);
+    setConfirmation({ id, question });
+    previous?.resolve('cancel');
   }), []);
+  const askConfirmation = useCallback(async (request: ConfirmationRequest) => await ask({ request }) !== 'cancel', [ask]);
 
-  const resolveConfirmation = useCallback((id: number, confirmed: boolean) => {
+  const answerQuestion = useCallback((id: number, choice: SaveChoice) => {
     const pending = confirmationResolverRef.current;
     if (!pending || pending.id !== id) return;
     confirmationResolverRef.current = null;
     setConfirmation((current) => current?.id === id ? null : current);
-    pending.resolve(confirmed);
+    pending.resolve(choice);
   }, []);
 
   const handleWorkbenchPendingChanges = useCallback((sessionId: number, pending: boolean) => {
@@ -475,24 +478,45 @@ function Home() {
     workbenchPendingRef.current = pending;
   }, []);
 
-  const confirmDocumentReplacement = useCallback(async (creating: boolean) => {
-    const documentPending = dirtyRef.current;
-    const workbenchPending = workbenchPendingRef.current;
-    if (!documentPending && !workbenchPending) return true;
+  /** Asks what to do with unsaved work, and does it. True once nothing is left that leaving would lose by accident. */
+  const resolveUnsaved = useCallback(async (leaving: 'new' | 'open' | 'close'): Promise<boolean> => {
+    const closing = leaving === 'close';
+    const risk = { document: dirtyRef.current, diagram: workbenchPendingRef.current, shared: closing && sharedPendingRef.current };
+    const hosting = closing && localHostRunning() ? t('退出将停止本机协作服务并断开所有来宾。已保存的房间可在下次开房时恢复。') : '';
+    const choices = leavingChoices(risk);
+    if (choices === 'leave' && !hosting) return true;
+    if (choices === 'save') {
+      const choice = await ask({ unsaved: currentDocumentRef.current.name || t('未命名文档'), note: hosting });
+      if (choice !== 'save') return choice === 'discard';
+      // An earlier save may still be writing. Afterwards, save what it did not include.
+      await saveTaskRef.current;
+      if (dirtyRef.current) await currentDocumentRef.current.save();
+      return !dirtyRef.current && !workbenchPendingRef.current;
+    }
+    if (closing) {
+      const lost = risk.shared ? t("共享正文或附件尚未同步。关闭窗口将放弃待同步的内容和本机未保存的草稿。")
+        : risk.document && risk.diagram ? t("当前文档和图表草稿都有尚未保存的修改。关闭后，这些修改将无法恢复。")
+          : risk.diagram ? t("当前图表草稿尚未应用到文档。关闭后，这些修改将无法恢复。") : '';
+      return askConfirmation({
+        title: t("关闭 ProseMap？"),
+        message: [lost, hosting].filter(Boolean).join(' '),
+        confirmLabel: t(lost ? "放弃并关闭" : "关闭 ProseMap"),
+        cancelLabel: t("继续编辑"),
+        destructive: true,
+      });
+    }
     return askConfirmation({
       title: t("放弃未保存的修改？"),
-      message: creating
+      message: leaving === 'new'
         ? t("新建文档会丢弃当前未保存的修改。若要保留，请先保存当前文档。")
-        : documentPending && workbenchPending
+        : risk.document
           ? t("当前文档和图表草稿都有尚未保存的修改。继续打开其他文档后，这些修改将无法恢复。")
-          : workbenchPending
-            ? t("当前图表草稿尚未应用到文档。继续打开其他文档后，这份草稿将无法恢复。")
-            : t("当前文档的修改尚未保存。继续打开其他文档后，这些修改将无法恢复。"),
-      confirmLabel: creating ? t("放弃并新建") : t("放弃并打开"),
+          : t("当前图表草稿尚未应用到文档。继续打开其他文档后，这份草稿将无法恢复。"),
+      confirmLabel: leaving === 'new' ? t("放弃并新建") : t("放弃并打开"),
       cancelLabel: t("继续编辑"),
       destructive: true,
     });
-  }, [askConfirmation]);
+  }, [ask, askConfirmation]);
 
   useEffect(() => {
     let active = true;
@@ -533,7 +557,7 @@ function Home() {
     }
   }
 
-  const modelSwitcher = <ModelSwitcher settings={modelProfiles} disabled={modelsLoading || modelsSaving || settingsOpen} onSelect={(id) => void switchModel(id)} onManage={() => setSettingsOpen(true)} />;
+  const modelSwitcher = <ModelSwitcher settings={modelProfiles} disabled={modelsLoading || modelsSaving || settingsOpen} onSelect={(id) => void switchModel(id)} onManage={() => setSettingsTab('models')} />;
 
   const applyLocalDocument = useCallback((document: ReplaceableDocument, announcement: string | false = t("已打开 {0}", document.name)) => {
     setPreviewHeading(undefined);
@@ -569,8 +593,11 @@ function Home() {
     announcement?: string | false,
   ) => {
     if (requestId !== documentOpenRequestRef.current) return false;
-    if (!(await confirmDocumentReplacement(document === 'new'))) return false;
+    const unsaved = dirtyRef.current;
+    if (!(await resolveUnsaved(document === 'new' ? 'new' : 'open'))) return false;
     if (requestId !== documentOpenRequestRef.current) return false;
+    // Saved to the very file being opened: it is open already, and what was read before the save is older.
+    if (unsaved && !dirtyRef.current && document !== 'new' && document.path === documentPathRef.current) return true;
     if (document === 'new') {
       applyLocalDocument({ path: null, name: t('未命名文档'), content: '' }, t('已新建空白文档'));
       // In narrow windows the side panels cover the writing surface.
@@ -584,7 +611,7 @@ function Home() {
       applyLocalDocument(document, announcement);
     }
     return true;
-  }, [applyLocalDocument, confirmDocumentReplacement]);
+  }, [applyLocalDocument, resolveUnsaved]);
 
   const newDocument = useCallback(() => {
     void commitDocumentReplacement(++documentOpenRequestRef.current, 'new');
@@ -603,6 +630,8 @@ function Home() {
   const saveDocument = useCallback(async (saveAs = false) => {
     if (savePendingRef.current) return;
     savePendingRef.current = true;
+    let finished = () => {};
+    saveTaskRef.current = new Promise(resolve => { finished = resolve; });
     setIsSaving(true);
     const requestId = ++saveRequestIdRef.current;
     const documentSession = documentSessionRef.current;
@@ -646,8 +675,10 @@ function Home() {
     } finally {
       savePendingRef.current = false;
       setIsSaving(false);
+      finished();
     }
   }, [content, documentName, localPath, localWorkspace?.root, rawDocument, showToast, updateDirtyState]);
+  useLayoutEffect(() => { currentDocumentRef.current = { name: documentName.trim(), save: () => saveDocument() }; }, [documentName, saveDocument]);
 
   const reloadDocument = useCallback(async () => {
     const path = documentPathRef.current;
@@ -853,7 +884,7 @@ function Home() {
   useEffect(() => () => {
     abortRef.current?.abort();
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    confirmationResolverRef.current?.resolve(false);
+    confirmationResolverRef.current?.resolve('cancel');
     confirmationResolverRef.current = null;
   }, []);
 
@@ -885,27 +916,12 @@ function Home() {
       const currentWindow = getCurrentWindow();
       void desktopHost({ action: 'status' }).catch(() => {});
       const stopListening = await currentWindow.onCloseRequested(async (event) => {
-        const documentPending = dirtyRef.current;
-        const workbenchPending = workbenchPendingRef.current;
-        const hosting = localHostRunning();
-        if (!documentPending && !workbenchPending && !sharedPendingRef.current && !hosting) return;
+        if (!dirtyRef.current && !workbenchPendingRef.current && !sharedPendingRef.current && !localHostRunning()) return;
         event.preventDefault();
         if (closeConfirmationPendingRef.current) return;
         closeConfirmationPendingRef.current = true;
         try {
-          const unsaved = sharedPendingRef.current ? t("共享正文或附件尚未同步。关闭窗口将放弃待同步的内容和本机未保存的草稿。") : documentPending && workbenchPending
-              ? t("当前文档和图表草稿都有尚未保存的修改。关闭后，这些修改将无法恢复。")
-              : workbenchPending
-                ? t("当前图表草稿尚未应用到文档。关闭后，这些修改将无法恢复。")
-                : documentPending ? t("当前文档有未保存的修改。关闭后，这些修改将无法恢复。") : '';
-          const confirmed = await askConfirmation({
-            title: t("关闭 ProseMap？"),
-            message: [unsaved, hosting ? t('退出将停止本机协作服务并断开所有来宾。已保存的房间可在下次开房时恢复。') : ''].filter(Boolean).join(' '),
-            confirmLabel: t(unsaved ? "放弃并关闭" : "关闭 ProseMap"),
-            cancelLabel: t("继续编辑"),
-            destructive: true,
-          });
-          if (confirmed) await currentWindow.destroy();
+          if (await resolveUnsaved('close')) await currentWindow.destroy();
         } catch (reason) {
           if (active) showToast('error', reason instanceof Error ? reason.message : t("无法关闭应用，请先保存文档后重试"));
         } finally {
@@ -919,7 +935,7 @@ function Home() {
       if (active) showToast('error', t("窗口关闭保护初始化失败，请先保存文档再退出"));
     });
     return () => { active = false; unlisten?.(); };
-  }, [askConfirmation, showToast]);
+  }, [resolveUnsaved, showToast]);
 
   useEffect(() => {
     if (viewMode !== 'split') {
@@ -1337,7 +1353,7 @@ function Home() {
 
   async function runAssistant(instruction: string) {
     if (!configured) {
-      setSettingsOpen(true);
+      setSettingsTab('models');
       return;
     }
 
@@ -1511,7 +1527,7 @@ function Home() {
         view={viewMode} onViewChange={chooseView}
         focusMode={focusMode} onFocusChange={changeFocus} focusToggle={focusToggleRef}
         sidebarOpen={sidebarOpen} onSidebarToggle={toggleSidebar}
-        share={share} assistant={assistantToggle} onSettings={() => setSettingsOpen(true)} />
+        share={share} assistant={assistantToggle} onSettings={() => setSettingsTab(configured ? 'general' : 'models')} />
 
       <section className={`workspace ${assistantVisible ? 'with-assistant' : ''}`}>
         {sidebarOpen && <div id="sidebar" className="sidebar">
@@ -1569,7 +1585,7 @@ function Home() {
             conversation={conversation}
             onActionChange={setAssistantAction}
             onInstructionChange={(instruction) => setAssistantInstructionDrafts((current) => ({ ...current, [assistantAction]: instruction }))}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => setSettingsTab('models')}
             onRun={runAssistant}
             onClose={closeAssistant}
           />
@@ -1591,7 +1607,7 @@ function Home() {
           mode={mermaidWorkbench.target ? 'edit' : 'create'}
           onApply={(source) => applyMermaidWorkbench(mermaidWorkbench.id, source)}
           onClose={() => closeMermaidWorkbench(mermaidWorkbench.id)}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={() => setSettingsTab('models')}
           onPickContext={() => void addAiContextFiles()}
           onRemoveContext={removeAiContextFile}
           onPendingChangesChange={handleWorkbenchPendingChanges}
@@ -1599,28 +1615,27 @@ function Home() {
           interactionSuspended={Boolean(confirmation)}
         />
       ) : null}
-      {settingsOpen && (modelsLoading || modelsLoadError) ? <ModelLoadDialog
-        error={modelsLoadError}
-        onClose={() => setSettingsOpen(false)}
-        onRetry={() => {
-          configLoadRef.current = null;
-          setModelsLoadError(null);
-          setModelsLoading(true);
-          setModelsLoadAttempt(attempt => attempt + 1);
-        }}
-      /> : null}
-      {settingsOpen && !modelsLoading && !modelsLoadError && !modelsSaving ? (
+      {settingsTab ? (
         <SettingsModal
           settings={modelProfiles}
-          onCollaborationServers={() => setServersOpen(true)}
+          initialTab={settingsTab}
+          models={modelsLoading || modelsSaving || modelsLoadError ? {
+            error: modelsLoadError,
+            onRetry: () => {
+              configLoadRef.current = null;
+              setModelsLoadError(null);
+              setModelsLoading(true);
+              setModelsLoadAttempt(attempt => attempt + 1);
+            },
+          } : undefined}
           storage={credentialStorage}
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => setSettingsTab(null)}
           onSave={async (next) => {
             try {
               const storage = await saveModelProfiles(next);
               configChangedRef.current = true;
               setModelProfiles(next);
-              setSettingsOpen(false);
+              setSettingsTab(null);
               showToast(
                 storage === 'memory' ? 'info' : 'success',
                 storage === 'system'
@@ -1634,16 +1649,15 @@ function Home() {
         />
       ) : null}
       {proposal ? <DiffModal key={proposal.id} proposal={proposal} onAccept={acceptProposal} onReject={rejectProposal} onStop={stopGeneration} onContinue={() => { setProposal(null); if (focusMode) setFocusAssistantOpen(true); else setAssistantOpen(true); setAssistantInstructionDrafts(current => ({ ...current, [assistantAction]: '' })); }} /> : null}
-      {confirmation ? (
-        <ConfirmDialog
-          {...confirmation.request}
-          onConfirm={() => resolveConfirmation(confirmation.id, true)}
-          onCancel={() => resolveConfirmation(confirmation.id, false)}
-        />
-      ) : null}
+      {confirmation && ('unsaved' in confirmation.question
+        ? <SaveChangesDialog key={confirmation.id} name={confirmation.question.unsaved} note={confirmation.question.note} onChoose={choice => answerQuestion(confirmation.id, choice)} />
+        : <ConfirmDialog
+          {...confirmation.question.request}
+          onConfirm={() => answerQuestion(confirmation.id, 'discard')}
+          onCancel={() => answerQuestion(confirmation.id, 'cancel')}
+        />)}
       {toast ? <div className={`toast ${toast.kind}`} role="status">{toast.kind === 'success' ? <Check size={15} /> : toast.kind === 'error' ? <X size={15} /> : <FileText size={15} />}{uiMessage(toast.message)}</div> : null}
     </main>
-    {serversOpen && <Suspense fallback={null}><CollaborationServers onClose={() => setServersOpen(false)}/></Suspense>}
     {sharingDraft && <Suspense fallback={null}><CollaborationFlow current={sharingDraft === 'join' ? undefined : sharingDraft}
       background={roomInBackground} onLocalWorkspace={pick => { setRoomInBackground(true); if (pick) void openFile(); }}
       onPending={sharedPending} onClose={() => { setSharingDraft(null); setRoomInBackground(false); }}/></Suspense>}

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { chooseAction, launchDocument, savedSource } from './helpers';
+import { chooseAction, connectModel, launchDocument, savedSource, setLanguage } from './helpers';
 
 const endpoint = 'https://api.example.test/synthetic/chat/completions';
 const upstream = 'Synthetic upstream: 保存{0}。请求地址：https://upstream.example.test/。服务返回：取消';
@@ -55,22 +55,15 @@ for (const item of cases) {
         return invoke(command, args);
       };
     }, item);
-    await page.getByRole('button', { name: '设置', exact: true }).click();
-    const settings = page.getByRole('dialog');
-    await settings.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en');
-    await settings.getByLabel('Model name', { exact: true }).fill('synthetic-model');
-    await settings.getByLabel('API key', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-    await settings.getByRole('button', { name: 'Save securely', exact: true }).click();
+    await setLanguage(page, 'en');
+    await connectModel(page);
     await chooseAction(page, 'polish');
     await page.getByRole('button', { name: 'Suggest', exact: true }).click();
     const dialog = page.locator('.diff-modal');
     await expect(dialog.getByRole('alert')).toHaveText(item.expected, { timeout: 1000 });
     await expect(dialog.getByRole('button', { name: 'Accept and replace', exact: true })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Reject', exact: true }).click();
-    // The UI helper uses the current locale's Save label separately.
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await settings.getByRole('combobox', { name: 'Interface language', exact: true }).selectOption('zh-CN');
-    await settings.getByRole('button', { name: '取消', exact: true }).click();
+    await setLanguage(page, 'zh-CN');
     expect(await savedSource(page)).toBe(original);
   });
 }

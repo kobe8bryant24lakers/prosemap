@@ -28,7 +28,7 @@ test('status leaves image data out of the count while typing, undoing and starti
   await page.keyboard.press(`${mod}+z`);
   await expect(status).toContainText(/ 33\s+字/);
   await fileAction(page, '新建文档');
-  await page.getByRole('button', { name: '放弃并新建', exact: true }).click();
+  await page.getByRole('button', { name: '不保存', exact: true }).click();
   await expect(status).toContainText(/ 0\s+字/);
 });
 

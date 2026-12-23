@@ -50,7 +50,9 @@ try {
     const diagram = await page.locator('.mermaid-svg svg').first().evaluate(element => {
       const svg = element.cloneNode(true);
       svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-      return new XMLSerializer().serializeToString(svg);
+      // The app's colour names mean nothing in a file of its own, so write out what they stand for.
+      const colours = getComputedStyle(element);
+      return new XMLSerializer().serializeToString(svg).replace(/var\((--[\w-]+)\)/g, (_, name) => colours.getPropertyValue(name).trim());
     });
     await writeFile(new URL(`../website/assets/diagram-${locale}.svg`, import.meta.url), diagram);
 

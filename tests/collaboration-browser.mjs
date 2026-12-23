@@ -212,6 +212,9 @@ async function hoverCursor(page, name) {
   await caret.hover();
   await expect(label).toHaveText(name);
   await expect(label).toHaveCSS('opacity', '1');
+  // The editor's library sets it in small serif letters; it belongs to the app and has to be readable.
+  await expect(label).toHaveCSS('font-family', await page.evaluate(() => getComputedStyle(document.body).fontFamily));
+  await expect(label).toHaveCSS('font-size', '12px');
 }
 async function insertAtParagraph(page, value) {
   // Place both carets through the actual view and type through normal editor input.

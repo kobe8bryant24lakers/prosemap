@@ -3102,7 +3102,7 @@ dependencies = [
 
 [[package]]
 name = "prosemap"
-version = "0.22.2"
+version = "0.22.3"
 dependencies = [
  "base64 0.22.1",
  "dunce",

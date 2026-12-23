@@ -46,6 +46,8 @@ try {
       await page.screenshot({ path: new URL(`${name}-${locale}.png`, output).pathname, animations: 'disabled' });
       console.log(`${name}-${locale}.png`);
     };
+    // Someone writing has the text in focus, not the Settings button that Escape returned to.
+    await page.locator('.cm-content').click({ position: { x: 8, y: 8 } });
     await capture('workspace');
     const diagram = await page.locator('.mermaid-svg svg').first().evaluate(element => {
       const svg = element.cloneNode(true);

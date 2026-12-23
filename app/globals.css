@@ -420,12 +420,12 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .preview-scroll { container-type: inline-size; container-name: preview; min-height: 0; flex: 1; overflow: auto; }
 .preview-pagination { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 10px; background: var(--page); border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--font-caption); }
 .markdown-body { width: 100%; max-width: 860px; min-height: 100%; margin-inline: auto; padding: 40px 36px 80px; background: var(--page); color: var(--body); font-size: 15.5px; line-height: 1.72; overflow-wrap: anywhere; }
-/* While reading, text, tables and diagrams share one comfortable width. What cannot fit there is marked, and
-   gets one wide size if the window has room for it (see lib/preview-tables.ts and MERMAID_WIDE_FROM). */
-.view-preview .markdown-body { max-width: none; padding: 52px 40px 96px; font-size: 16.5px; }
-.view-preview .markdown-body > * { max-width: 720px; margin-inline: auto; }
+/* While reading, the page's own margins leave one comfortable width for everything on it, loose HTML included.
+   Tables and diagrams that cannot fit there are marked, and reach into the margins for one wide size if the window
+   has room for it (see lib/preview-tables.ts and MERMAID_WIDE_FROM). */
+.view-preview .markdown-body { max-width: none; padding: 52px max(40px, calc((100% - 720px) / 2)) 96px; font-size: 16.5px; }
 @container preview (min-width: 960px) {
-  .view-preview:not(.focus-mode) .markdown-body > :is([data-wide], pre:has(> [data-wide])) { max-width: 1040px; }
+  .view-preview:not(.focus-mode) .markdown-body > :is([data-wide], pre:has(> [data-wide])) { margin-inline: max(-160px, calc((800px - 100cqi) / 2)); }
 }
 .markdown-body > :first-child { margin-top: 0; }
 .markdown-body :is(h1, h2, h3, h4, h5, h6) { color: var(--ink); font-family: inherit; font-weight: 600; line-height: 1.35; letter-spacing: -.012em; text-wrap: balance; }
@@ -436,7 +436,9 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .markdown-body p { margin: 12px 0; }
 .markdown-body strong { color: var(--ink); font-weight: 700; }
 .markdown-body a { color: var(--accent); text-decoration-color: var(--accent-line); text-underline-offset: 3px; }
-.markdown-body img { max-width: 100%; height: auto; }
+.markdown-body img { max-width: 100%; object-fit: contain; }
+/* A height given in HTML counts by itself. Beside a width it follows, so that nothing is stretched. */
+.markdown-body img:is([width], :not([height])) { height: auto; }
 .markdown-body :is(ul, ol) { margin: 12px 0; padding-left: 1.45em; }
 .markdown-body li { margin: 5px 0; padding-left: 3px; }
 .markdown-body li::marker { color: var(--muted); }
@@ -892,7 +894,7 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .focus-mode .cm-line { padding-inline: 26px; }
 .focus-mode .cm-gutters { display: none; }
 .focus-mode .cm-activeLine { background: transparent; }
-.focus-mode .markdown-body { max-width: 80ch; padding: clamp(26px, 6vh, 56px) 24px 20vh; font-size: 17px; line-height: 1.9; }
+.focus-mode .markdown-body { max-width: none; padding: clamp(26px, 6vh, 56px) max(24px, calc((100% - 720px) / 2)) 20vh; font-size: 17px; line-height: 1.9; }
 .focus-mode .preview-scroll:focus-visible { outline: var(--ring); outline-offset: -3px; }
 @media (max-width: 560px) {
   .focus-mode .topbar { gap: 4px; padding-inline: 8px; }

@@ -22,6 +22,18 @@ test('base64 images display in every Markdown form and leave the source alone', 
   expect(await savedSource(page)).toBe(source);
 });
 
+test('a picture has the size that its HTML gives it, and is never stretched', async ({ page }) => {
+  const banner = embed('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="300"/>');
+  const picture = (src: string, size: string) => `<img src="${src}" alt="Synthetic" ${size}>\n\n`;
+  await launchDocument(page, picture(png, '') + picture(png, 'width="20"') + picture(png, 'height="16"') + picture('./synthetic.png', 'width="24" height="90"') + picture(png, 'width="50%"') + picture(banner, 'width="2000"'));
+  const images = page.locator('.preview-pane .markdown-body img');
+  await expect(images).toHaveCount(6);
+  await expect.poll(() => widths(page)).toEqual([32, 32, 32, 32, 32, 3000]);
+  const sizes = await images.evaluateAll(all => all.map(image => { const { width, height } = image.getBoundingClientRect(); return [Math.round(width), Math.round(height)]; }));
+  const page100 = await page.locator('.preview-pane .markdown-body').evaluate(body => { const { paddingLeft, paddingRight } = getComputedStyle(body); return body.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight); });
+  expect(sizes).toEqual([[32, 32], [20, 20], [16, 16], [24, 24], [Math.round(page100 / 2), Math.round(page100 / 2)], [Math.round(page100), Math.round(page100 / 10)]]);
+});
+
 for (const [kind, data] of [
   ['damaged', 'data:image/png;base64,AAAA'],
   ['not an image', embed('text/html', '<b>Synthetic</b>')],

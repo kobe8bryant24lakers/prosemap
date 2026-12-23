@@ -1206,6 +1206,25 @@ test('raster image data shows for owners and guests, and no other format can tak
   await expect(owner.locator('.shared-ai-source')).toHaveText('![Synthetic raster](base64 PNG · 1 KB)');
 });
 
+test('HTML gives a shared picture its size', { timeout: 60000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-picture-size-'));
+  const service = await serverProcess('remote', root); await service.start();
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  const owner = await browser.newPage(), reader = await browser.newPage();
+  const links = await openCopy(owner, service, 'remote', service.origin, {
+    attachment: { name: 'Synthetic.png', mimeType: 'image/png', buffer: readFileSync('tests/fixtures/assets/中文 图标.png') },
+  });
+  await enter(reader, links.read);
+  const [, path] = /!\[[^\]]*\]\(<?([^)>]+)/.exec(await source(owner));
+  await content(owner).locator('.cm-line').last().click();
+  await owner.keyboard.press('ControlOrMeta+End');
+  await owner.keyboard.insertText(`\n\n<img src="${path}" alt="Synthetic size" width="16">\n`);
+  for (const page of [owner, reader]) {
+    await expect.poll(() => page.locator('.shared-workspace .markdown-body').getByAltText('Synthetic size').evaluate(img => [img.naturalWidth, img.width, img.height])).toEqual([32, 16, 16]);
+  }
+});
+
 test('system clipboard images paste at the saved caret for owners and invited writers', { timeout: 100000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-system-paste-'));
   const service = await serverProcess('remote', root); await service.start();

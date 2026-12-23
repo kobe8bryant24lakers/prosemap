@@ -212,6 +212,22 @@ test('while reading, a table is as wide as the text, and only one that cannot fi
   await expect.poll(seen).toEqual(all(await box(page, '.markdown-body > p')));
 });
 
+test('while reading, HTML that stands by itself starts where the text does', async ({ page }) => {
+  const picture = '<img src="./synthetic.png" alt="Synthetic" width="24">';
+  await launchDocument(page, `Synthetic text.\n\n${picture}\n\nMore.\n\n<a href="https://example.org">\n${picture}\n</a>\n\nMore.\n\n<kbd>\nSynthetic key\n</kbd>\n\n<details><summary>Synthetic</summary>\n\nMore\n\n</details>\n`);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await showSidebar(page, false);
+  await setView(page, 'read');
+  await expect(page.locator('.preview-pane img')).toHaveCount(2);
+  const starts = async () => Object.fromEntries(await Promise.all(['p', 'img', 'a', 'kbd', 'details'].map(async name => [name, (await box(page, `.markdown-body > ${name}`)).left])));
+  for (const focus of [false, true]) {
+    if (focus) await page.getByRole('button', { name: '专注阅读', exact: true }).click();
+    const text = await box(page, '.markdown-body > p');
+    expect(text.width).toBe(720);
+    await expect.poll(starts, focus ? 'in focus' : 'in Read').toEqual({ p: text.left, img: text.left, a: text.left, kbd: text.left, details: text.left });
+  }
+});
+
 test('no table breaks a word, a date or a short label, however narrow the page is', async ({ page }) => {
   await launchDocument(page, tableDocument.replace(tables.address, ''));
   const broken = () => page.locator('.preview-pane').evaluate(pane => {

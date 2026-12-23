@@ -32,12 +32,12 @@ type MarkdownPreviewProps = {
   onEditMermaid?: (target: NonNullable<MermaidTarget>) => void;
 };
 
-const PreviewImg = ({ src, alt, title }: ImgHTMLAttributes<HTMLImageElement>) => {
+const PreviewImg = ({ src, alt, title, width, height }: ImgHTMLAttributes<HTMLImageElement>) => {
   const { documentPath, shared } = useContext(PreviewContext);
   const source = typeof src === 'string' ? src : '';
   // Rooms load files as attachments. Image data is already in the document.
-  if (shared && !source.startsWith('data:')) return <SharedAttachmentPreview src={source} alt={alt} image/>;
-  return <PreviewImage src={source} alt={alt} title={title} documentPath={documentPath} shared={shared} />;
+  if (shared && !source.startsWith('data:')) return <SharedAttachmentPreview src={source} alt={alt} width={width} height={height} image/>;
+  return <PreviewImage src={source} alt={alt} title={title} width={width} height={height} documentPath={documentPath} shared={shared} />;
 };
 
 const PreviewContext = createContext<MarkdownPreviewProps & { offset: number }>({ markdown: '', offset: 0 });

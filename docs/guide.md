@@ -124,7 +124,7 @@ Local attachment links with spaces, such as `[表格](./附件/测试 报表.xls
 
 Copy a screenshot or local image, place the caret in the editor, and press `Cmd+V` on macOS or `Ctrl+V` on Windows/Linux. Images are saved in the Markdown document's directory under `images/`; the folder is created if needed, and unique filenames prevent overwriting existing images. The editor inserts a relative reference such as `![Screenshot](images/Screenshot-….png)` so the document and image folder can be moved together.
 
-Images embedded in the Markdown as base64 also display in the preview, so a document exported with its pictures inside needs no extra files. The inline form `![Chart](data:image/png;base64,…)`, a reference to `[chart]: <data:image/png;base64,…>` and an HTML `<img>` all work. A message replaces an image when its data is damaged or its format is not supported.
+Images embedded in the Markdown as base64 also display in the preview, so a document exported with its pictures inside needs no extra files. The inline form `![Chart](data:image/png;base64,…)`, a reference to `[chart]: <data:image/png;base64,…>` and an HTML `<img>` all work. The `width` or `height` of an HTML `<img>` sets its size. A message replaces an image when its data is damaged or its format is not supported.
 
 The editor shows the data of such an image as one short label with its format and size, for example `![Chart](base64 PNG · 24 KB)`. The document keeps the data in full. Double-click the label to select the data, or press Backspace after it to remove it. Find and replace skip it.
 

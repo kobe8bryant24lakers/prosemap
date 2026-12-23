@@ -3,9 +3,9 @@ import { t } from '@/lib/i18n';
 import { isEmbeddedImage } from '@/lib/embedded-images';
 import { isRelativeImageSource } from '@/lib/preview-images';
 
-type Props = { src?: string; alt?: string; title?: string; documentPath?: string | null; shared?: boolean };
+type Props = { src?: string; alt?: string; title?: string; width?: number | string; height?: number | string; documentPath?: string | null; shared?: boolean };
 
-export default function PreviewImage({ src = '', alt, title, documentPath, shared }: Props) {
+export default function PreviewImage({ src = '', alt, title, width, height, documentPath, shared }: Props) {
   const relative = isRelativeImageSource(src);
   const data = src.startsWith('data:');
   const [loaded, setLoaded] = useState<{ key: string; url: string } | null>(null);
@@ -40,5 +40,5 @@ export default function PreviewImage({ src = '', alt, title, documentPath, share
   }
   const url = relative ? (loaded?.key === key ? loaded.url : undefined) : src;
   if (!url) return <span role="status">{t('正在加载图片…')}</span>;
-  return <img src={url} alt={alt ?? ''} title={title} onError={() => setFailed(key)} />;
+  return <img src={url} alt={alt ?? ''} title={title} width={width} height={height} onError={() => setFailed(key)} />;
 }

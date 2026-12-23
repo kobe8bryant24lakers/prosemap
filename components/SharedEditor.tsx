@@ -13,6 +13,7 @@ import { UndoManager } from 'yjs';
 import { type SharedSession } from '@/lib/collaboration-session';
 import MarkdownPreview from './MarkdownPreview';
 import { captureSharedRange, type SharedRange } from '@/lib/shared-range';
+import { liftImagesForAi } from '@/lib/ai-image-data';
 import SharedAiEditor from './SharedAiEditor';
 import { useSharedModels } from './SharedModels';
 import SharedMermaidWorkbench, { type DiagramDraft } from './SharedMermaidWorkbench';
@@ -126,7 +127,7 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
       const after = source.indexOf('\n\n', from);
       from = before < 0 ? 0 : before + 2; to = after < 0 ? source.length : after;
     }
-    if (to - from > 100000) { setToolError(t('AI 单次处理内容不能超过 10 万字符，请先选择较小范围')); return; }
+    if (liftImagesForAi(source.slice(from, to)).text.length > 100000) { setToolError(t('AI 单次处理内容不能超过 10 万字符，请先选择较小范围')); return; }
     setToolError(''); setAi(captureSharedRange(session.body, from, to));
   }
   const openDiagram = useCallback((target?: MermaidTarget) => {

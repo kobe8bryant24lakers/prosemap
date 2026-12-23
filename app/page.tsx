@@ -41,6 +41,7 @@ import SettingsModal, { type SettingsTab } from '@/components/SettingsModal';
 import { isDesktopRuntime, streamAi } from '@/lib/ai-client';
 import { createAiPrompts } from '@/lib/ai-writing-prompts';
 import { applyTextEdits } from '@/lib/ai-text-edits';
+import { liftImagesForAi } from '@/lib/ai-image-data';
 import { mergeAiContextDocuments, type AiContextDocument } from '@/lib/ai-context';
 import { onModelProfileChange, loadModelProfiles, saveModelProfiles, selectModelProfile, modelConfigStorage, type ModelConfigStorage } from '@/lib/model-config';
 import { activeModelProfile, emptyModelConfig, emptyModelProfiles, type ModelProfiles } from '@/lib/model-profiles';
@@ -1367,7 +1368,8 @@ function Home() {
         ? { from: selection.from, to: selection.to, original: content.slice(selection.from, selection.to), displayedOriginal: content.slice(selection.from, selection.to) }
         : { from: 0, to: content.length, original: content, displayedOriginal: content };
 
-    if (target.original.length > 100_000) {
+    const images = liftImagesForAi(target.original);
+    if (images.text.length > 100_000) {
       showToast('error', t("AI 单次处理内容不能超过 10 万字符，请先选择较小范围"));
       return;
     }
@@ -1397,7 +1399,7 @@ function Home() {
     try {
       const references = await projectContext.resolve(aiContextDocumentsRef.current);
       if (controller.signal.aborted || proposalIdRef.current !== id) return;
-      const prompts = createAiPrompts(assistantAction, target.original, instruction, !isMermaid && useSelection, references);
+      const prompts = createAiPrompts(assistantAction, images.text, instruction, !isMermaid && useSelection, references);
       prompts.system += '\n历史输出可能尚未应用或已被人工修改。以最新用户消息中的文档和处理范围为准，并延续历史中仍适用的要求。';
       const history = await conversation.prepare(
         config,
@@ -1431,7 +1433,7 @@ function Home() {
             if (assistantAction === 'custom') return;
             const modified = isMermaid
               ? `\`\`\`mermaid\n${normalizeMermaidStream(streamed)}\n\`\`\``
-              : streamed;
+              : images.restore(streamed, { partial: true });
             setProposal((current) => current?.id === id ? { ...current, modified } : current);
           },
           onReasoningDelta: (chunk) => {
@@ -1445,13 +1447,13 @@ function Home() {
       const mermaidSource = isMermaid ? stripCodeFence(streamed) : '';
       if (!streamed.trim() || (isMermaid && !mermaidSource)) throw new Error(t("模型返回了空内容"));
       const finalText = isMermaid ? `\`\`\`mermaid\n${mermaidSource}\n\`\`\``
-        : assistantAction === 'custom' ? applyTextEdits(target.original, streamed) : streamed;
+        : images.restore(assistantAction === 'custom' ? applyTextEdits(images.text, streamed) : streamed);
       if (isMermaid) await validateMermaidSource(mermaidSource);
       if (controller.signal.aborted || proposalIdRef.current !== id) return;
       if (documentRevisionRef.current !== initial.documentRevision) throw new Error(t('文档已发生变化，请重新生成建议'));
       const inserted = isMermaid && !mermaidTarget ? `\n\n${finalText}\n` : finalText;
       setProposal((current) => current?.id === id ? { ...current, modified: inserted, status: 'ready' } : current);
-      conversation.append({ id: String(id), instruction: assistantAction === 'custom' ? instruction : `${t(ACTION_LABELS[assistantAction])}${instruction ? ': ' + instruction : ''}`, output: finalText || t('（此建议将清空处理范围内的文字）'), status: 'proposed' });
+      conversation.append({ id: String(id), instruction: assistantAction === 'custom' ? instruction : `${t(ACTION_LABELS[assistantAction])}${instruction ? ': ' + instruction : ''}`, output: liftImagesForAi(finalText).text || t('（此建议将清空处理范围内的文字）'), status: 'proposed' });
     } catch (reason) {
       if (controller.signal.aborted) return;
       const message = typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t("生成失败，请检查模型配置");

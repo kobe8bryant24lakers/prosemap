@@ -21,21 +21,26 @@ export function withoutImageData(source: string) {
 // Shorter data needs no other name.
 const LONG = 40;
 
-function nameOf(prefix: string, data: string) {
-  const format = /^data:image\/(?:x-|vnd\.(?:[\w-]+\.)*)?([\w-]+)/i.exec(prefix)?.[1] ?? 'image';
+function describe(prefix: string, data: string) {
+  const format = (/^data:image\/(?:x-|vnd\.(?:[\w-]+\.)*)?([\w-]+)/i.exec(prefix)?.[1] ?? 'image').toLowerCase();
   const bytes = Math.floor(data.replace(/=+$/, '').length * 3 / 4), megabytes = bytes / 1024 / 1024;
-  return `base64 ${format.toUpperCase()} · ${megabytes < 1 ? `${Math.ceil(bytes / 1024)} KB` : `${Number(megabytes.toFixed(1))} MB`}`;
+  return { format, size: megabytes < 1 ? `${Math.ceil(bytes / 1024)} KB` : `${Number(megabytes.toFixed(1))} MB` };
 }
+const nameOf = ({ format, size }: { format: string; size: string }) => `base64 ${format.toUpperCase()} · ${size}`;
 
 /** Where a text holds the data of an image, and what people see there instead: its format and size. */
 export function imageDataIn(source: string) {
-  return [...source.matchAll(imageData)].flatMap(({ 0: url, 1: prefix, 2: data, index }) =>
-    data.length < LONG ? [] : [{ from: index, to: index + url.length, name: nameOf(prefix, data) }]);
+  return [...source.matchAll(imageData)].flatMap(({ 0: url, 1: prefix, 2: data, index }) => {
+    if (data.length < LONG) return [];
+    const kind = describe(prefix, data);
+    return [{ from: index, to: index + url.length, name: nameOf(kind), ...kind }];
+  });
 }
 
-/** Markdown source for people to read, with a short name in place of the data of each image. */
+/** Markdown source for people to read, with a short name in place of the data of each image, or of its name in an AI request. */
 export function shortenImageData(source: string) {
-  return source.replace(imageData, (url, prefix: string, data: string) => data.length < LONG ? url : nameOf(prefix, data));
+  return source.replace(imageData, (url, prefix: string, data: string) => data.length < LONG ? url : nameOf(describe(prefix, data)))
+    .replace(/embedded-image-[\da-f]{8}-([\d.]+)(KB|MB)\.([\w-]+)/g, (_name, amount: string, unit: string, format: string) => nameOf({ format, size: `${amount} ${unit}` }));
 }
 
 export function liftEmbeddedImages(source: string) {

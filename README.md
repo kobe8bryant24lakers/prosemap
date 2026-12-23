@@ -72,7 +72,7 @@ The app starts in Simplified Chinese on a Chinese system and in English on any o
 ## Your files. Your model. Your decision.
 
 - **Ordinary local files.** Markdown and relative image references remain portable. Local editing, preview, and Mermaid rendering work offline.
-- **AI is optional.** When invoked, your chosen document scope, instructions, selected references, and relevant conversation go to your configured model provider. Selecting a folder does not send the whole repository.
+- **AI is optional.** When invoked, your chosen document scope, instructions, selected references, and relevant conversation go to your configured model provider, without the data of embedded images. Selecting a folder does not send the whole repository.
 - **Credentials use the OS store.** Production builds use macOS Keychain, Windows Credential Manager, or Linux Secret Service. Development builds use session-only credentials.
 - **Context is explicit.** Reference selection is bounded and shown in the UI. Filters do not detect secrets embedded in source code; review files before sending them.
 

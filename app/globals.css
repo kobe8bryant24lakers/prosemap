@@ -418,13 +418,13 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .preview-scroll { container-type: inline-size; container-name: preview; min-height: 0; flex: 1; overflow: auto; }
 .preview-pagination { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 10px; background: var(--page); border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--font-caption); }
 .markdown-body { width: 100%; max-width: 860px; min-height: 100%; margin-inline: auto; padding: 40px 36px 80px; background: var(--page); color: var(--body); font-size: 15.5px; line-height: 1.72; overflow-wrap: anywhere; }
-/* While reading, text keeps a comfortable measure. Tables and diagrams line up with it, and grow past it only for what they hold. */
+/* While reading, text, tables and diagrams share one comfortable width. What cannot fit there is marked, and
+   gets one wide size if the window has room for it (see lib/preview-tables.ts and MERMAID_WIDE_FROM). */
 .view-preview .markdown-body { max-width: none; padding: 52px 40px 96px; font-size: 16.5px; }
 .view-preview .markdown-body > * { max-width: 720px; margin-inline: auto; }
-.view-preview .markdown-body > :is(pre, .preview-code-block, .preview-table-scroll) { max-width: 1040px; }
-.view-preview .markdown-body > .preview-table-scroll { width: fit-content; min-width: min(100%, 720px); max-width: min(100%, 1040px); }
-/* 26px is the card's own padding and border around the drawing. */
-.view-preview .markdown-body > pre .mermaid-diagram { width: clamp(min(100%, 720px), var(--diagram-width) + 26px, 100%); margin-inline: auto; }
+@container preview (min-width: 960px) {
+  .view-preview:not(.focus-mode) .markdown-body > :is([data-wide], pre:has(> [data-wide])) { max-width: 1040px; }
+}
 .markdown-body > :first-child { margin-top: 0; }
 .markdown-body :is(h1, h2, h3, h4, h5, h6) { color: var(--ink); font-family: inherit; font-weight: 600; line-height: 1.35; letter-spacing: -.012em; text-wrap: balance; }
 .markdown-body h1 { margin: 0 0 18px; font-size: 2em; font-weight: 700; line-height: 1.24; letter-spacing: -.022em; }
@@ -456,8 +456,19 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .preview-table-scroll { margin: 20px 0; overflow-x: auto; }
 .preview-table-scroll:focus-visible { outline: var(--ring); outline-offset: 2px; }
 .markdown-body table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--page); font-size: 14px; line-height: 1.5; }
-.markdown-body :is(th, td) { padding: 9px 14px; border-bottom: 1px solid var(--line); text-align: left; }
-.markdown-body th { background: var(--tint); color: var(--ink); font-weight: 600; overflow-wrap: break-word; }
+.markdown-body :is(th, td) { box-sizing: content-box; padding: 9px 14px; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: break-word; }
+.markdown-body th { background: var(--tint); color: var(--ink); font-weight: 600; }
+/* How a cell may wrap (see lib/preview-tables.ts): not at all; only in a narrow page; with room for a few words on each line; or even inside a long address. */
+.markdown-body [data-cell="line"] { white-space: nowrap; }
+.markdown-body :is([data-cell="phrase"], [data-cell="text"]) { min-width: 6em; }
+.markdown-body [data-cell="long"] { min-width: 12em; overflow-wrap: anywhere; }
+@container preview (min-width: 800px) { .markdown-body [data-cell="phrase"] { white-space: nowrap; } }
+/* Beside the editor, smaller letters closer together keep the columns of an ordinary table in view. */
+@container preview (max-width: 700px) {
+  .markdown-body table { font-size: 13px; }
+  .markdown-body :is(th, td) { padding: 8px; }
+  .markdown-body :is([data-cell="phrase"], [data-cell="text"]) { min-width: 5em; }
+}
 .markdown-body tr:last-child td { border-bottom: 0; }
 .preview-empty { height: 100%; min-height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); text-align: center; }
 .preview-empty > span { width: 52px; height: 52px; display: grid; place-items: center; border-radius: var(--radius-lg); background: var(--accent-soft); color: var(--accent); }
@@ -466,7 +477,7 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 
 .markdown-body pre:has(.mermaid-diagram) { overflow: visible; margin-block: 18px 24px; padding: 0; border: 0; background: transparent; }
 /* A plain card. Its controls lie in a strip the drawing leaves free. */
-.mermaid-diagram { --diagram-width: 0px; position: relative; min-width: 0; display: block; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--page); color: var(--ink); font-family: var(--font-sans); }
+.mermaid-diagram { position: relative; min-width: 0; display: block; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--page); color: var(--ink); font-family: var(--font-sans); }
 .mermaid-toolbar { position: absolute; z-index: 2; top: 5px; right: 6px; display: flex; align-items: center; gap: 2px; border-radius: var(--radius-sm); background: var(--page); font-family: var(--font-sans); }
 .diagram-tools { display: flex; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease); }
 .mermaid-diagram:is(:hover, :focus-within) .diagram-tools { opacity: 1; }

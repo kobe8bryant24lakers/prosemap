@@ -78,8 +78,12 @@ Settings. In forced-colours mode the system's colours and controls win.
 
 ## Preview and diagrams
 
-- Prose is at most 720px wide when reading. Tables and diagrams line up with it, and
-  grow, to at most 1,040px, only when what they hold needs the room.
+- When reading, prose, tables and diagrams share one width, 720px. A table that cannot
+  fit there even with its text wrapped, or a diagram that would shrink below three
+  quarters, gets 1,040px if the window has room for it. There is nothing in between.
+- In a table, words, dates and short labels stay whole and longer text wraps. Only a
+  path or web address may break, after a slash if it can. Beside the editor, tables
+  use 13px letters and less padding, so that an ordinary one fits.
 - A diagram sits in a plain card with Edit and Full screen always visible. Zoom and
   copy appear on hover and keyboard focus, in space already kept for them.
 - Labels never shrink below 10px. A wider diagram fades at the cut edge and says how

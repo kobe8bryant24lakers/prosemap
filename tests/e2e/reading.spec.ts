@@ -164,6 +164,7 @@ test('while reading, text keeps a comfortable measure and tables may grow, both 
   await page.setViewportSize({ width: 1440, height: 900 });
   await showSidebar(page, false);
   await setView(page, 'read');
+  await expect(drawing(page)).toBeVisible();
   const pane = (await page.locator('.preview-scroll').boundingBox())!;
   const measure = async (selector: string) => { const r = (await page.locator(`.markdown-body > ${selector}`).first().boundingBox())!; return { width: r.width, offset: Math.abs(r.x + r.width / 2 - pane.x - pane.width / 2) }; };
   for (const [selector, limit] of [['p', 720], ['ul', 720], ['h1', 720], ['.preview-table-scroll', 1040], ['pre', 1040]] as const) {
@@ -177,25 +178,90 @@ test('while reading, text keeps a comfortable measure and tables may grow, both 
   expect(await style(page, '.markdown-body > p', 'font-size')).toBe('15.5px');
 });
 
-test('while reading, small tables and diagrams line up with the text, and wider ones take only what they need', async ({ page }) => {
-  const steps = (count: number) => diagram(`flowchart LR\n${Array.from({ length: count }, (_, i) => `  M${i}[Synthetic step ${i}] --> M${i + 1}[Synthetic step ${i + 1}]`).join('\n')}`);
-  await launchDocument(page, `Synthetic text.\n\n| Step | Days |\n| --- | --- |\n| Draft | 3 |\n\n${steps(1)}\n\n${steps(4)}\n\n${wide}`);
+const columns = (count: number, text: string) => [(i: number) => `Topic ${i}`, () => '---', () => text].map(cell => `| ${Array.from({ length: count }, (_, i) => cell(i)).join(' | ')} |`).join('\n');
+const tables = {
+  small: '| Step | Days |\n| --- | --- |\n| Draft | 3 |',
+  sentences: '| Feature | What it does | Status | Date |\n| --- | --- | --- | --- |\n| Autosave | Keeps a copy of the text every few seconds, so that nothing is lost when the computer stops | In progress | 2026-12-23 |\n| Sharing | Lets two people write in the same paragraph and shows each of them where the other one is | Ready, but it needs a network connection | 2026-12-24 |',
+  chinese: '| 功能 | 说明 | 负责人 | 状态 |\n| --- | --- | --- | --- |\n| 自动保存 | 每隔几秒保存一次正文，电脑意外关机时也不会丢失内容，重新打开后可以从中断的位置继续编辑 | 小林 | 计划在下一版提供 |\n| 导出 | 把文档和图片写入同一个文件，在任何电脑上都能打开，不需要安装其他软件 | 小陈 | 已完成 |',
+  address: `| Name | Address |\n| --- | --- |\n| Synthetic | https://example.org/${'a-long-path/'.repeat(8)} |`,
+  nine: columns(9, 'Planning ahead'),
+  twenty: columns(20, 'Synthetic value'),
+};
+const tableDocument = `Synthetic text.\n\n${Object.values(tables).join('\n\n')}\n`;
+const box = async (page: Page, selector: string, nth = 0) => { const { x, width } = (await page.locator(`.preview-pane ${selector}`).nth(nth).boundingBox())!; return { left: Math.round(x), width: Math.round(width) }; };
+
+test('while reading, a table is as wide as the text, and only one that cannot fit there gets the wide size', async ({ page }) => {
+  await launchDocument(page, tableDocument);
   await page.setViewportSize({ width: 1440, height: 900 });
   await showSidebar(page, false);
   await setView(page, 'read');
-  await expect(page.locator('.preview-pane .mermaid-svg svg')).toHaveCount(3);
-  const box = async (selector: string, nth = 0) => { const { x, width } = (await page.locator(`.preview-pane ${selector}`).nth(nth).boundingBox())!; return { left: Math.round(x), width: Math.round(width) }; };
-  const text = await box('.markdown-body > p');
+  const seen = async () => Object.fromEntries(await Promise.all(Object.keys(tables).map(async (name, nth) => [name, await box(page, '.preview-table-scroll', nth)])));
+  const all = (value: unknown) => Object.fromEntries(Object.keys(tables).map(name => [name, value]));
+  const scrolls = (nth: number) => page.locator('.preview-table-scroll').nth(nth).evaluate(el => el.scrollWidth - el.clientWidth);
+  const text = await box(page, '.markdown-body > p');
   expect(text.width).toBe(720);
-  await expect.poll(() => box('.preview-table-scroll'), 'a small table').toEqual(text);
-  expect(await box('.preview-table-scroll table'), 'its rows fill it').toEqual(text);
-  await expect.poll(() => box('.mermaid-diagram'), 'a small diagram').toEqual(text);
-  const middle = await box('.mermaid-diagram', 1), drawing = page.locator('.preview-pane .mermaid-svg svg').nth(1);
-  const natural = await drawing.evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width);
-  expect(natural).toBeGreaterThan(720); expect(natural).toBeLessThan(1000);
-  expect((await drawing.boundingBox())!.width, 'drawn at its own size').toBeCloseTo(natural, 0);
-  expect(middle.width - natural, 'with nothing to spare').toBeLessThan(28);
-  expect((await box('.mermaid-diagram', 2)).width, 'a wide diagram').toBe(1040);
+  const wide = { left: text.left - 160, width: 1040 };
+  await expect.poll(seen).toEqual({ ...all(text), nine: wide, twenty: wide });
+  expect(await box(page, '.preview-table-scroll table'), 'the rows fill it').toEqual(text);
+  expect(await Promise.all([0, 1, 2, 3, 4, 5].map(async nth => await scrolls(nth) > 0)), 'only the last one scrolls').toEqual([false, false, false, false, false, true]);
+  // Without room beside the text, and in the narrow column of focus reading, there is one width.
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect.poll(seen).toEqual(all(await box(page, '.markdown-body > p')));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('button', { name: '专注阅读', exact: true }).click();
+  await expect.poll(seen).toEqual(all(await box(page, '.markdown-body > p')));
+});
+
+test('no table breaks a word, a date or a short label, however narrow the page is', async ({ page }) => {
+  await launchDocument(page, tableDocument.replace(tables.address, ''));
+  const broken = () => page.locator('.preview-pane').evaluate(pane => {
+    const lines = (node: Node, from: number, to: number) => { const range = document.createRange(); range.setStart(node, from); range.setEnd(node, to); return new Set([...range.getClientRects()].filter(r => r.width > .5).map(r => Math.round(r.top / 4))).size; };
+    return [...pane.querySelectorAll('td, th')].flatMap(cell => {
+      const text = cell.firstChild!, value = text.textContent!;
+      const words = value.length <= 6 || !/\s/.test(value) && !/\p{Script=Han}/u.test(value) ? [[value, 0] as const] : [...value.matchAll(/[A-Za-z\d]+/g)].map(word => [word[0], word.index] as const);
+      return words.filter(([word, at]) => lines(text, at, at + word.length) > 1).map(([word]) => word);
+    });
+  });
+  for (const view of ['split', 'read'] as const) for (const width of [1440, 900]) {
+    await page.setViewportSize({ width, height: 900 });
+    await setView(page, view);
+    await page.waitForTimeout(150);
+    expect(await broken(), `${view} at ${width}px`).toEqual([]);
+  }
+});
+
+test('beside the editor, an ordinary table fits into the preview', async ({ page }) => {
+  const rows = (...lines: string[]) => [lines[0], lines[0].replace(/[^|]+/g, ' --- '), ...lines.slice(1)].map(line => `|${line}|`).join('\n');
+  await launchDocument(page, [
+    rows('Parameter|Type|Required|Default|Description', 'timeout|number|no|3000|How long a request may take before it is cancelled and tried again', 'MAX_CONNECTIONS|integer|yes|`exponential`|How many people may be connected at the same time'),
+    rows('名称|类型|必填|默认值|说明', 'timeout|number|否|3000|请求的最长等待时间，超过以后会自动取消并重新尝试', '重试策略|RetryPolicy|否|`exponential`|每次重试之前等待的时间会逐渐变长'),
+    rows('Plan|Price|Users|Storage|Support|Export|History', 'Free|$0|1|1 GB|Community|Markdown|7 days', 'Team|$12.00|Up to 25|100 GB|E-mail, weekdays|Markdown, PDF, Word|365 days'),
+    rows('日期|开始|结束|地点|负责人|状态|备注|编号', '2026-12-23|09:00|10:30|二号会议室|小林|已确认|请提前十分钟到场，并带上最新的打印稿|A-001'),
+  ].join('\n\n'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await showSidebar(page);
+  const frames = page.locator('.preview-pane .preview-table-scroll');
+  await expect(frames).toHaveCount(4);
+  await expect.poll(() => frames.evaluateAll(all => all.map(frame => frame.scrollWidth - frame.clientWidth))).toEqual([0, 0, 0, 0]);
+});
+
+test('while reading, a drawing is as wide as the text, unless its labels would be too small there', async ({ page }) => {
+  const steps = (count: number) => diagram(`flowchart LR\n${Array.from({ length: count }, (_, i) => `  M${i}[Synthetic step ${i}] --> M${i + 1}[Synthetic step ${i + 1}]`).join('\n')}`);
+  await launchDocument(page, `Synthetic text.\n\n${steps(1)}\n\n${steps(4)}\n\n${wide}`);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await showSidebar(page, false);
+  await setView(page, 'read');
+  const drawings = page.locator('.preview-pane .mermaid-svg svg');
+  await expect(drawings).toHaveCount(3);
+  const text = await box(page, '.markdown-body > p');
+  await expect.poll(() => box(page, '.mermaid-diagram'), 'a small one').toEqual(text);
+  await expect.poll(() => box(page, '.mermaid-diagram', 1), 'one that is a little too wide is made smaller').toEqual(text);
+  const natural = await drawings.nth(1).evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width), shown = (await drawings.nth(1).boundingBox())!.width;
+  expect(natural).toBeGreaterThan(720);
+  expect(shown / natural * 16, 'and its 16px labels stay readable').toBeGreaterThanOrEqual(12);
+  await expect.poll(() => box(page, '.mermaid-diagram', 2), 'a long one').toEqual({ left: text.left - 160, width: 1040 });
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect.poll(() => box(page, '.mermaid-diagram', 2), 'without room beside the text').toEqual(await box(page, '.markdown-body > p'));
 });
 
 test('headings and quotes stay plain', async ({ page }) => {

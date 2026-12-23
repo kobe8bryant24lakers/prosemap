@@ -5,7 +5,7 @@ import { useLocale } from '@/lib/use-locale';
 
 import DOMPurify from 'dompurify';
 import { Check, Copy, Maximize2, PenLine, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   MERMAID_FULLSCREEN_MAX_ZOOM,
@@ -13,6 +13,7 @@ import {
   MERMAID_INLINE_MAX_VIEWPORT_HEIGHT,
   MERMAID_PREVIEW_MAX_ZOOM,
   MERMAID_PREVIEW_MIN_ZOOM,
+  MERMAID_WIDE_FROM,
   mermaidFullscreenZoomFromWheel,
   mermaidFullscreenZoomLimits,
   mermaidReadableInlineWidth,
@@ -493,8 +494,7 @@ export default function MermaidDiagram({ code, onEdit, fillPane = false }: Merma
 
   return (
     <>
-      <span className="mermaid-diagram" data-theme={paper} role="figure" aria-label={t("Mermaid 图表")}
-        style={{ '--diagram-width': `${portrait ? 0 : intrinsicWidth}px` } as CSSProperties}>
+      <span className="mermaid-diagram" data-theme={paper} data-wide={(!portrait && intrinsicWidth > MERMAID_WIDE_FROM) || undefined} role="figure" aria-label={t("Mermaid 图表")}>
         <span className="mermaid-toolbar diagram-actions">
           {/* Shown on hover and keyboard focus, in room the card always keeps for them. */}
           <span className="diagram-tools">

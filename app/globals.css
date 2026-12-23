@@ -259,6 +259,8 @@ button:not(:disabled):active { filter: brightness(.96); }
 .header-button:hover { border-color: var(--line-strong); background: var(--tint); }
 .header-primary { border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); }
 .header-primary:not(:disabled):hover { background: var(--primary-hover); }
+.header-button.is-ai { border-color: var(--ai-line); color: var(--ai); }
+.header-button.is-ai:not(:disabled):hover { border-color: var(--ai); background: var(--ai-soft); }
 .topbar :is(.header-button, .header-primary, .workspace-assistant-toggle) { height: 30px; }
 .topbar .header-button { border-color: transparent; background: transparent; font-weight: 500; }
 .topbar .header-button:is(:hover, [aria-expanded="true"]) { background: var(--well); }
@@ -532,7 +534,8 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
 .assistant-mode-switch button { height: 34px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-weight: 500; }
 .assistant-mode-switch button:hover { color: var(--ink); }
 .assistant-mode-switch button[aria-pressed="true"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ai); }
-.assistant-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
+/* Positioned, so text hidden at the end of a long conversation cannot stretch the window. */
+.assistant-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 .assistant-scroll:focus-visible { outline-offset: -3px; }
 .assistant-references { flex: 0 1 auto; min-height: 90px; max-height: 46%; overflow: auto; border-top: 1px solid var(--line); background: var(--tint); }
 .assistant-references .assistant-context-files { margin: 0; border: 0; border-radius: 0; }
@@ -884,6 +887,8 @@ button.sidebar-heading:is(:hover, :focus-visible, [aria-expanded="false"])::afte
   [data-window-buttons] :is(.modal-backdrop:not(.mermaid-workbench-backdrop), .confirmation-backdrop) { padding-top: 50px; }
   [data-window-buttons] .diff-modal { max-height: min(760px, calc(100dvh - 74px)); }
 }
+/* Up to this size the diagram editor reaches the window buttons. Its header makes room, so the canvas keeps its height. */
+@media (min-width: 821px) and (max-width: 1430px) and (max-height: 900px) { [data-window-buttons] .workbench-header { padding-left: 88px; } }
 .window-drag-strip { position: fixed; inset: 0 0 auto; z-index: 200; height: 9px; }
 :root:not([data-window-buttons]) .window-drag-strip { display: none; }
 /* Saved model profiles and shared quick switcher. */

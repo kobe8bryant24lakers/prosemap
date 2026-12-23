@@ -1,6 +1,6 @@
 .question-feedback button { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 2px 6px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--accent); font-size: var(--font-caption); }
 .question-feedback button:hover { background: var(--accent-soft); }
-.question-history { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
+.question-history { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 .question-history:focus-visible { outline-offset: -3px; }
 .question-memory, .question-exchange > small { color: var(--muted); font-size: var(--font-caption); }
 .question-memory summary { width: fit-content; padding: 5px 0; cursor: pointer; }

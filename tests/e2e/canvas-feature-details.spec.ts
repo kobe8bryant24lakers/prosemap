@@ -428,7 +428,7 @@ test('flowchart: all node shapes, line styles and graph directions update source
   await openSource(page, 'flowchart LR\n  A["Alpha"]\n  B["Beta"]\n  A -->|message| B');
   for (const [label, shape] of [['矩形', 'rectangle'], ['圆角', 'rounded'], ['起止', 'terminal'], ['判断', 'decision'], ['圆形', 'circle'], ['数据', 'database']]) {
     await node(page, 'A').click();
-    await page.getByRole('group', { name: '节点形状与快速创建', exact: true }).getByRole('button', { name: label, exact: true }).click();
+    await page.getByRole('group', { name: '节点形状', exact: true }).getByRole('button', { name: label, exact: true }).click();
     expect((await graph(page)).nodes.find(candidate => candidate.id === 'A')!.shape).toBe(shape);
   }
   for (const [label, style] of [['箭头', 'arrow'], ['直线', 'line'], ['虚线', 'dotted'], ['强调', 'thick']]) {

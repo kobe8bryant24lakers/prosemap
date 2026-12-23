@@ -6,13 +6,14 @@ import { tabForKey } from '../lib/tab-keys.ts';
 const nothing = { document: false, diagram: false, shared: false };
 
 test('a document is left without a question when nothing is at risk', () => {
-  assert.equal(leavingChoices(nothing), 'leave');
+  for (const canSave of [true, false]) assert.equal(leavingChoices(nothing, canSave), 'leave');
 });
 
 test('saving is offered only when it keeps everything', () => {
-  assert.equal(leavingChoices({ ...nothing, document: true }), 'save');
+  assert.equal(leavingChoices({ ...nothing, document: true }, true), 'save');
+  assert.equal(leavingChoices({ ...nothing, document: true }, false), 'discard');
   for (const other of ['diagram', 'shared']) for (const document of [false, true]) {
-    assert.equal(leavingChoices({ ...nothing, document, [other]: true }), 'discard', `${other}, document ${document}`);
+    assert.equal(leavingChoices({ ...nothing, document, [other]: true }, true), 'discard', `${other}, document ${document}`);
   }
 });
 

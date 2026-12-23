@@ -208,3 +208,23 @@ test('nothing unsaved asks nothing', async ({ page }) => {
   await expect.poll(async () => (await acceptance(page)).closed).toBe(true);
   await expect(dialog(page)).toHaveCount(0);
 });
+
+test('the editor in a browser, which cannot write files, keeps the two choices', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('prosemap.locale', 'zh-CN'));
+  await page.goto('/');
+  await edit(page);
+  await fileAction(page, '新建文档');
+  const question = page.getByRole('alertdialog', { name: '放弃未保存的修改？', exact: true });
+  await expect(question.locator('footer').getByRole('button')).toHaveText(['继续编辑', '放弃并新建']);
+  await question.getByRole('button', { name: '继续编辑', exact: true }).click();
+  expect(await editorSource(page)).toContain(added.trim());
+  // A Markdown file dropped on the window opens it.
+  await page.evaluate(() => {
+    const files = new DataTransfer();
+    files.items.add(new File(['# Synthetic dropped'], 'synthetic-dropped.md', { type: 'text/markdown' }));
+    document.querySelector('.app-shell')!.dispatchEvent(new DragEvent('drop', { dataTransfer: files, bubbles: true, cancelable: true }));
+  });
+  await expect(question).toContainText('当前文档的修改尚未保存。');
+  await question.getByRole('button', { name: '放弃并打开', exact: true }).click();
+  await expect(name(page)).toHaveValue('synthetic-dropped');
+});

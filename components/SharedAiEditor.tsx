@@ -55,7 +55,7 @@ export default function SharedAiEditor({ session, target, config, close, setting
       {error && <p role="alert" className="collab-error">{uiMessage(error)}</p>}
       {review && <ProposalComparison review={review}/>}
       {result !== undefined && action === 'ask' && <p className="shared-ai-source">{result}</p>}
-    </div><footer><button className="header-button" disabled={!native || !config.model || !config.apiKey || busy || !target.original.trim() || target.original.length > 100000 || ((action === 'custom' || action === 'ask') && !instruction.trim())}
+    </div><footer><button className="header-button is-ai" disabled={!native || !config.model || !config.apiKey || busy || !target.original.trim() || target.original.length > 100000 || ((action === 'custom' || action === 'ask') && !instruction.trim())}
       onClick={() => setConfirm(true)}>{busy ? t('处理中…') : t('生成建议')}</button>
       {review && <button className="header-primary" disabled={busy || session.state.role === 'read'} onClick={() => void apply()}>{t('应用到文档')}</button>}</footer>
   </section>{confirm && <ConfirmDialog title={t('发送到当前模型？')} message={t('将指令及所示的选区或段落发送给 {0}（{1}）。', config.model, config.baseUrl)}

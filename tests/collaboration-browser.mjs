@@ -514,6 +514,39 @@ test('ordinary writing tools act on the shared copy and local files remain indep
   await button(writer, 'Leave session').click(); await expect(original).toHaveText('# Synthetic local-only revision');
 });
 
+test('a browser guest follows a dark system, switches language and finds without replacing', { timeout: 60000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-dark-guest-'));
+  const service = await serverProcess('remote', root);
+  let browser;
+  t.after(async () => { await browser?.close(); await service.stop(); rmSync(root, { recursive: true, force: true }); });
+  await service.start();
+  browser = await chromium.launch();
+  const owner = await browser.newPage(), guest = await browser.newPage({ colorScheme: 'dark' });
+  const links = await openCopy(owner, service, 'remote');
+  await enter(guest, links.read);
+  const room = guest.locator('.shared-workspace');
+  await expect(content(guest)).toBeVisible();
+  // What shows behind the text, wherever it was painted.
+  const background = selector => room.locator(selector).first().evaluate(element => {
+    let node = element;
+    while (getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') node = node.parentElement;
+    return getComputedStyle(node).backgroundColor;
+  });
+  const page = { dark: 'rgb(19, 38, 48)', light: 'rgb(255, 255, 255)' };
+  for (const theme of ['dark', 'light']) {
+    await guest.emulateMedia({ colorScheme: theme });
+    await expect.poll(() => background('.cm-editor')).toBe(page[theme]);
+    await expect.poll(() => background('.preview-scroll')).toBe(page[theme]);
+  }
+  await guest.emulateMedia({ colorScheme: 'dark' });
+  await capture(guest, 'guest-dark');
+  await guest.getByLabel('Interface language').selectOption('zh-CN');
+  await room.getByRole('button', { name: '查找与替换', exact: true }).click();
+  await expect(room.locator('input[name=search]')).toBeFocused();
+  await expect(room.locator('input[name=replace]')).toHaveCount(0);
+  await expect(guest.getByLabel('界面语言')).toHaveValue('zh-CN');
+});
+
 test('the shared Mermaid workbench inserts and edits a diagram while another paragraph changes', { timeout: 90000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), 'prosemap-synthetic-diagram-'));
   const service = await serverProcess('remote', root);
@@ -614,6 +647,7 @@ test('shared AI confirms the excerpt and guards proposals against concurrent cha
     }, { expected, replacement, fail });
     const before = await writer.evaluate(() => window.modelFixture.requests.length);
     await expect(dialog.getByRole('button', { name: 'Suggest', exact: true })).toBeEnabled();
+    await expect(dialog.getByRole('button', { name: 'Suggest', exact: true })).toHaveCSS('color', 'rgb(160, 32, 107)');
     await dialog.getByRole('button', { name: 'Suggest', exact: true }).click();
     assert.equal(await writer.evaluate(() => window.modelFixture.requests.length), before);
     await writer.getByRole('button', { name: 'Confirm and send' }).click();

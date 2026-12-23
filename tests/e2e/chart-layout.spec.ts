@@ -341,8 +341,6 @@ test('primary actions share the Save style', async ({ page }) => {
   const add = page.locator('.canvas-tool-group.primary-tools button').first();
   expect(await style(add, 'background-color')).toBe(ink);
   expect(await style(page.locator('.mermaid-workbench .confirm-button'), 'background-color')).toBe(ink);
-  await page.locator('.workbench-tabs').getByRole('button', { name: 'AI 辅助', exact: true }).click();
-  expect(await style(page.locator('.workbench-ai-run'), 'background-color')).toBe(ink);
   // Destructive confirmations keep their red.
   await showCanvas(page);
   await add.click();

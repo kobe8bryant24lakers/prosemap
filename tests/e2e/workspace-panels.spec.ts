@@ -82,6 +82,8 @@ for (const [width, height] of [[1440, 900], [1200, 800], [900, 600]]) {
         }
         const box = (await page.locator('.saved-state').boundingBox())!;
         expect(box.x + box.width).toBeLessThanOrEqual(width);
+        const overflow = await page.locator('.app-shell, .workspace, .panes').evaluateAll(elements => elements.map(element => element.scrollHeight - element.clientHeight));
+        expect(overflow, `${view}: only panels scroll; files=${files}, ai=${ai}`).toEqual([0, 0, 0]);
         await expect(page.getByRole('button', { name: '侧边栏', exact: true })).toBeInViewport();
         if (ai) await expect(page.getByRole('button', { name: '关闭 AI 助手', exact: true })).toBeInViewport();
         await expectHeaderControlsReachable(page);
@@ -97,6 +99,7 @@ for (const [width, height] of [[1440, 900], [1200, 800], [900, 600]]) {
         await page.keyboard.press(`${mod}+Home`);
         // CodeMirror leaves a small scroll margin around the first line.
         await expect.poll(() => editorScroll.evaluate(element => element.scrollTop)).toBeLessThan(100);
+        await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 250)));
         const editorTop = await editorScroll.evaluate(element => element.scrollTop);
         const fileBottom = await fileList.evaluate(element => element.scrollHeight - element.clientHeight);
         expect(fileBottom).toBeGreaterThan(0);

@@ -178,7 +178,7 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
       else view.focus();
     }}/>}<div className="shared-panes" data-layout={shown}>
     <section className="editor-pane"><header className="pane-header"><span className="pane-title"><PenLine size={15}/>{t('Markdown 正文')}</span>
-      <button className="header-button" disabled={locked || !session.state.guardedEdits} title={!session.state.guardedEdits ? t('请先连接新版服务并等待正文同步。') : undefined}
+      <button className="header-button is-ai" disabled={locked || !session.state.guardedEdits} title={!session.state.guardedEdits ? t('请先连接新版服务并等待正文同步。') : undefined}
         onClick={openAi}><Sparkles size={14}/>{t('AI 改写')}</button>
       <button className="header-button" disabled={locked || !session.state.guardedEdits} onClick={() => openDiagram()}><Workflow size={14}/>{t('Mermaid 可视化画布')}</button>
       </header><MarkdownFormattingToolbar locked={locked} history={forward => { if (forward) history.current?.redo(); else history.current?.undo(); editor.current?.focus(); }}
@@ -191,7 +191,7 @@ export default function SharedEditor({ session, locked }: { session: SharedSessi
           applyMarkdownEdit(view, { from, to, insert, anchor: from + insert.length, head: from + insert.length }); })}/>
       <div ref={host} className="editor-surface"/><div className="shared-editor-stats">{t('第 {0} 行 · {1} 字符', cursorLine, readableCharacters.toLocaleString(locale))}</div></section>
     <section className="preview-pane"><header className="pane-header"><span className="pane-title"><Eye size={15}/>{t('可视化预览')}</span>
-      {shown === 'preview' && <button className="header-button" disabled={locked || !session.state.guardedEdits} onClick={openAi}><Sparkles size={14}/>{t('AI 改写')}</button>}
+      {shown === 'preview' && <button className="header-button is-ai" disabled={locked || !session.state.guardedEdits} onClick={openAi}><Sparkles size={14}/>{t('AI 改写')}</button>}
       <button className="header-button" disabled={locked || !session.state.guardedEdits} onClick={() => openDiagram(null)}><Workflow size={14}/>{t('新建图表')}</button></header>
       <div className="preview-scroll" ref={previewPane}><MarkdownPreview markdown={preview} shared revealHeading={revealHeading} onEditMermaid={!locked && session.state.guardedEdits ? openDiagram : undefined}/></div></section>
   </div></div>{toolError && <p className="collab-error" role="status">{toolError}</p>}

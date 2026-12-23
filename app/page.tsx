@@ -483,7 +483,7 @@ function Home() {
     const closing = leaving === 'close';
     const risk = { document: dirtyRef.current, diagram: workbenchPendingRef.current, shared: closing && sharedPendingRef.current };
     const hosting = closing && localHostRunning() ? t('退出将停止本机协作服务并断开所有来宾。已保存的房间可在下次开房时恢复。') : '';
-    const choices = leavingChoices(risk);
+    const choices = leavingChoices(risk, '__TAURI_INTERNALS__' in window);
     if (choices === 'leave' && !hosting) return true;
     if (choices === 'save') {
       const choice = await ask({ unsaved: currentDocumentRef.current.name || t('未命名文档'), note: hosting });
@@ -509,9 +509,9 @@ function Home() {
       title: t("放弃未保存的修改？"),
       message: leaving === 'new'
         ? t("新建文档会丢弃当前未保存的修改。若要保留，请先保存当前文档。")
-        : risk.document
-          ? t("当前文档和图表草稿都有尚未保存的修改。继续打开其他文档后，这些修改将无法恢复。")
-          : t("当前图表草稿尚未应用到文档。继续打开其他文档后，这份草稿将无法恢复。"),
+        : !risk.diagram ? t("当前文档的修改尚未保存。继续打开其他文档后，这些修改将无法恢复。")
+          : risk.document ? t("当前文档和图表草稿都有尚未保存的修改。继续打开其他文档后，这些修改将无法恢复。")
+            : t("当前图表草稿尚未应用到文档。继续打开其他文档后，这份草稿将无法恢复。"),
       confirmLabel: leaving === 'new' ? t("放弃并新建") : t("放弃并打开"),
       cancelLabel: t("继续编辑"),
       destructive: true,

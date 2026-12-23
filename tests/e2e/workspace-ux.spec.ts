@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { editorSource, fileAction, findFiles, launchDocument, mod, setLanguage, setView, showSidebar } from './helpers';
+import { chooseAction, connectModel, editorSource, fileAction, findFiles, launchDocument, mod, openAssistant, setLanguage, setView, showSidebar } from './helpers';
 
 // Synthetic documents and IPC responses only; no real filesystem or model calls.
 const source = '# Synthetic UX document\n\nA paragraph to keep intact.\n';
@@ -76,11 +76,7 @@ test('saving shows pending feedback and retains edits made during the write', as
 
 test('compact assistant keeps the prompt and submission reachable, and protects IME confirmation', async ({ page }) => {
   await launchDocument(page, source, 'synthetic-ux.md');
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  await page.getByLabel('模型名称', { exact: true }).fill('synthetic-ux-model');
-  await page.getByLabel('API 密钥', { exact: true }).fill('synthetic-placeholder-not-a-real-key');
-  await page.getByRole('button', { name: '安全保存', exact: true }).click();
-  await expect(page.locator('.settings-modal')).toHaveCount(0);
+  await connectModel(page);
   await page.evaluate(() => {
     const w = window as any, invoke = w.__TAURI_INTERNALS__.invoke;
     w.uxRequests = 0;
@@ -95,28 +91,25 @@ test('compact assistant keeps the prompt and submission reachable, and protects 
     };
   });
   await page.setViewportSize({ width: 900, height: 600 });
-  await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+  await openAssistant(page);
   const panel = page.locator('.assistant-panel');
   const prompt = panel.locator('textarea');
   const run = panel.getByRole('button', { name: '生成建议', exact: true });
   await expect(prompt).toBeInViewport({ ratio: 1 });
   await expect(run).toBeInViewport({ ratio: 1 });
-  await panel.getByRole('combobox', { name: '处理方式', exact: true }).selectOption('custom');
   await expect(run).toBeDisabled();
   await prompt.press(`${mod}+Enter`);
   expect(await page.evaluate(() => (window as any).uxRequests)).toBe(0);
-  await panel.getByRole('combobox', { name: '处理方式', exact: true }).selectOption('polish');
-  await expect(panel.getByRole('combobox', { name: '处理方式', exact: true })).toHaveValue('polish');
+  await chooseAction(page, 'polish');
   await setLanguage(page, 'en');
   await expect(prompt).toBeInViewport({ ratio: 1 });
-  await expect(panel.getByRole('button', { name: 'Generate suggestion', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole('button', { name: 'Suggest', exact: true })).toBeInViewport({ ratio: 1 });
   await setLanguage(page, 'zh-CN');
   await prompt.fill('Synthetic instruction');
   await prompt.dispatchEvent('keydown', { key: 'Enter', ctrlKey: true, isComposing: true });
   expect(await page.evaluate(() => (window as any).uxRequests)).toBe(0);
   await prompt.press('Enter');
   await expect(prompt).toHaveValue('Synthetic instruction\n');
-  await panel.locator('.assistant-scroll').evaluate(element => { element.scrollTop = element.scrollHeight; });
   await expect(run).toBeInViewport({ ratio: 1 });
   await prompt.press(`${mod}+Enter`);
   await expect(page.locator('.diff-modal')).toBeVisible();

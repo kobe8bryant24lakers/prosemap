@@ -327,9 +327,6 @@ test('primary actions share the Save style', async ({ page }) => {
   expect(await style(save, 'background-color')).toBe(ink);
   expect(await style(save, 'opacity')).toBe('0.48'); // still disabled: the form is empty
   await page.getByRole('button', { name: '取消', exact: true }).click();
-  await page.locator('.workspace-assistant-toggle').click();
-  expect(await style(page.locator('.assistant-panel .run-button'), 'background-color')).toBe(ink);
-  await page.locator('.workspace-assistant-toggle').click();
   await openDiagram(page);
   const add = page.locator('.canvas-tool-group.primary-tools button').first();
   expect(await style(add, 'background-color')).toBe(ink);
@@ -384,7 +381,7 @@ test('workspace selects draw their own control', async ({ page }) => {
   await page.locator('.workspace-assistant-toggle').click();
   expect(await drawn(page.locator('.assistant-panel .model-switcher select'))).toEqual(drawnControl);
   await page.locator('.assistant-panel').getByRole('button', { name: '文档问答', exact: true }).click();
-  expect(await drawn(page.locator('.question-tools select'))).toEqual(drawnControl);
+  expect(await drawn(page.locator('.composer-scope'))).toEqual(drawnControl);
   // Text fields that share the sharing dialog's rules get no chevron.
   await shareAction(page, '加入共享文档');
   const invite = page.locator('.collab-fields input[type=url]');

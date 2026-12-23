@@ -204,3 +204,40 @@ export const smallestDiagramLabel = (page: Page) => page.locator('.preview-pane 
   }
   return smallest;
 });
+
+/** Saves a synthetic model through Settings. Requests never leave the test's own boundary. */
+export async function connectModel(page: Page) {
+  await page.getByRole('button', { name: /^(设置|Settings)$/ }).click();
+  await page.getByLabel(/^(API 地址|API endpoint)$/).fill('http://127.0.0.1:1/v1');
+  await page.getByLabel(/^(模型名称|Model name)$/).fill('synthetic-model');
+  await page.getByLabel(/^(API 密钥|API key)$/).fill('SYNTHETIC-NOT-A-REAL-KEY');
+  await page.getByRole('button', { name: /^(安全保存|Save securely)$/ }).click();
+  await expect(page.locator('.settings-modal')).toHaveCount(0);
+}
+
+export async function openAssistant(page: Page) {
+  if (!await page.locator('.assistant-panel').isVisible()) await page.getByRole('button', { name: /^(AI 文字助手|AI writing assistant)$/ }).click();
+  await expect(page.locator('.assistant-panel')).toBeVisible();
+}
+
+const quickActions = { polish: /^(润色|Polish)$/, continue: /^(续写|Continue)$/, summarize: /^(总结|Summarize)$/, mermaid: /^(绘制图表|Draw a diagram)$/ };
+/** Ends with this quick action chosen; 'custom' ends with none. */
+export async function chooseAction(page: Page, action: keyof typeof quickActions | 'custom') {
+  await openAssistant(page);
+  const actions = page.locator('.assistant-panel .assistant-actions');
+  if (action === 'custom') {
+    const chosen = actions.locator('[aria-pressed="true"]');
+    if (await chosen.count()) await chosen.click();
+    await expect(chosen).toHaveCount(0);
+    return;
+  }
+  const button = actions.getByRole('button', { name: quickActions[action] });
+  if (await button.getAttribute('aria-pressed') !== 'true') await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+}
+
+export async function openReferences(page: Page) {
+  const toggle = page.locator('.assistant-panel .composer-references');
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  await expect(page.locator('#assistant-references')).toBeVisible();
+}

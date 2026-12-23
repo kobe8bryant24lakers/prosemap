@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { editorSource, fileAction, findFiles, launchDocument, mod, setLanguage, setView } from './helpers';
+import { connectModel, editorSource, fileAction, findFiles, launchDocument, mod, setLanguage, setView } from './helpers';
 
 const draft = '# Synthetic writing session\n\nA paragraph to revise.\n';
 
 test('focus writing retains the selection, file filter, AI draft, save and undo in the same document', async ({ page }) => {
   await launchDocument(page, draft, 'synthetic-focus.md');
+  await connectModel(page);
   const editor = page.locator('.cm-content');
   await editor.focus();
   await page.keyboard.press(`${mod}+Home`);
@@ -154,6 +155,7 @@ test('a narrow editor keeps history and search visible and formats the existing 
 
 test('a narrow editor can open its assistant and diagram canvas without switching views', async ({ page }) => {
   await launchDocument(page, draft);
+  await connectModel(page);
   await page.setViewportSize({ width: 375, height: 740 });
   await setView(page, 'write');
   const assistant = page.getByRole('button', { name: 'AI 文字助手', exact: true });

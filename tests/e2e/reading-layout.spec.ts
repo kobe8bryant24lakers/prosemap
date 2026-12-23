@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { launchDocument, openDiagram, setView } from './helpers';
+import { connectModel, launchDocument, openDiagram, setView } from './helpers';
 
 const source = ['# Synthetic reading layout', '', '| Item | Count |', '| --- | --- |', '| Drawing | 1 |',
   '', '```mermaid', 'flowchart TD', ' Start --> Review', ' Review --> Pack', ' Pack --> Travel',
@@ -7,6 +7,7 @@ const source = ['# Synthetic reading layout', '', '| Item | Count |', '| --- | -
 
 test('preview uses the available width and the writing assistant is visible in editor and focus mode', async ({ page }) => {
   await launchDocument(page, source);
+  await connectModel(page);
   const ai = page.getByRole('button', { name: 'AI 文字助手', exact: true });
   for (const viewport of [{ width: 1500, height: 1000 }, { width: 900, height: 600 }, { width: 375, height: 740 }]) {
     await page.setViewportSize(viewport);

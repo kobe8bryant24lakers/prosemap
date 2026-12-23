@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorSource, launchDocument, setLanguage } from './helpers';
+import { chooseAction, connectModel, editorSource, launchDocument, openAssistant, openReferences, setLanguage } from './helpers';
 
 // Synthetic content and mocked model IPC only. These cases verify orchestration,
 // budgets and editor integrity, not the semantic quality of a live model summary.
@@ -43,26 +43,16 @@ async function setup(page: Page, content = original) {
     };
   }, compactMarker);
   await setLanguage(page, 'en');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.getByRole('dialog');
-  await settings.getByLabel('API endpoint', { exact: true }).fill('http://127.0.0.1:1/v1');
-  await settings.getByLabel('Model name', { exact: true }).fill('synthetic-model');
-  await settings.getByLabel('API key', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await settings.getByRole('button', { name: 'Save securely', exact: true }).click();
+  await connectModel(page);
   await openAssistant(page);
-}
-
-async function openAssistant(page: Page) {
-  await page.getByRole('button', { name: 'AI writing assistant', exact: true }).click();
-  await expect(page.locator('.assistant-panel')).toBeVisible();
 }
 
 async function generate(page: Page, instruction: string, response = '# SYNTHETIC follow-up result\n') {
   const oldText = await editorSource(page);
   await page.evaluate(response => { (window as any).__documentCompaction.response = response; }, JSON.stringify({ edits: [{ oldText, newText: response }] }));
-  await page.locator('.assistant-action').filter({ hasText: 'Custom instruction' }).click();
+  await chooseAction(page, 'custom');
   await page.getByLabel('Tell AI what you need', { exact: true }).fill(instruction);
-  await page.getByRole('button', { name: 'Generate suggestion', exact: true }).click();
+  await page.getByRole('button', { name: 'Suggest', exact: true }).click();
 }
 
 async function ready(page: Page) {
@@ -133,7 +123,7 @@ test('document compression preserves application state, accumulates memory and c
   expect(accumulated.prompt).toContain('SYNTHETIC later requested sequence');
   expect((await editRequest(page, 4)).history[1].content).toBe(summaryTwo);
   await expect(page.locator('.ai-conversation-memory')).toContainText(summaryTwo);
-  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  await page.getByRole('button', { name: 'New chat', exact: true }).click();
   await expect(page.locator('.ai-conversation-memory')).toHaveCount(0);
   await expect(page.locator('.ai-conversation-turns > li')).toHaveCount(0);
   await generate(page, 'SYNTHETIC clean conversation');
@@ -236,6 +226,7 @@ test('compressed memory and long references stay within the complete provider re
       path: '/synthetic-reference/budget.txt', name: 'synthetic-budget.txt', content: 'SYNTHETIC REFERENCE '.repeat(5_000),
     }];
   });
+  await openReferences(page);
   await page.getByRole('button', { name: 'Add files', exact: true }).click();
   await expect(page.locator('.assistant-context-list > div')).toHaveCount(1);
   await generate(page, 'SYNTHETIC preserve long document context', oversized);

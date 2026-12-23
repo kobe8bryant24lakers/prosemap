@@ -21,7 +21,6 @@ import { Check, FileDown, FilePlus2, FileText, Folder, FolderOpen, LogIn, Refres
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import AssistantPanel from '@/components/AssistantPanel';
 import AiContextPanel from '@/components/AiContextPanel';
-import AiConversation from '@/components/AiConversation';
 import { useAiProjectContext } from '@/lib/use-ai-project-context';
 import { useAiConversation } from '@/lib/use-ai-conversation';
 import { useDocumentQuestions } from '@/lib/use-document-questions';
@@ -208,8 +207,10 @@ function Home() {
   const assistantOpener = useRef<HTMLElement | null>(null);
   const questions = useDocumentQuestions();
   const resetQuestions = questions.reset;
-  const [assistantAction, setAssistantAction] = useState<AssistAction>('polish');
+  const [assistantAction, setAssistantAction] = useState<AssistAction>('custom');
   const [assistantInstructionDrafts, setAssistantInstructionDrafts] = useState<Partial<Record<AssistAction, string>>>({});
+  // Edits follow the selection until someone asks for the whole document; a new selection leads again.
+  const [wholeDocument, setWholeDocument] = useState(false);
   const [mermaidWorkbench, setMermaidWorkbench] = useState<MermaidWorkbenchSession | null>(null);
   const [previewHeading, setPreviewHeading] = useState<{ line: number }>();
   const [roomInBackground, setRoomInBackground] = useState(false);
@@ -450,6 +451,7 @@ function Home() {
     const main = update.state.selection.main;
     setSelection({ from: main.from, to: main.to, text: update.state.sliceDoc(main.from, main.to) });
     setCursorLine(update.state.doc.lineAt(main.head).number);
+    if (update.selectionSet) setWholeDocument(false);
   }, []);
 
   const askConfirmation = useCallback((request: ConfirmationRequest) => new Promise<boolean>((resolve) => {
@@ -1340,11 +1342,12 @@ function Home() {
     }
 
     const isMermaid = assistantAction === 'mermaid';
+    const useSelection = selection.from !== selection.to && !wholeDocument;
     const target = isMermaid
       ? mermaidTarget
         ? { from: mermaidTarget.from, to: mermaidTarget.to, original: mermaidTarget.source, displayedOriginal: mermaidTarget.fenced }
         : { from: selection.from, to: selection.from, original: '', displayedOriginal: '' }
-      : selection.from !== selection.to
+      : useSelection
         ? { from: selection.from, to: selection.to, original: content.slice(selection.from, selection.to), displayedOriginal: content.slice(selection.from, selection.to) }
         : { from: 0, to: content.length, original: content, displayedOriginal: content };
 
@@ -1378,7 +1381,7 @@ function Home() {
     try {
       const references = await projectContext.resolve(aiContextDocumentsRef.current);
       if (controller.signal.aborted || proposalIdRef.current !== id) return;
-      const prompts = createAiPrompts(assistantAction, target.original, instruction, !isMermaid && selection.from !== selection.to, references);
+      const prompts = createAiPrompts(assistantAction, target.original, instruction, !isMermaid && useSelection, references);
       prompts.system += '\n历史输出可能尚未应用或已被人工修改。以最新用户消息中的文档和处理范围为准，并延续历史中仍适用的要求。';
       const history = await conversation.prepare(
         config,
@@ -1432,7 +1435,7 @@ function Home() {
       if (documentRevisionRef.current !== initial.documentRevision) throw new Error(t('文档已发生变化，请重新生成建议'));
       const inserted = isMermaid && !mermaidTarget ? `\n\n${finalText}\n` : finalText;
       setProposal((current) => current?.id === id ? { ...current, modified: inserted, status: 'ready' } : current);
-      conversation.append({ id: String(id), instruction: `${t(ACTION_LABELS[assistantAction])}${instruction ? ': ' + instruction : ''}`, output: finalText || t('（此建议将清空处理范围内的文字）'), status: 'proposed' });
+      conversation.append({ id: String(id), instruction: assistantAction === 'custom' ? instruction : `${t(ACTION_LABELS[assistantAction])}${instruction ? ': ' + instruction : ''}`, output: finalText || t('（此建议将清空处理范围内的文字）'), status: 'proposed' });
     } catch (reason) {
       if (controller.signal.aborted) return;
       const message = typeof reason === 'string' ? reason : reason instanceof Error ? reason.message : t("生成失败，请检查模型配置");
@@ -1470,17 +1473,13 @@ function Home() {
     showToast('success', t("已接受修改"));
   }
 
-  const targetLength = assistantAction === 'mermaid'
-    ? (mermaidTarget?.source.length ?? 0)
-    : (selection.text.length || content.length);
-
   const assistantToggle = <button type="button" className={`workspace-assistant-toggle${assistantVisible ? ' active' : ''}`}
     aria-label={t('AI 文字助手')} aria-expanded={assistantVisible} aria-controls="writing-assistant"
     onClick={event => {
       assistantOpener.current = event.currentTarget;
       if (focusMode) setFocusAssistantOpen(open => !open);
       else setAssistantOpen(open => !open);
-      if (!assistantVisible) requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('#writing-assistant .assistant-mode-switch [aria-pressed="true"]')?.focus({ preventScroll: true }));
+      if (!assistantVisible) requestAnimationFrame(() => document.querySelector<HTMLElement>('#writing-assistant :is(textarea, .configure-callout)')?.focus({ preventScroll: true }));
     }}><Sparkles size={15} aria-hidden="true" /><span className="wide-label">{t('AI 助手')}</span><span className="compact-label">AI</span></button>;
 
   const share = roomInBackground ? <button type="button" className="header-button share-return" aria-label={t('返回共享文档')} title={t('返回共享文档')} onClick={() => setRoomInBackground(false)}><Users size={16} aria-hidden="true" /><span>{t('返回共享文档')}</span></button>
@@ -1561,16 +1560,15 @@ function Home() {
             instruction={assistantInstructionDrafts[assistantAction] ?? ''}
             config={config}
             modelSwitcher={modelSwitcher}
-            targetLength={targetLength}
-            hasSelection={selection.from !== selection.to}
+            selectionLength={selection.text.length}
+            wholeDocument={wholeDocument}
+            onWholeDocumentChange={setWholeDocument}
             hasMermaidTarget={Boolean(mermaidTarget)}
-            contextDocuments={aiContextDocuments}
-            contextPanel={<AiContextPanel documents={aiContextDocuments} project={projectContext} onPickFiles={() => void addAiContextFiles()} onRemoveFile={removeAiContextFile} />}
-            conversation={<AiConversation turns={conversation.turns} memory={conversation.memory} onReset={conversation.reset} />}
+            referenceCount={aiContextDocuments.length + projectContext.paths.length}
+            references={<AiContextPanel documents={aiContextDocuments} project={projectContext} onPickFiles={() => void addAiContextFiles()} onRemoveFile={removeAiContextFile} />}
+            conversation={conversation}
             onActionChange={setAssistantAction}
             onInstructionChange={(instruction) => setAssistantInstructionDrafts((current) => ({ ...current, [assistantAction]: instruction }))}
-            onPickContext={() => void addAiContextFiles()}
-            onRemoveContext={removeAiContextFile}
             onOpenSettings={() => setSettingsOpen(true)}
             onRun={runAssistant}
             onClose={closeAssistant}

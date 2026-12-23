@@ -1,19 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument, mod, savedSource, fileAction } from './helpers';
+import { chooseAction, connectModel, fileAction, launchDocument, mod, savedSource } from './helpers';
 
 // Synthetic documents and an IPC boundary only; no credentials or network service.
 const original = 'SYNTHETIC TARGET A\nSYNTHETIC TARGET B\n';
-const actions = [
-  { id: 'polish', label: '润色表达' },
-  { id: 'continue', label: '智能续写' },
-  { id: 'summarize', label: '提炼总结' },
-  { id: 'custom', label: '自定义指令' },
-  { id: 'mermaid', label: 'Mermaid 智能绘图' },
-] as const;
+// 'custom' is a typed request with no quick action chosen.
+const actions = ['polish', 'continue', 'summarize', 'custom', 'mermaid'] as const;
 type Action = typeof actions[number];
 const panel = (page: Page) => page.locator('.assistant-panel');
 const instruction = (page: Page) => panel(page).locator('#ai-instruction');
-const draft = (action: Action) => '  SYNTHETIC ' + action.id + ' REQUIREMENT\nKeep exact spacing.  ';
+const draft = (action: Action) => '  SYNTHETIC ' + action + ' REQUIREMENT\nKeep exact spacing.  ';
 
 async function ready(page: Page) {
   await launchDocument(page, original, 'synthetic-instruction-a.md', 'ready', 'memory');
@@ -34,22 +29,7 @@ async function ready(page: Page) {
       return invoke(command, args);
     };
   });
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  const settings = page.getByRole('dialog');
-  await settings.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
-  await settings.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await settings.getByRole('button', { name: '安全保存', exact: true }).click();
-}
-
-async function choose(page: Page, action: Action) {
-  await panel(page).getByRole('button', { name: new RegExp('^' + action.label) }).click();
-  await expect(panel(page).locator('.compose-context')).toContainText(action.label);
-}
-
-async function openAction(page: Page, action: Action) {
-  if (!await panel(page).isVisible()) await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
-  await choose(page, action);
-  await expect(panel(page).locator('.compose-context')).toContainText(action.label);
+  await connectModel(page);
 }
 
 async function nextDocument(page: Page, name = 'synthetic-instruction-b.md', content = 'SYNTHETIC DOCUMENT B\n') {
@@ -73,36 +53,40 @@ async function selectLine(page: Page, index: number) {
 
 test('each assistant action keeps an independent exact instruction draft', async ({ page }) => {
   await ready(page);
-  await openAction(page, actions[0]);
+  await chooseAction(page, 'polish');
   for (const action of actions) {
-    await choose(page, action);
+    await chooseAction(page, action);
     await expect(instruction(page)).toHaveValue('');
     await instruction(page).fill(draft(action));
   }
   for (const action of actions) {
-    await choose(page, action);
-    await expect.soft(instruction(page), action.id + ' draft after switching back').toHaveValue(draft(action), { timeout: 1000 });
+    await chooseAction(page, action);
+    await expect.soft(instruction(page), action + ' draft after switching back').toHaveValue(draft(action), { timeout: 1000 });
   }
   expect(await savedSource(page)).toBe(original);
 });
 
-test('clicking the current action does not erase its instruction', async ({ page }) => {
+test('undoing an action returns to the typed request, and both keep their words', async ({ page }) => {
   await ready(page);
-  await openAction(page, actions[3]);
-  await instruction(page).fill(draft(actions[3]));
-  await choose(page, actions[3]);
-  await expect(instruction(page)).toHaveValue(draft(actions[3]), { timeout: 1000 });
+  await chooseAction(page, 'custom');
+  await instruction(page).fill(draft('custom'));
+  await chooseAction(page, 'polish');
+  await instruction(page).fill(draft('polish'));
+  await chooseAction(page, 'custom');
+  await expect(instruction(page)).toHaveValue(draft('custom'), { timeout: 1000 });
+  await chooseAction(page, 'polish');
+  await expect(instruction(page)).toHaveValue(draft('polish'), { timeout: 1000 });
 });
 
 test('closing and reopening each explicit action preserves its instruction', async ({ page }) => {
   await ready(page);
   for (const action of actions) {
-    await openAction(page, action);
+    await chooseAction(page, action);
     await instruction(page).fill(draft(action));
     await panel(page).getByRole('button', { name: '关闭 AI 助手', exact: true }).click();
     await expect(panel(page)).toHaveCount(0);
-    await openAction(page, action);
-    await expect.soft(instruction(page), action.id + ' draft after reopening').toHaveValue(draft(action), { timeout: 1000 });
+    await chooseAction(page, action);
+    await expect.soft(instruction(page), action + ' draft after reopening').toHaveValue(draft(action), { timeout: 1000 });
     await panel(page).getByRole('button', { name: '关闭 AI 助手', exact: true }).click();
   }
   expect(await savedSource(page)).toBe(original);
@@ -112,7 +96,7 @@ for (const outcome of ['error', 'ready'] as const) {
   test(outcome + ' suggestion rejection retains requirements and retry uses the current selection', async ({ page }) => {
     await ready(page);
     await selectLine(page, 0);
-    await openAction(page, actions[3]);
+    await chooseAction(page, 'custom');
     await expect(panel(page).locator('.compose-context')).toContainText('已选中 18 个字符');
     const first = 'SYNTHETIC FIRST REQUIREMENT';
     const revised = 'SYNTHETIC REVISED REQUIREMENT';
@@ -128,7 +112,7 @@ for (const outcome of ['error', 'ready'] as const) {
     await page.getByRole('button', { name: '拒绝', exact: true }).click();
     expect(await savedSource(page)).toBe(original);
     await selectLine(page, 1);
-    await openAction(page, actions[3]);
+    await chooseAction(page, 'custom');
     await expect(panel(page).locator('.compose-context')).toContainText('已选中 18 个字符');
     await expect(instruction(page)).toHaveValue(first, { timeout: 1000 });
     await instruction(page).fill(revised);
@@ -149,9 +133,9 @@ for (const outcome of ['error', 'ready'] as const) {
 
 test('a confirmed document replacement clears every action draft and does not resurrect the previous session', async ({ page }) => {
   await ready(page);
-  await openAction(page, actions[0]);
+  await chooseAction(page, 'polish');
   for (const action of actions) {
-    await choose(page, action);
+    await chooseAction(page, action);
     await instruction(page).fill(draft(action));
   }
   await nextDocument(page);
@@ -159,13 +143,13 @@ test('a confirmed document replacement clears every action draft and does not re
   // Check the still-mounted action before another action click could clear it.
   await expect.soft(instruction(page)).toHaveValue('', { timeout: 1000 });
   for (const action of actions) {
-    await choose(page, action);
+    await chooseAction(page, action);
     await expect(instruction(page)).toHaveValue('');
   }
   await nextDocument(page, 'synthetic-instruction-a.md', original);
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('synthetic-instruction-a');
   for (const action of actions) {
-    await choose(page, action);
+    await chooseAction(page, action);
     await expect(instruction(page)).toHaveValue('');
   }
 });
@@ -176,14 +160,14 @@ test('cancelling a dirty document replacement retains the current instruction dr
   await page.keyboard.press(`${mod}+a`);
   await page.keyboard.insertText('SYNTHETIC UNSAVED DOCUMENT\n');
   await expect(page.locator('.saved-state')).toContainText('未保存');
-  await openAction(page, actions[3]);
-  await instruction(page).fill(draft(actions[3]));
+  await chooseAction(page, 'custom');
+  await instruction(page).fill(draft('custom'));
   await nextDocument(page);
   const confirmation = page.getByRole('alertdialog', { name: '放弃未保存的修改？', exact: true });
   await expect(confirmation).toBeVisible({ timeout: 1000 });
   await confirmation.getByRole('button', { name: '继续编辑', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '文档名称', exact: true })).toHaveValue('synthetic-instruction-a');
-  await expect(instruction(page)).toHaveValue(draft(actions[3]));
+  await expect(instruction(page)).toHaveValue(draft('custom'));
   // The next confirmed replacement clears the same still-mounted action.
   await nextDocument(page);
   await expect(confirmation).toBeVisible({ timeout: 1000 });
@@ -193,27 +177,27 @@ test('cancelling a dirty document replacement retains the current instruction dr
   expect(await savedSource(page)).toBe('SYNTHETIC DOCUMENT B\n');
 });
 
-for (const entry of ['action row', 'shortcut'] as const) {
+for (const entry of ['quick action', 'shortcut'] as const) {
   test('drawing ' + entry + ' selects its own draft without importing writing requirements', async ({ page }) => {
     await ready(page);
-    await openAction(page, actions[3]);
-    await instruction(page).fill(draft(actions[3]));
-    if (entry === 'action row') {
+    await chooseAction(page, 'custom');
+    await instruction(page).fill(draft('custom'));
+    if (entry === 'quick action') {
       await panel(page).getByRole('button', { name: '关闭 AI 助手', exact: true }).click();
-      await openAction(page, actions[4]);
+      await chooseAction(page, 'mermaid');
     }
     else {
       await page.locator('.cm-content').focus();
       await page.keyboard.press(`${mod}+Shift+m`);
-      await expect(panel(page).locator('.compose-context')).toContainText(actions[4].label);
+      await expect(panel(page).getByRole('button', { name: '绘制图表', exact: true })).toHaveAttribute('aria-pressed', 'true');
     }
     await expect(instruction(page)).toHaveValue('', { timeout: 1000 });
     await expect(panel(page).getByRole('button', { name: '生成建议', exact: true })).toBeDisabled();
-    await instruction(page).fill(draft(actions[4]));
-    await openAction(page, actions[3]);
-    await expect(instruction(page)).toHaveValue(draft(actions[3]));
-    await openAction(page, actions[4]);
-    await expect(instruction(page)).toHaveValue(draft(actions[4]));
+    await instruction(page).fill(draft('mermaid'));
+    await chooseAction(page, 'custom');
+    await expect(instruction(page)).toHaveValue(draft('custom'));
+    await chooseAction(page, 'mermaid');
+    await expect(instruction(page)).toHaveValue(draft('mermaid'));
     expect(await savedSource(page)).toBe(original);
   });
 }

@@ -18,3 +18,19 @@
 .ai-conversation-memory { margin: 0; padding: 10px; border-bottom: 1px solid var(--line); background: var(--accent-soft); }
 .ai-conversation-memory > summary { color: var(--accent); font-weight: 600; }
 .ai-conversation-memory > p { margin: 7px 0 0; color: var(--muted); font-size: var(--font-caption); line-height: 1.5; }
+
+/* In the assistant, your requests sit on the right and each suggestion is a card that says what became of it. */
+.ai-conversation.is-feed { margin: 0; overflow: visible; border: 0; border-radius: 0; background: transparent; }
+.is-feed .ai-conversation-turns { max-height: none; display: grid; gap: 18px; overflow: visible; }
+.is-feed .ai-conversation-turns > li { display: grid; gap: 10px; padding: 0; border: 0; }
+.is-feed .ai-conversation-instruction { justify-self: end; max-width: 88%; margin: 0; padding: 8px 12px; border-radius: var(--radius-lg) var(--radius-lg) var(--radius-xs) var(--radius-lg); background: var(--accent-soft); color: var(--ink); }
+.is-feed .ai-conversation-turns details { min-width: 0; border: 1px solid var(--ai-line); border-radius: var(--radius-lg); background: var(--ai-soft); }
+.is-feed .ai-conversation-turns summary { display: flex; align-items: center; gap: 7px; padding: 9px 12px; color: var(--ai); font-size: var(--font-ui); font-weight: 600; list-style: none; }
+.is-feed .ai-conversation-turns summary::-webkit-details-marker { display: none; }
+.is-feed .ai-conversation-turns summary svg { flex: none; }
+.is-feed .ai-conversation-turns summary small { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: var(--font-caption); font-weight: 500; }
+.is-feed .ai-conversation-turns pre { max-height: 240px; margin: 0; padding: 0 12px 11px; border-radius: 0; background: transparent; color: var(--ink); font: inherit; line-height: 1.6; }
+.is-feed .ai-conversation-empty { padding: 0; font-size: var(--font-ui); line-height: 1.6; }
+.is-feed .ai-conversation-empty h3 { margin: 6px 0; color: var(--ink); font-size: 15px; }
+.is-feed .ai-conversation-empty p { margin: 6px 0; }
+.is-feed .ai-conversation-memory { margin-bottom: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--tint); }

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchDocument, savedSource } from './helpers';
+import { chooseAction, launchDocument, savedSource } from './helpers';
 
 const endpoint = 'https://api.example.test/synthetic/chat/completions';
 const upstream = 'Synthetic upstream: 保存{0}。请求地址：https://upstream.example.test/。服务返回：取消';
@@ -61,8 +61,8 @@ for (const item of cases) {
     await settings.getByLabel('Model name', { exact: true }).fill('synthetic-model');
     await settings.getByLabel('API key', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
     await settings.getByRole('button', { name: 'Save securely', exact: true }).click();
-    await page.getByRole('button', { name: 'AI writing assistant', exact: true }).click();
-    await page.getByRole('button', { name: 'Generate suggestion', exact: true }).click();
+    await chooseAction(page, 'polish');
+    await page.getByRole('button', { name: 'Suggest', exact: true }).click();
     const dialog = page.locator('.diff-modal');
     await expect(dialog.getByRole('alert')).toHaveText(item.expected, { timeout: 1000 });
     await expect(dialog.getByRole('button', { name: 'Accept and replace', exact: true })).toBeDisabled();

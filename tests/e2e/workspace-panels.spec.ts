@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { fileAction, launchDocument, mod, savedSource, setLanguage, showSidebar } from './helpers';
+import { connectModel, fileAction, launchDocument, mod, openAssistant, savedSource, setLanguage, showSidebar } from './helpers';
 
 const source = '# Synthetic panel acceptance\n\n' + Array.from({ length: 100 }, (_, i) =>
   `## Section ${i + 1}\n\nSynthetic paragraph for independent scrolling.\n\n`).join('');
@@ -27,7 +27,7 @@ async function expectHeaderControlsReachable(page: Page) {
     expect(control.receivesPointer, `${control.label} is not covered`).toBe(true);
   }
   if (await page.locator('.assistant-panel').isVisible()) {
-    const heading = await page.locator('.assistant-title > div').boundingBox() ?? await page.locator('.assistant-mode-switch').boundingBox();
+    const heading = await page.locator('.assistant-title').boundingBox();
     const close = await page.locator('.assistant-header > button.icon-button').boundingBox();
     expect(heading!.x + heading!.width, 'Assistant heading leaves room for the close button').toBeLessThanOrEqual(close!.x + 1);
   }
@@ -43,8 +43,18 @@ for (const [width, height] of [[1440, 900], [1200, 800], [900, 600]]) {
       w.__TAURI_INTERNALS__.invoke = (command: string, args: any) => command === 'pick_markdown_folder'
         ? Promise.resolve({ root: '/acceptance', name: 'Synthetic workspace', files: Array.from({ length: 40 }, (_, i) => ({
           path: `/acceptance/synthetic-${i + 1}.md`, name: `synthetic-${i + 1}.md`, relativePath: `synthetic-${i + 1}.md`,
-        })) }) : original(command, args);
+        })) }) : command === 'stream_ai'
+        ? Promise.resolve().then(() => { args.onEvent.onmessage({ type: 'delta', text: 'Synthetic answer.\n\n'.repeat(60) }); args.onEvent.onmessage({ type: 'done' }); })
+        : original(command, args);
     });
+    // A long answer gives the assistant something to scroll.
+    await connectModel(page);
+    await openAssistant(page);
+    await page.getByRole('button', { name: '文档问答', exact: true }).click();
+    await page.locator('#document-question').fill('Synthetic question');
+    await page.getByRole('button', { name: '发送问题', exact: true }).click();
+    await expect(page.locator('.question-answer')).toHaveCount(1);
+    await page.getByRole('button', { name: '关闭 AI 助手', exact: true }).click();
     await fileAction(page, '打开文件夹');
     await expect(page.locator('.file-list')).toBeVisible();
     await showSidebar(page, false);
@@ -99,8 +109,11 @@ for (const [width, height] of [[1440, 900], [1200, 800], [900, 600]]) {
         await editorScroll.hover(); await page.mouse.wheel(0, 600);
         await expect.poll(() => editorScroll.evaluate(element => element.scrollTop)).toBeGreaterThan(editorTop);
         expect(await fileList.evaluate(element => element.scrollTop)).toBe(fileTop);
-        await page.locator('.assistant-scroll').hover(); await page.mouse.wheel(0, 1200);
-        await expect.poll(() => page.locator('.assistant-scroll').evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+        const answers = page.locator('.question-history');
+        const answersTop = await answers.evaluate(element => element.scrollTop);
+        expect(answersTop).toBeGreaterThan(0); // it follows the answer to its end
+        await answers.hover(); await page.mouse.wheel(0, -300);
+        await expect.poll(() => answers.evaluate(element => element.scrollTop)).toBeLessThan(answersTop);
         expect(await fileList.evaluate(element => element.scrollTop)).toBe(fileTop);
       }
       await page.locator('.cm-content').click();

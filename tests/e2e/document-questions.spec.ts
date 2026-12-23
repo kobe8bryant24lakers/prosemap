@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorSource, fileAction, launchDocument, mod, savedSource, setLanguage, setView } from './helpers';
+import { connectModel, editorSource, fileAction, launchDocument, mod, openReferences, savedSource, setLanguage, setView } from './helpers';
 
 const original = '# Synthetic field trip\r\n\r\nDeparture is at nine.\r\n\r\nReturn is at six.\r\n';
 const normalized = original.replaceAll('\r\n', '\n');
@@ -29,12 +29,7 @@ async function setup(page: Page, configureModel = true) {
       } else finish();
     };
   });
-  if (configureModel) {
-    await page.getByRole('button', { name: '设置', exact: true }).click();
-    await page.getByLabel('模型名称', { exact: true }).fill('synthetic-model');
-    await page.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-    await page.getByRole('button', { name: '安全保存', exact: true }).click();
-  }
+  if (configureModel) await connectModel(page);
   await setView(page, 'write');
   await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
   await page.getByRole('button', { name: '文档问答', exact: true }).click();
@@ -45,22 +40,20 @@ const requests = (page: Page) => page.evaluate(() => (window as any).__questionM
 const send = (page: Page) => page.getByRole('button', { name: '发送问题', exact: true });
 const close = (page: Page) => page.getByRole('button', { name: '关闭 AI 助手', exact: true }).click();
 
-test('model setup keeps an English question and the answer identifies truncated references', async ({ page }) => {
+test('the question box arrives with the first model, and the answer identifies truncated references', async ({ page }) => {
   await setup(page, false);
   await setLanguage(page, 'en');
   const panel = page.locator('#writing-assistant');
-  await panel.getByRole('button', { name: 'Summarize', exact: true }).click();
-  await expect(field(page)).toHaveValue('Summarize the main points of this document.');
-  await expect(panel.getByRole('button', { name: 'Send question' })).toBeDisabled();
-  expect(await requests(page)).toHaveLength(0);
+  await expect(field(page)).toHaveCount(0);
   await panel.getByRole('button', { name: /Connect a model first/ }).click();
   await page.getByLabel('Model name', { exact: true }).fill('synthetic-model');
   await page.getByLabel('API key', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
   await page.getByRole('button', { name: 'Save securely', exact: true }).click();
-  await panel.getByText('Reference materials', { exact: true }).click();
+  await openReferences(page);
   await panel.getByRole('button', { name: 'Add files', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Remove context file synthetic-reference.txt' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Send question' }).click();
+  await field(page).fill('Summarize the main points of this document.');
+  await panel.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(panel.locator('.question-answer')).toHaveCount(1);
   await expect(panel.locator('.question-exchange')).toContainText('References were truncated');
   const [request] = await requests(page);

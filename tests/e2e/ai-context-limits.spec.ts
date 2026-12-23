@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { fileAction, launchDocument, mod, setLanguage } from './helpers';
+import { chooseAction, connectModel, fileAction, launchDocument, mod, openAssistant, openReferences, setLanguage } from './helpers';
 
 const original = '# Synthetic context document\n\nSYNTHETIC BODY\n';
 function contexts(count: number) {
@@ -36,12 +36,9 @@ async function openContextPanel(page: Page) {
     };
   });
   await setLanguage(page, 'en');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.getByRole('dialog');
-  await settings.getByLabel('Model name', { exact: true }).fill('synthetic-model');
-  await settings.getByLabel('API key', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await settings.getByRole('button', { name: 'Save securely', exact: true }).click();
-  await page.getByRole('button', { name: 'AI writing assistant', exact: true }).click();
+  await connectModel(page);
+  await chooseAction(page, 'polish');
+  await openReferences(page);
   return page.locator('.assistant-panel');
 }
 async function pick(page: Page, incoming: ReturnType<typeof contexts>, error = '') {
@@ -56,11 +53,12 @@ async function pick(page: Page, incoming: ReturnType<typeof contexts>, error = '
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 async function requestPrompt(page: Page) {
-  await page.getByRole('button', { name: 'Generate suggestion', exact: true }).click();
+  await page.getByRole('button', { name: 'Suggest', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Accept and replace', exact: true })).toBeEnabled();
   const prompt = await page.evaluate<string>(() => (window as any).__contextAcceptance.requests.at(-1).prompt);
   await page.getByRole('button', { name: 'Reject', exact: true }).click();
-  await page.getByRole('button', { name: 'AI writing assistant', exact: true }).click();
+  await openAssistant(page);
+  await openReferences(page);
   return prompt;
 }
 async function expectDocumentUnchanged(page: Page) {

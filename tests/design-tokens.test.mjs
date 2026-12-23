@@ -32,7 +32,7 @@ test('interface corner radii come from the radius tokens', () => {
 });
 
 // Select boxes in the interface replace the native control and draw the shared chevron.
-const selectBoxes = ['.language-switcher', '.language-settings select', '.model-switcher select', '.assistant-compact-action select', '.question-tools select', '.collab-fields select'];
+const selectBoxes = ['.language-switcher', '.language-settings select', '.model-switcher select', '.composer-scope', '.collab-fields select'];
 const rules = () => interfaceSheets.flatMap(file => [...source(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .map(([, selectors, body]) => ({ selectors: selectors.split(',').map(selector => selector.trim()), body })));
 

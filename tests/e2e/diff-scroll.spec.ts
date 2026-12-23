@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launchDocument, mod, setLanguage } from './helpers';
+import { chooseAction, connectModel, launchDocument, mod, setLanguage } from './helpers';
 
 const longLine = 'SYNTHETIC_LONG_START ' + 'abcdef0123456789_'.repeat(100) + ' SYNTHETIC_LONG_END\n';
 const original = '# SYNTHETIC DIFF SCROLL\n' + Array.from({ length: 120 }, (_, i) => `SYNTHETIC A ${i}: Review.\n`).join('') + longLine + 'SYNTHETIC_END\n';
@@ -20,11 +20,7 @@ async function prepare(page: Page, locale: 'en' | 'zh-CN') {
       return invoke(command, args);
     };
   }, modified);
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  await page.getByLabel('模型名称', { exact: true }).fill('SYNTHETIC_MODEL');
-  await page.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await page.getByRole('button', { name: '安全保存', exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await connectModel(page);
   if (locale === 'en') await setLanguage(page, 'en');
 }
 
@@ -52,8 +48,8 @@ for (const locale of ['en', 'zh-CN'] as const) for (const size of [{ width: 1440
     await page.setViewportSize(size);
     const en = locale === 'en';
     for (const accept of [false, true]) {
-      await page.getByRole('button', { name: en ? 'AI writing assistant' : 'AI 文字助手', exact: true }).click();
-      await page.getByRole('button', { name: en ? 'Generate suggestion' : '生成建议', exact: true }).click();
+      await chooseAction(page, 'polish');
+      await page.getByRole('button', { name: en ? 'Suggest' : '生成建议', exact: true }).click();
       await expect(page.getByRole('button', { name: en ? 'Accept and replace' : '接受并替换', exact: true })).toBeEnabled();
       await expect(page.locator('.diff-line.removed')).toHaveCount(120);
       await expect(page.locator('.diff-line.added')).toHaveCount(120);

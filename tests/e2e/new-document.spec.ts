@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorSource, fileAction, findFiles, launchDocument, mod, nameInSavePicker, openFileMenu, savedSource, setLanguage, setView } from './helpers';
+import { connectModel, editorSource, fileAction, findFiles, launchDocument, mod, nameInSavePicker, openAssistant, openFileMenu, savedSource, setLanguage, setView } from './helpers';
 
 const original = '# Synthetic source\r\n\r\nOriginal on disk.\r\n';
 const name = (page: Page) => page.locator('.document-name input');
@@ -53,7 +53,8 @@ test('New from preview starts a focused blank draft, then Save and Save as keep 
 test('New protects edits, preserves the current session on cancel and clears its history on discard', async ({ page }) => {
   await launchDocument(page, original);
   const editor = page.locator('.cm-content');
-  await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
+  await connectModel(page);
+  await openAssistant(page);
   await page.locator('#ai-instruction').fill('Synthetic instruction');
   await editor.fill('Synthetic unsaved edits');
   await editor.press(`${mod}+n`);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { editorSource, launchDocument, mod, savedSource, setLanguageBehindDialog } from './helpers';
+import { chooseAction, connectModel, editorSource, launchDocument, mod, savedSource, setLanguageBehindDialog } from './helpers';
 
 // Synthetic documents and model IPC only. This tests application safeguards,
 // not a live model's ability to interpret natural-language editing scope.
@@ -34,22 +34,12 @@ async function setup(page: Page, content = original) {
       return invoke(command, args);
     };
   });
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  await page.getByLabel('模型名称', { exact: true }).fill('SYNTHETIC_MODEL');
-  await page.getByLabel('API 密钥', { exact: true }).fill('SYNTHETIC-NOT-A-REAL-KEY');
-  await page.getByRole('button', { name: '安全保存', exact: true }).click();
-}
-
-// With the editor visible, a custom instruction is chosen in the open assistant.
-async function openCustomInstruction(page: Page) {
-  const panel = page.locator('.assistant-panel');
-  if (!await panel.isVisible()) await page.getByRole('button', { name: 'AI 文字助手', exact: true }).click();
-  await panel.getByRole('button', { name: /^自定义指令/ }).click();
+  await connectModel(page);
 }
 
 async function generate(page: Page, response = change, instruction = '只把 target 章节的 Value: 10 改成 Value: 20，其他内容保持不变') {
   await page.evaluate(response => { (window as any).__editScope.response = response; }, response);
-  await openCustomInstruction(page);
+  await chooseAction(page, 'custom');
   await page.getByLabel('告诉 AI 你的要求', { exact: true }).fill(instruction);
   await page.getByRole('button', { name: '生成建议', exact: true }).click();
 }
@@ -121,7 +111,7 @@ for (const failure of failures) {
     expect(await editorSource(page)).toBe(normalize(original));
     await page.getByRole('button', { name: '拒绝', exact: true }).click();
     expect(await savedSource(page)).toBe(original);
-    await openCustomInstruction(page);
+    await chooseAction(page, 'custom');
     await expect(page.locator('.ai-conversation-turns > li')).toHaveCount(0);
   });
 }

@@ -6,6 +6,8 @@ mod endpoint;
 mod files;
 mod links;
 mod secure_config;
+#[cfg(target_os = "macos")]
+mod window_buttons;
 
 use ai::AiState;
 use context::AiContextState;
@@ -99,6 +101,13 @@ fn handle_run_event(app_handle: &tauri::AppHandle, event: tauri::RunEvent) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let initial_target = launch_target_from_args();
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut context = tauri::generate_context!();
+    // On a Mac, setup creates the window itself, once macOS can say where its buttons belong.
+    #[cfg(target_os = "macos")]
+    for window in &mut context.config_mut().app.windows {
+        window.create = false;
+    }
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_websocket::init())
         .manage(AiState::default())
@@ -107,7 +116,10 @@ pub fn run() {
         .manage(FileAccessState::with_pending(initial_target))
         .setup(|app| {
             #[cfg(target_os = "macos")]
-            install_guarded_quit_menu(app.handle())?;
+            {
+                install_guarded_quit_menu(app.handle())?;
+                window_buttons::create_windows(app)?;
+            }
             #[cfg(not(target_os = "macos"))]
             let _ = app;
             Ok(())
@@ -149,7 +161,7 @@ pub fn run() {
             secure_config::load_model_profiles,
             secure_config::select_model_profile,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("无法初始化 ProseMap 桌面端");
 
     app.run(handle_run_event);

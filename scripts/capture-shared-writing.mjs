@@ -52,21 +52,22 @@ try {
     const invitation = await author.getByRole('textbox', { name: 'Edit invitation', exact: true }).inputValue();
     await author.getByRole('button', { name: 'Close', exact: true }).click();
     await guest.goto(invitation);
+    await guest.getByLabel('Display name (optional)').fill(en ? 'Mira' : '林舟');
     await guest.getByRole('checkbox', { name: /HTTP sends the document/ }).check();
     await guest.getByRole('button', { name: 'Join session', exact: true }).click();
     await expect(author.getByText('2 online', { exact: true })).toBeVisible();
     if (!en) await author.locator('.shared-workspace').getByLabel('Interface language').selectOption(locale);
 
-    const original = en ? 'Turn a rough release note into a plan the whole team can follow.' : '把一份粗略的发布笔记，写成团队都能读懂的行动计划。';
-    const first = en ? 'Before we publish, check the draft' : '发布前，一起校对初稿';
-    const second = en ? ' and review the diagram together.' : '，再核对流程图。';
+    const original = en ? 'Tidewatch tells harbour crews when the water is deep enough to sail.' : '水深足够出航时，“潮汐提醒”会通知港口的船员。';
+    const first = en ? 'Before we launch, check the wording of every alert' : '上线之前，先核对每一条提醒的文案';
+    const second = en ? ' and ask one more ferry crew to test it.' : '，再请一组渡轮船员来测试。';
     await selectPhrase(author, original);
     await author.keyboard.insertText(first);
     await expect(guest.locator('.shared-workspace .markdown-body')).toContainText(first);
     await selectPhrase(guest, first, false);
     await guest.keyboard.insertText(second);
     await expect(author.locator('.shared-workspace .markdown-body')).toContainText(first + second);
-    await selectPhrase(guest, en ? 'review the diagram' : '核对流程图');
+    await selectPhrase(guest, en ? 'one more ferry crew' : '一组渡轮船员');
     await expect(author.locator('.cm-ySelectionCaret').first()).toBeVisible();
     await expect(author.locator('.shared-workspace .mermaid-svg svg g.node').first()).toBeVisible();
     await expect(author.getByText(en ? 'Saved to server' : '已保存到服务器', { exact: true })).toBeVisible();
@@ -81,9 +82,15 @@ try {
       bar = await author.locator('.shared-subbar').boundingBox();
       assert.ok(bar);
     }
+    // Pointing at the guest's cursor shows whose it is.
+    await author.locator('.cm-ySelectionCaret').first().hover();
+    await expect(author.locator('.cm-ySelectionInfo').first()).toHaveCSS('opacity', '1');
+    await author.waitForTimeout(400);
     // Include the live participant count, cursor, source and preview. Exclude the connection header.
     await author.screenshot({ path: join(output, 'shared-writing-' + locale + '.png'),
       clip: { x: 0, y: Math.floor(bar.y), width: 1000, height: 640 }, animations: 'disabled' });
+    await author.screenshot({ path: join(output, 'shared-writing-phone-' + locale + '.png'),
+      clip: { x: 0, y: Math.floor(bar.y), width: 480, height: 450 }, animations: 'disabled' });
     await Promise.all([author.context().close(), guest.context().close()]);
   }
 } finally {

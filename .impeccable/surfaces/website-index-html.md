@@ -2,7 +2,7 @@
 version: 1
 slug: "website-index-html"
 primary_target: "website/index.html"
-related_targets: ["website/zh/index.html","website/assets/site.css","website/assets/folio.css","website/assets/site.js"]
+related_targets: ["website/zh/index.html","website/assets/site.css","website/assets/site.js","scripts/draw-charts.mjs"]
 ---
 
 # GitHub Pages product introduction
@@ -10,40 +10,44 @@ related_targets: ["website/zh/index.html","website/assets/site.css","website/ass
 ## Scope
 
 Mode: Persuade. A bilingual introduction for developers and technical writers
-(inferred audience), with accurate downloads and screenshots of the current UI.
-The requested destination is GitHub Pages. Keep the application's visual identity.
+(inferred audience), with accurate downloads and pictures of the current app.
+Hosted on GitHub Pages. Redesigned on 2026-12-23 to look better and more premium.
 
 ## Direction contract
 
-THESIS: One local Markdown document moves between writing, diagramming, questions
-and reviewed edits. The same example connects every demonstration.
+THESIS: The app is called Chart inside, and its icon is chart blue, white and brass.
+The page is a real nautical chart with the real app lying on it.
 
-OWN-WORLD: Inherit the application's ink, white, neutral panels and restrained
-blue. Use its system type and P mark. Large editorial headings carry the
-introduction; actual product captures provide the visual proof.
+OWN-WORLD: The colours of a printed chart, each with one meaning. Blue `#0a6388` is
+water and the product, buff `#fbf2d8` is land and diagrams, white is paper, and magenta
+`#a0206b` belongs to AI, as in the app. Ink `#0f2733` for text and main buttons, brass
+`#f3cf6a` only for the plotted course and the mark on the visitor's own system. Bands
+run the full width; the header is the paper margin and the graduated border frames the
+water. Hanken Grotesk for all Latin text, the system's own typeface for Chinese.
 
-STORY: Understand the workspace, see two authors edit the same paragraph,
-inspect four local writing views, download the example,
-learn what stays local, then choose an available desktop package.
+STORY: See the whole app, learn how writing works, how diagrams are drawn and kept,
+how two people share a page, what AI may do, both looks, what stays on the computer,
+then download.
 
-FIRST VIEWPORT: The headline and download action sit beside a layered diagram of
-the fictional release plan. Turning it over reveals the Mermaid source from the
-same downloadable file. The example follows the introduction on phones and its
-views switch immediately under reduced motion. The shared-writing section follows
-the hero with a real two-editor capture. Four keyboard-operable screenshot tabs
-continue the walkthrough with Write, Map, Ask and Refine.
+FIRST VIEWPORT: Headline, one sentence, two buttons and the version on deep water, a
+compass rose and islands beside them, and the app window in split view overlapping the
+lower edge. A plotted course leads from the window to a harbour. The harbour returns at
+a larger scale behind the downloads.
 
-FORM: Product walkthrough, derived from current UI and the requested introduction.
-seed:8668ce656adce1f3. No user-selected compositional comp; code-first is a
-session assumption after the optional workflow question received no answer.
+FORM: Full sections with one large picture each, no tabs and no carousel. The slider
+between the light and the dark look is the only toy, and it moves the page's background
+with the picture. Shapes come from the subject: the route beside the outline, the sheets
+of a chart catalogue, the border scale.
 
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+LIMITS: Words never cross land, pale water or the compass. No tracked capitals, no
+numbered steps, no coloured words, no gradients on text. Motion is one course drawing
+itself, and none with reduced motion.
 
 ## Evidence and constraints
 
 Use synthetic documents and clearly disclose simulated model responses and native
-file operations. The v0.17.0 shared-writing captures use a real temporary service.
-The four local tour views show v0.16.0. State package availability and native
-acceptance according to the release notes.
-All website assets are local. No analytics, signup or model service runs on the site.
-The established application DESIGN.md is preserved; this surface extends it.
+file operations. The shared-writing captures use a real temporary service.
+State package availability and native acceptance according to the release notes.
+All website assets are local. No analytics, signup or model service runs on the site,
+and the page works without JavaScript. The established application DESIGN.md is
+preserved; this surface extends it.

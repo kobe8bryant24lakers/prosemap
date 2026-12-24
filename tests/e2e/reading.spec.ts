@@ -87,25 +87,29 @@ test('sequence labels sit in the middle of their boxes', async ({ page }) => {
   for (const offset of offsets) expect(Math.abs(offset)).toBeLessThanOrEqual(1);
 });
 
-async function fitsBesideTheEditor(page: Page) {
+async function fitsBesideTheEditor(page: Page, diagrams: number) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await showSidebar(page);
-  await expect(drawing(page)).toBeVisible();
-  await expect.poll(() => smallestDiagramLabel(page)).toBeGreaterThanOrEqual(10);
-  const [stage, picture] = [(await card(page).locator('.mermaid-canvas').boundingBox())!, (await drawing(page).boundingBox())!];
-  expect(picture.x).toBeGreaterThanOrEqual(stage.x - 1);
-  expect(picture.x + picture.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
+  await expect(drawing(page)).toHaveCount(diagrams);
+  for (let index = 0; index < diagrams; index++) {
+    const picture = drawing(page).nth(index);
+    await expect(picture).toBeVisible();
+    await expect.poll(() => smallestDiagramLabel(page, picture)).toBeGreaterThanOrEqual(10);
+    const [stage, drawn] = [(await card(page).nth(index).locator('.mermaid-canvas').boundingBox())!, (await picture.boundingBox())!];
+    expect(drawn.x).toBeGreaterThanOrEqual(stage.x - 1);
+    expect(drawn.x + drawn.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
+  }
   await expect(card(page).locator('.diagram-hint')).toHaveCount(0);
 }
 for (const locale of ['en', 'zh-CN']) {
-  test(`the sample plan's diagram fits beside the editor (${locale})`, async ({ page }) => {
+  test(`both diagrams of the sample plan fit beside the editor (${locale})`, async ({ page }) => {
     await launchDocument(page, readFileSync(new URL(`../../website/assets/launch-plan${locale === 'en' ? '' : '.zh-CN'}.md`, import.meta.url), 'utf8'));
-    await fitsBesideTheEditor(page);
+    await fitsBesideTheEditor(page, 2);
   });
   test(`so does the welcome document's (${locale})`, async ({ page }) => {
     await page.addInitScript(locale => localStorage.setItem('prosemap.locale', locale), locale);
     await page.goto('/');
-    await fitsBesideTheEditor(page);
+    await fitsBesideTheEditor(page, 1);
   });
 }
 

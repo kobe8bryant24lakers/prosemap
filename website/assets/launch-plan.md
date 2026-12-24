@@ -1,42 +1,56 @@
-# A small idea, ready to ship
+# Tidewatch 1.0
 
-> Synthetic example project for the ProseMap product tour.
+> A made-up project for the ProseMap product tour.
 
-Turn a rough release note into a plan the whole team can follow.
+Tidewatch tells harbour crews when the water is deep enough to sail.
 
-## From draft to decision
+## How an alert reaches the crew
 
 ```mermaid
 flowchart LR
-  idea[Capture the idea] --> draft[Write a draft]
-  draft --> review{Ready to share?}
-  review -->|Refine| draft
-  review -->|Yes| publish[Publish the plan]
+  gauge([Tide gauge]) --> check{Deep enough?}
+  weather([Weather feed]) --> check
+  check -->|Yes| alert[Alert the crew]
+  check -->|Not yet| wait[Wait 10 minutes]
+  alert --> log[(Harbour log)]
 ```
 
-## The plan
+## Before launch
 
-- [x] Write the first draft
-- [x] Map the review process
-- [ ] Review the changes together
-- [ ] Publish the approved document
+- [x] Read the tide gauge every minute
+- [x] Test the alert with two crews
+- [ ] Write the night shift guide
+- [ ] Switch on live alerts
 
-## What matters
+## Who gets which alert
 
-| Decision | Working agreement |
-| --- | --- |
-| Source of truth | One Markdown document |
-| Review | Compare changes before accepting |
-| Diagrams | Keep editable Mermaid source |
-| Files | Keep the document in our project folder |
+| Crew | How early | How |
+| --- | --- | --- |
+| Pilot boats | 30 minutes | Radio |
+| Ferries | 60 minutes | Phone |
+| Harbour office | At every change | Wall screen |
 
-## A clearer next step
+## What the alert says
 
-We should make the document easier to understand and then share it with the team so everyone knows what to do next.
+We should make the alert easier to understand and then send it to all of the crews, so that everyone knows what they have to do when it arrives.
 
-## Release checklist
+## One alert, step by step
 
-1. Confirm the scope with the reviewer.
-2. Check the diagram against the written plan.
-3. Accept only the changes we want to keep.
-4. Save the Markdown file beside the project.
+```mermaid
+sequenceDiagram
+  participant G as Tide gauge
+  participant T as Tidewatch
+  participant C as Ferry crew
+  G->>T: Water level 4.2 m
+  T->>T: Compare with the ship
+  T-->>C: Clear to sail at 14:20
+  C->>T: Confirmed
+```
+
+## Launch week
+
+During the first week it would be good if we could keep the old phone calls running at the same time, just in case something goes wrong.
+
+1. Monday: run beside the phone calls.
+2. Wednesday: ask every crew what was unclear.
+3. Friday: decide whether to switch over.

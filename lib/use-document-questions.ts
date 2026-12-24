@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { streamAi } from './ai-client';
 import { appendAiContext, type AiContextDocument } from './ai-context';
+import { liftImagesForAi } from './ai-image-data';
 import type { AiConversationTurn } from './ai-conversation';
 import type { ModelConfig } from './editor';
 import { t, uiMessage } from './i18n';
@@ -51,6 +52,7 @@ export function useDocumentQuestions() {
     question = question.trim();
     if (!question || active.current) return;
     const exchange: Exchange = { question, text: '', phase: 'answering' };
+    source = liftImagesForAi(source).text;
     if (!source.trim() || source.length > 100_000) {
       const message = !source.trim() ? t('请先写入正文或选择有文字的范围。') : t('内容超过 10 万字符，请选择一段文字后提问。');
       setPending({ ...exchange, phase: 'error', message });

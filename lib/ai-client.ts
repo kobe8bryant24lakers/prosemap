@@ -1,5 +1,6 @@
 import type { ProviderKind } from './editor';
 import type { AiConversationMessage } from './ai-conversation';
+import { aiInputWithoutImageData } from './ai-image-data.ts';
 
 export type AiStreamInput = {
   provider: ProviderKind;
@@ -105,5 +106,5 @@ export async function streamAi(
   const handlers = typeof onDeltaOrHandlers === 'function'
     ? { onContentDelta: onDeltaOrHandlers }
     : onDeltaOrHandlers;
-  return streamFromDesktop(input, handlers, signal);
+  return streamFromDesktop(aiInputWithoutImageData(input), handlers, signal);
 }

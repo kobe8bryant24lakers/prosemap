@@ -212,6 +212,9 @@ async function hoverCursor(page, name) {
   await caret.hover();
   await expect(label).toHaveText(name);
   await expect(label).toHaveCSS('opacity', '1');
+  // The editor's library sets it in small serif letters; it belongs to the app and has to be readable.
+  await expect(label).toHaveCSS('font-family', await page.evaluate(() => getComputedStyle(document.body).fontFamily));
+  await expect(label).toHaveCSS('font-size', '12px');
 }
 async function insertAtParagraph(page, value) {
   // Place both carets through the actual view and type through normal editor input.
@@ -676,6 +679,18 @@ test('shared AI confirms the excerpt and guards proposals against concurrent cha
   await writer.evaluate(() => window.modelFixture.release());
   await expect(dialog.getByRole('alert')).toContainText('Synthetic model failure');
   assert.equal(await source(reader), beforeFailure);
+  // An embedded image stays in the document, but its data does not go to the model.
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  const png = 'data:image/png;base64,' + readFileSync('tests/fixtures/assets/中文 图标.png', 'base64');
+  await content(owner).locator('.cm-line').nth(2).click(); await owner.keyboard.press('Home'); await owner.keyboard.press('Shift+End');
+  await owner.keyboard.insertText(`Pictured words ![Figure](${png}) end.`);
+  await expect.poll(() => source(writer)).toContain(png);
+  dialog = await openTarget(); await run('Pictured words', 'Fewer words');
+  const asked = await writer.evaluate(() => window.modelFixture.requests.at(-1));
+  assert.ok(!asked.includes('base64,')); assert.match(asked, /!\[Figure\]\(embedded-image-[\da-f]{8}-1KB\.png\) end\./);
+  await writer.evaluate(() => window.modelFixture.release());
+  await dialog.getByRole('button', { name: 'Apply to document' }).click();
+  await expect.poll(() => source(reader)).toContain(`Fewer words ![Figure](${png}) end.`);
   assert.ok(frames.some(frame => JSON.parse(frame).type === 'replace-range'));
   assert.ok(frames.every(frame => !frame.includes('synthetic-model-only') && !frame.includes('Synthetic revision instruction')));
 });

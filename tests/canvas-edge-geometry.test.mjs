@@ -31,6 +31,27 @@ test('Dagre routes retain quadratic corners and route label positions', () => {
   assert.equal(result.get('ab2').label.y, 136);
 });
 
+test('arrows touch the outline of a decision and of a circle, not the box around them', () => {
+  const nodes = [{ id: 'in', shape: 'rectangle' }, { id: 'ask', shape: 'decision' }, { id: 'round', shape: 'circle' }].map(node => ({ ...node, label: node.id }));
+  const edges = [{ id: 'ask', from: 'in', to: 'ask' }, { id: 'round', from: 'ask', to: 'round' }, { id: 'again', from: 'ask', to: 'ask' }];
+  // The decision's box is 112 by 92, its diamond 96 from corner to corner; the circle is 92 wide.
+  const placed = { in: { x: 0, y: 0 }, ask: { x: 344, y: 190 }, round: { x: 654, y: 390 } }, decision = { x: 400, y: 236 }, circle = { x: 700, y: 436 };
+  const diamond = p => Math.abs(p.x - decision.x) + Math.abs(p.y - decision.y), radius = p => Math.hypot(p.x - circle.x, p.y - circle.y);
+  const ends = path => { const n = path.match(/-?[\d.]+/g).map(Number); return [{ x: n[0], y: n[1] }, { x: n.at(-2), y: n.at(-1) }]; };
+  // The first set is what the automatic layout gives, ending at the box; the second follows a node moved by hand.
+  const routes = {
+    ask: { points: [{ x: 176, y: 72 }, { x: 260, y: 157 }, { x: 344, y: 203.7 }], label: { x: 260, y: 157 } },
+    round: { points: [{ x: 456, y: 273.3 }, { x: 555, y: 339.3 }, { x: 654, y: 405.3 }], label: { x: 555, y: 339.3 } },
+  };
+  for (const [way, given] of [['laid out', routes], ['moved by hand', {}]]) {
+    const result = canvasEdgeGeometries({ ...graph, nodes, edges }, placed, given, 800);
+    const [, intoDecision] = ends(result.get('ask').path), [outOfDecision, intoCircle] = ends(result.get('round').path);
+    for (const point of [intoDecision, outOfDecision, ...ends(result.get('again').path)]) assert.ok(diamond(point) > 44 && diamond(point) <= 48, `${way}: ${diamond(point).toFixed(1)} from the middle of the diamond`);
+    assert.ok(Math.abs(radius(intoCircle) - 46) < .6, `${way}: ${radius(intoCircle).toFixed(1)} from the middle of the circle`);
+    if (given === routes) assert.deepEqual([result.get('ask').label, result.get('round').label], [routes.ask.label, routes.round.label]);
+  }
+});
+
 test('sequence rows follow the tallest participant and preserve self-message geometry', () => {
   const sequence = { ...graph, kind: 'sequence' };
   const placed = { A: { x: 100, y: 58 }, B: { x: 500, y: 58 }, C: { x: 100, y: 120 } };

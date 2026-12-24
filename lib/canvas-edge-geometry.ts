@@ -1,4 +1,4 @@
-import type { MermaidFlowGraph } from './mermaid-workbench.ts';
+import type { MermaidFlowGraph, MermaidFlowNode } from './mermaid-workbench.ts';
 import {
   mermaidCanvasNodeSize,
   type MermaidCanvasEdgeRoute,
@@ -7,6 +7,17 @@ import {
 } from './mermaid-canvas-layout.ts';
 
 export type CanvasEdgeGeometry = { path: string; label: MermaidCanvasPoint };
+
+/** From the middle of a decision to its corners. Slightly less than drawn, so that an arrow's tip meets the border. */
+const DIAMOND_REACH = 46.5;
+
+/** Layouts end an arrow at the box around a node. A diamond or a circle only touches that box, so carry on towards its middle until the outline. */
+function onOutline(point: MermaidCanvasPoint, node: MermaidFlowNode, kind: MermaidFlowGraph['kind'], center: MermaidCanvasPoint, size: { width: number; height: number }): MermaidCanvasPoint {
+  const dx = point.x - center.x, dy = point.y - center.y;
+  const beyond = node.shape === 'decision' ? (Math.abs(dx) + Math.abs(dy)) / DIAMOND_REACH
+    : node.shape === 'circle' && kind !== 'mindmap' ? Math.hypot(dx / (size.width / 2), dy / (size.height / 2)) : 1;
+  return beyond > 1 ? { x: center.x + dx / beyond, y: center.y + dy / beyond } : point;
+}
 
 function routePath(points: MermaidCanvasPoint[]) {
   if (!points.length) return '';
@@ -35,6 +46,7 @@ export function canvasEdgeGeometries(
     const position = positions[node.id];
     const size = mermaidCanvasNodeSize(node, graph.kind);
     return [node.id, position ? {
+      node,
       position,
       size,
       center: { x: position.x + size.width / 2, y: position.y + size.height / 2 },
@@ -88,14 +100,22 @@ export function canvasEdgeGeometries(
       }];
     }
     const routed = routes[edge.id];
-    if (routed?.points.length) return [edge.id, { path: routePath(routed.points), label: routed.label }];
+    const leaves = (point: MermaidCanvasPoint) => onOutline(point, from.node, graph.kind, fromCenter, fromSize);
+    const arrives = (point: MermaidCanvasPoint) => onOutline(point, to.node, graph.kind, toCenter, toSize);
+    if (routed?.points.length) {
+      const points = [...routed.points];
+      points[0] = leaves(points[0]);
+      if (points.length > 1) points[points.length - 1] = arrives(points[points.length - 1]);
+      return [edge.id, { path: routePath(points), label: routed.label }];
+    }
     if (edge.from === edge.to) {
       const loopWidth = Math.max(70, fromSize.width * 0.48);
       const loopHeight = Math.max(62, fromSize.height * 0.9);
       const startX = fromPosition.x + fromSize.width * 0.72;
       const startY = fromPosition.y;
+      const start = leaves({ x: startX, y: startY }), end = arrives({ x: startX, y: startY + 4 });
       return [edge.id, {
-        path: `M ${startX} ${startY} C ${startX + loopWidth} ${startY - loopHeight}, ${startX + loopWidth} ${startY + loopHeight}, ${startX} ${startY + 4}`,
+        path: `M ${start.x} ${start.y} C ${startX + loopWidth} ${startY - loopHeight}, ${startX + loopWidth} ${startY + loopHeight}, ${end.x} ${end.y}`,
         label: { x: startX + loopWidth * 0.78, y: startY - 12 },
       }];
     }
@@ -103,8 +123,8 @@ export function canvasEdgeGeometries(
     const dy = toCenter.y - fromCenter.y;
     const fromFactor = 1 / Math.max(Math.abs(dx) / (fromSize.width / 2), Math.abs(dy) / (fromSize.height / 2), 1);
     const toFactor = 1 / Math.max(Math.abs(dx) / (toSize.width / 2), Math.abs(dy) / (toSize.height / 2), 1);
-    const start = { x: fromCenter.x + dx * fromFactor, y: fromCenter.y + dy * fromFactor };
-    const end = { x: toCenter.x - dx * toFactor, y: toCenter.y - dy * toFactor };
+    const start = leaves({ x: fromCenter.x + dx * fromFactor, y: fromCenter.y + dy * fromFactor });
+    const end = arrives({ x: toCenter.x - dx * toFactor, y: toCenter.y - dy * toFactor });
     const parallelOffset = offsets.get(edge.id) ?? 0;
     const horizontal = Math.abs(dx) >= Math.abs(dy);
     return [edge.id, {

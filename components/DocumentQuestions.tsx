@@ -1,6 +1,7 @@
 import { CornerDownLeft, ListChecks, Square } from 'lucide-react';
 import { memo, useLayoutEffect, useRef, type ComponentProps } from 'react';
 import ReactMarkdown from 'react-markdown';
+import { shortenImageData } from '@/lib/embedded-images';
 import remarkGfm from 'remark-gfm';
 import { t } from '@/lib/i18n';
 import { labelWithShortcut } from '@/lib/shortcuts';
@@ -20,7 +21,7 @@ type Props = {
 
 const markdownElements = ['p', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'code', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'br'];
 const Answer = memo(function Answer({ text }: { text: string }) {
-  return <div className="question-answer"><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml allowedElements={markdownElements} unwrapDisallowed>{text}</ReactMarkdown></div>;
+  return <div className="question-answer"><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml allowedElements={markdownElements} unwrapDisallowed>{shortenImageData(text)}</ReactMarkdown></div>;
 });
 
 export default function DocumentQuestions({ questions, configured, selected, composer, onAsk }: Props) {

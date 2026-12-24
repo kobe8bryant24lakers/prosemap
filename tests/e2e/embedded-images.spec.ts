@@ -177,28 +177,89 @@ test('Find and Replace all leave image data alone', async ({ page }) => {
   await expect(bar.locator('.find-count')).toHaveText('共 1 处');
 });
 
-test('an AI suggestion shows the label while it arrives, in the comparison and in the conversation', async ({ page }) => {
-  const source = `Synthetic words ![Figure](${large}) after.\n`;
-  await launchDocument(page, source, 'synthetic.md', 'ready', 'memory');
-  await page.evaluate(response => {
-    const w = window as any, invoke = w.__TAURI_INTERNALS__.invoke;
+// Alone it is longer than the 100,000 characters that one AI request may have.
+const huge = embed('image/png', Buffer.concat([icon, Buffer.alloc(120 * 1024 - icon.length, 'Synthetic pixels')]));
+
+/** A model that answers with the text it was sent, changed by `answer`. What was sent stays in __requests. */
+async function connectEcho(page: Page, answer: (sent: string) => string) {
+  await page.evaluate(answer => {
+    const w = window as any, invoke = w.__TAURI_INTERNALS__.invoke, change = (0, eval)(`(${answer})`);
+    w.__requests = [];
     w.__TAURI_INTERNALS__.invoke = async (command: string, args: any = {}) => {
       if (command !== 'stream_ai') return invoke(command, args);
-      args.onEvent.onmessage({ type: 'delta', text: response });
+      w.__requests.push(args.request);
+      args.onEvent.onmessage({ type: 'delta', text: change(args.request.prompt.split('待处理 Markdown：\n')[1] ?? '') });
       await new Promise<void>(resolve => { w.__finish = resolve; });
       args.onEvent.onmessage({ type: 'done' });
     };
-  }, source.replace('words', 'sentences'));
+  }, answer.toString());
   await connectModel(page);
+}
+const finish = async (page: Page) => { await expect.poll(() => page.evaluate(() => typeof (window as any).__finish)).toBe('function'); await page.evaluate(() => (window as any).__finish()); };
+async function expectNoImageData(page: Page, name: RegExp | string = /embedded-image-[\da-f]{8}-120KB\.png/) {
+  const request = await page.evaluate(() => JSON.stringify((window as any).__requests.at(-1)));
+  expect(request).not.toContain('base64,');
+  expect(request).toMatch(name);
+  expect(request.length).toBeLessThan(6000);
+}
+
+test('an AI suggestion is made without image data and still has the image, shown in short everywhere', async ({ page }) => {
+  const source = `Synthetic words ![Figure](${huge}) after.\n`;
+  await launchDocument(page, source, 'synthetic.md', 'ready', 'memory');
+  await connectEcho(page, sent => sent.replace('words', 'sentences'));
   await chooseAction(page, 'polish');
   await page.getByRole('button', { name: '生成建议', exact: true }).click();
-  await expect(page.locator('.proposal-draft')).toHaveText('Synthetic sentences ![Figure](base64 PNG · 60 KB) after.');
-  await page.evaluate(() => (window as any).__finish());
-  await expect(page.locator('.review-version .diff-line')).toHaveText(['Synthetic words ![Figure](base64 PNG · 60 KB) after.', 'Synthetic sentences ![Figure](base64 PNG · 60 KB) after.']);
+  await expect(page.locator('.proposal-draft')).toHaveText('Synthetic sentences ![Figure](base64 PNG · 120 KB) after.');
+  await expectNoImageData(page);
+  await finish(page);
+  await expect(page.locator('.review-version .diff-line')).toHaveText(['Synthetic words ![Figure](base64 PNG · 120 KB) after.', 'Synthetic sentences ![Figure](base64 PNG · 120 KB) after.']);
   await page.getByRole('button', { name: '全文对照', exact: true }).click();
   await expect(page.locator('.review-source')).not.toContainText('U3ludGhldGlj');
   await page.getByRole('button', { name: '接受并替换', exact: true }).click();
   expect(await editorSource(page)).toBe(source.replace('words', 'sentences'));
   await openAssistant(page);
-  await expect(page.locator('.ai-conversation-turns pre')).toHaveText('Synthetic sentences ![Figure](base64 PNG · 60 KB) after.');
+  await expect(page.locator('.ai-conversation-turns pre')).toHaveText('Synthetic sentences ![Figure](base64 PNG · 120 KB) after.');
+  // The next request brings the last suggestion along as history, without its data too.
+  await page.getByRole('button', { name: '生成建议', exact: true }).click();
+  await expect(page.locator('.proposal-draft')).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__requests.at(-1).history.length)).toBe(2);
+  await expectNoImageData(page);
+});
+
+test('a typed request changes the line of an image and keeps the image', async ({ page }) => {
+  const source = `# Synthetic\n\nSome words ![Figure](${huge}) after.\n\nThe end.\n`;
+  await launchDocument(page, source, 'synthetic.md', 'ready', 'memory');
+  await connectEcho(page, sent => { const line = sent.split('\n')[2]; return JSON.stringify({ edits: [{ oldText: line, newText: line.replace('Some', 'Fewer') }] }); });
+  await chooseAction(page, 'custom');
+  await page.getByLabel('告诉 AI 你的要求', { exact: true }).fill('Say fewer');
+  await page.getByRole('button', { name: '生成建议', exact: true }).click();
+  await finish(page);
+  await expectNoImageData(page);
+  await page.getByRole('button', { name: '接受并替换', exact: true }).click();
+  expect(await editorSource(page)).toBe(source.replace('Some', 'Fewer'));
+});
+
+test('a suggestion that damages the name of an image is refused', async ({ page }) => {
+  const source = `Synthetic words ![Figure](${huge}) after.\n`;
+  await launchDocument(page, source, 'synthetic.md', 'ready', 'memory');
+  await connectEcho(page, sent => sent.replace('words', 'sentences').replace(/-120KB/, ''));
+  await chooseAction(page, 'polish');
+  await page.getByRole('button', { name: '生成建议', exact: true }).click();
+  await finish(page);
+  await expect(page.locator('.diff-error')).toHaveText('AI 改动了内嵌图片的名称，无法放回图片。请重新生成；原文未改动。');
+  await expect(page.getByRole('button', { name: '接受并替换', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: '拒绝', exact: true }).click();
+  expect(await editorSource(page)).toBe(source);
+});
+
+test('a question about a document with a large image is answered without sending the image', async ({ page }) => {
+  await launchDocument(page, `Synthetic words ![Figure](${huge}) after.\n`, 'synthetic.md', 'ready', 'memory');
+  await connectEcho(page, () => 'See ![Figure](embedded-image-00000000-120KB.png).');
+  await openAssistant(page);
+  await page.getByRole('button', { name: '文档问答', exact: true }).click();
+  await page.locator('#document-question').fill('What is this?');
+  await page.locator('#document-question').press(`${mod}+Enter`);
+  await finish(page);
+  await expectNoImageData(page);
+  await expect(page.locator('.question-answer')).not.toContainText('embedded-image');
 });

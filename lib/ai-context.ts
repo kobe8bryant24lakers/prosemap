@@ -1,3 +1,5 @@
+import { liftImagesForAi } from './ai-image-data.ts';
+
 export const MAX_AI_CONTEXT_FILES = 12;
 export const MAX_AI_CONTEXT_CHARACTERS = 80_000;
 
@@ -34,7 +36,7 @@ export function createAiContextBlock(
   documents: AiContextDocument[],
   maxCharacters = MAX_AI_CONTEXT_CHARACTERS,
 ): AiContextSummary {
-  const selected = documents.slice(0, MAX_AI_CONTEXT_FILES);
+  const selected = documents.slice(0, MAX_AI_CONTEXT_FILES).map(document => ({ ...document, content: liftImagesForAi(document.content).text }));
   const totalCharacters = selected.reduce((total, document) => total + document.content.length, 0);
   let remaining = Math.max(0, maxCharacters);
   let includedCharacters = 0;

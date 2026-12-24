@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { streamAi } from '@/lib/ai-client';
 import { createAiPrompts } from '@/lib/ai-writing-prompts';
 import { applyTextEdits } from '@/lib/ai-text-edits';
+import { liftImagesForAi } from '@/lib/ai-image-data';
 import { buildProposalReview } from '@/lib/proposal-review';
 import { useModalFocus } from '@/lib/use-modal-focus';
 import { shortenImageData } from '@/lib/embedded-images';
@@ -21,6 +22,7 @@ export default function SharedAiEditor({ session, target, config, close, setting
   const [action, setAction] = useState<Action>('custom'), [instruction, setInstruction] = useState('');
   const [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [result, setResult] = useState<string>();
   const controller = useRef<AbortController | null>(null);
+  const images = useMemo(() => liftImagesForAi(target.original), [target]);
   const dialog = useModalFocus(close);
   useEffect(() => () => controller.current?.abort(), []);
   const review = useMemo(() => result !== undefined && action !== 'ask' ? buildProposalReview(target.original, result, 1) : null, [target, result, action]);
@@ -29,13 +31,13 @@ export default function SharedAiEditor({ session, target, config, close, setting
     const request = new AbortController(); controller.current = request;
     try {
       const prompt = action === 'ask'
-        ? { system: 'Answer the question in the language of the user using only the supplied Markdown excerpt.', prompt: instruction + '\n\n' + target.original }
-        : createAiPrompts(action, target.original, instruction, true, []);
+        ? { system: 'Answer the question in the language of the user using only the supplied Markdown excerpt.', prompt: instruction + '\n\n' + images.text }
+        : createAiPrompts(action, images.text, instruction, true, []);
       let content = '';
       await streamAi({ ...config, ...prompt, temperature: action === 'continue' ? 0.65 : 0.3, maxTokens: 4096 }, part => { content += part; }, request.signal);
       if (request.signal.aborted) return;
       if (!content.trim()) throw new Error(t('模型返回了空内容'));
-      setResult(action === 'custom' ? applyTextEdits(target.original, content) : content);
+      setResult(action === 'ask' ? shortenImageData(content) : images.restore(action === 'custom' ? applyTextEdits(images.text, content) : content));
     } catch (e) { if (!request.signal.aborted) setError(uiMessage(e instanceof Error ? e.message : String(e))); }
     finally { if (!request.signal.aborted) setBusy(false); }
   }
@@ -50,13 +52,13 @@ export default function SharedAiEditor({ session, target, config, close, setting
     <header><h2 id="shared-ai-title">{t('AI 改写')}</h2><button className="icon-button" aria-label={t('关闭')} onClick={close}><X size={17}/></button></header>
     <div className="collab-fields"><label>{t('处理方式')}<select value={action} disabled={busy} onChange={e => { setAction(e.target.value as Action); setResult(undefined); }}>
       {Object.entries(actions).map(([id, name]) => <option key={id} value={id}>{t(name)}</option>)}</select></label>
-      <details><summary>{t('将发送的选区或段落')} · {target.original.length}</summary><pre className="shared-ai-source">{shortenImageData(target.original)}</pre></details>
+      <details><summary>{t('将发送的选区或段落')} · {images.text.length}</summary><pre className="shared-ai-source">{shortenImageData(target.original)}</pre></details>
       <label>{t('指令或问题')}<textarea value={instruction} disabled={busy} onChange={e => { setInstruction(e.target.value); setResult(undefined); }}/></label>
       {!native ? <p>{t('模型调用只能在 ProseMap 桌面应用中使用')}</p> : !config.model || !config.apiKey ? <button className="header-button" onClick={settings}>{t('模型设置')}</button> : <small>{config.model} · {config.baseUrl}</small>}
       {error && <p role="alert" className="collab-error">{uiMessage(error)}</p>}
       {review && <ProposalComparison review={review}/>}
       {result !== undefined && action === 'ask' && <p className="shared-ai-source">{result}</p>}
-    </div><footer><button className="header-button is-ai" disabled={!native || !config.model || !config.apiKey || busy || !target.original.trim() || target.original.length > 100000 || ((action === 'custom' || action === 'ask') && !instruction.trim())}
+    </div><footer><button className="header-button is-ai" disabled={!native || !config.model || !config.apiKey || busy || !target.original.trim() || images.text.length > 100000 || ((action === 'custom' || action === 'ask') && !instruction.trim())}
       onClick={() => setConfirm(true)}>{busy ? t('处理中…') : t('生成建议')}</button>
       {review && <button className="header-primary" disabled={busy || session.state.role === 'read'} onClick={() => void apply()}>{t('应用到文档')}</button>}</footer>
   </section>{confirm && <ConfirmDialog title={t('发送到当前模型？')} message={t('将指令及所示的选区或段落发送给 {0}（{1}）。', config.model, config.baseUrl)}

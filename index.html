@@ -5,142 +5,173 @@
  <meta name="viewport" content="width=device-width, initial-scale=1">
  <meta name="theme-color" content="#ffffff">
  <title>ProseMap — Write the thought. See the whole picture.</title>
- <meta name="description" content="A local-first Markdown and Mermaid desktop editor. Write in focus, draw editable diagrams, ask your document questions, and review every AI edit.">
+ <meta name="description" content="A desktop editor for Markdown and Mermaid. Write beside a live preview, edit diagrams on a canvas, share a draft, and review every AI suggestion. Your files stay in your folder.">
  <meta property="og:type" content="website">
  <meta property="og:title" content="ProseMap — Write the thought. See the whole picture.">
- <meta property="og:description" content="A local-first Markdown and Mermaid desktop editor. Write in focus, draw editable diagrams, ask your document questions, and review every AI edit.">
+ <meta property="og:description" content="A desktop editor for Markdown and Mermaid. Write beside a live preview, edit diagrams on a canvas, share a draft, and review every AI suggestion. Your files stay in your folder.">
  <meta property="og:url" content="https://kobe8bryant24lakers.github.io/prosemap/">
- <meta property="og:image" content="https://kobe8bryant24lakers.github.io/prosemap/assets/screenshots/workspace-en.webp">
- <meta property="og:image:alt" content="ProseMap v0.22.4: Markdown source beside a live preview of the synthetic launch plan.">
+ <meta property="og:image" content="https://kobe8bryant24lakers.github.io/prosemap/assets/social-en.jpg">
+ <meta property="og:image:width" content="1200">
+ <meta property="og:image:height" content="630">
+ <meta property="og:image:alt" content="ProseMap in split view: a folder and the outline on the left, Markdown source in the middle, and the finished page with a flowchart on the right.">
  <meta name="twitter:card" content="summary_large_image">
  <link rel="canonical" href="https://kobe8bryant24lakers.github.io/prosemap/">
  <link rel="alternate" hreflang="en" href="https://kobe8bryant24lakers.github.io/prosemap/">
  <link rel="alternate" hreflang="zh-CN" href="https://kobe8bryant24lakers.github.io/prosemap/zh/">
  <link rel="alternate" hreflang="x-default" href="https://kobe8bryant24lakers.github.io/prosemap/">
  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+ <link rel="preload" href="assets/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
  <link rel="stylesheet" href="assets/site.css">
- <link rel="stylesheet" href="assets/folio.css">
  <script src="assets/site.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="site-header wrap">
- <a class="brand" href="./" aria-label="ProseMap"><span class="brand-mark" aria-hidden="true">P</span><span>ProseMap</span></a>
- <nav aria-label="Main navigation">
-  <a href="#shared-writing">Write together</a><a href="#explore">Explore</a><a href="#your-files">Your files</a><a href="#download">Download</a>
- </nav>
- <a class="language" href="zh/" lang="zh-CN" hreflang="zh-CN" aria-label="切换到简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#globe"/></svg>中文</a>
+<header>
+ <div class="wrap">
+  <a class="brand" href="./"><img src="assets/favicon.svg" width="34" height="34" alt="">ProseMap</a>
+  <nav aria-label="Main navigation"><a href="#diagrams">Diagrams</a><a href="#shared-writing">Write together</a><a href="#ai">AI</a><a href="#your-files">Your files</a><a href="#download">Download</a></nav>
+  <a class="language" href="zh/" lang="zh-CN" hreflang="zh-CN" aria-label="切换到简体中文">中文</a>
+ </div>
 </header>
 <main id="main">
- <section class="hero wrap" aria-labelledby="hero-title">
-  <div class="hero-copy">
-   <h1 id="hero-title">Write the thought.<br><span>See the whole picture.</span></h1>
-   <p class="hero-intro">A local-first Markdown &amp; Mermaid desktop editor.<br> Write locally, then invite a coauthor into a shared draft.</p>
-   <div class="button-row">
-    <a class="button primary" href="#download"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#download"/></svg>Get ProseMap</a>
-    <a class="button secondary" href="https://github.com/kobe8bryant24lakers/prosemap">View on GitHub<svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#external"/></svg></a>
+ <section class="hero" aria-labelledby="hero-title">
+  <div class="sea"><img src="assets/chart.svg" width="1800" height="1100" alt="" fetchpriority="high"></div>
+  <div class="wrap">
+   <div class="hero-copy">
+    <h1 id="hero-title">Write the thought.<br>See the whole picture.</h1>
+    <p class="lead">ProseMap is a desktop editor for Markdown and Mermaid. Your words and your diagrams stay together in one plain file, on your own computer.</p>
+    <div class="actions"><a class="button light" href="#download">Download ProseMap</a><a class="button outline" href="https://github.com/kobe8bryant24lakers/prosemap">View on GitHub</a></div>
+    <p class="fine">v0.22.5 desktop preview for Mac, Windows and Linux. Free and open source.</p>
    </div>
-   <p class="release-note">v0.22.4 · Desktop preview · MIT licensed</p>
+   <figure>
+    <a class="window" href="assets/screenshots/workspace-en.webp" aria-label="Enlarge picture: ProseMap in split view"><svg class="lights" viewBox="0 0 52 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#ff5f57"/><circle cx="26" cy="6" r="6" fill="#febc2e"/><circle cx="46" cy="6" r="6" fill="#28c840"/></svg><picture><source media="(max-width: 640px)" srcset="assets/screenshots/workspace-phone-en.webp" width="888" height="1220"><img src="assets/screenshots/workspace-en.webp" width="2880" height="1800" alt="ProseMap in split view: a folder and the outline on the left, Markdown source in the middle, and the finished page with a flowchart on the right." fetchpriority="high" decoding="async"></picture></a>
+    <figcaption>The real v0.22.5 interface with a made-up plan. <a href="assets/launch-plan.md" download>Download this example (.md)</a></figcaption>
+   </figure>
   </div>
-  <fieldset class="specimen">
-   <legend class="visually-hidden">View the example release plan as a diagram or as Mermaid source</legend>
-   <a class="example-file" href="assets/launch-plan.md" download aria-label="Download the fictional release plan as a Markdown file">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#file"/></svg><span><small>Fictional example</small><code>launch-plan.md</code></span>
-   </a>
-   <input class="visually-hidden" type="radio" name="example-view" id="view-diagram" aria-controls="folio-diagram" checked>
-   <input class="visually-hidden" type="radio" name="example-view" id="view-source" aria-controls="folio-source">
-   <div class="view-switch">
-    <label for="view-diagram"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#map"/></svg>Diagram</label>
-    <label for="view-source"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#code"/></svg>Source</label>
-   </div>
-   <div class="folio-stage">
-    <div class="folio-shadow" aria-hidden="true"></div>
-    <div class="folio">
-     <div class="source-sheet" aria-hidden="true"></div>
-     <div class="paper-edge" aria-hidden="true"></div>
-     <div class="map-sheet" role="img" id="folio-diagram" aria-label="The example workflow. Capture an idea, write a draft, then review it. Refine the draft or publish the plan.">
-      <span class="sheet-title">From draft to decision</span>
-      <svg class="routes" viewBox="0 0 400 260" preserveAspectRatio="none" aria-hidden="true"><use href="assets/site-symbols.svg#routes"/></svg>
-      <span class="map-tile idea"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#file"/></svg>Idea</span></span>
-      <span class="map-tile draft"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#pen"/></svg>Draft</span></span>
-      <span class="map-tile review"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#fork"/></svg>Review?</span></span>
-      <span class="map-tile publish"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#check"/></svg>Publish</span></span>
-      <span class="branch-yes">Yes</span><span class="branch-refine">Refine</span>
-      <code class="sheet-key">flowchart LR</code>
-     </div>
-     <div class="source-listing" id="folio-source">
-      <div class="listing-title"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#code"/></svg>Mermaid</div>
-      <pre tabindex="0" role="region" aria-label="Mermaid source from the example file"><code><b>flowchart LR</b>
-  idea[Capture the idea] <i>--&gt;</i> draft[Write a draft]
-  draft <i>--&gt;</i> review{Ready to share?}
-  review <i>--&gt;</i>|Refine| draft
-  review <i>--&gt;</i>|Yes| publish[Publish the plan]</code></pre>
-     </div>
-    </div>
-   </div>
-  </fieldset>
  </section>
- <section class="shared-writing wrap" id="shared-writing" aria-labelledby="shared-writing-title">
-  <div class="shared-writing-copy">
-   <h2 id="shared-writing-title">Write the same paragraph together.</h2>
-   <p>See a coauthor’s name at their cursor. Paste a screenshot or attach a file while you write. Everyone in the room can open it from the document, page through a PDF or download the original.</p>
-   <p>Open <strong>Share → Share this document</strong> and choose <strong>Host on this device (LAN)</strong> or <strong>Remote server</strong> in the same window. Guests open an edit or view invitation in their browser or ProseMap. <strong>Export ZIP</strong> saves the Markdown, pasted images and shared files together for offline use.</p>
-   <a class="text-link" href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/docs/guide.md#shared-editing-sessions">Shared writing setup guide</a>
-  </div>
-  <figure>
-   <a class="screenshot-link" href="assets/screenshots/shared-writing-en.webp" aria-label="Enlarge shared writing screenshot"><img src="assets/screenshots/shared-writing-en.webp" width="2000" height="1280" loading="lazy" decoding="async" alt="Two people online in ProseMap. A coauthor has selected words in the release plan, next to its Markdown and Mermaid preview."><span class="enlarge">Enlarge screenshot<svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/site-symbols.svg#external"/></svg></span></a>
-   <figcaption>Two live editors working on the fictional release plan in v0.22.4.</figcaption>
-  </figure>
- </section>
- <section class="tour wrap" id="explore" aria-labelledby="tour-title">
-  <div class="tour-heading"><h2 id="tour-title">One document. More ways to think.</h2><div class="tour-tablist" role="tablist" aria-label="Explore the workspace"><button type="button" role="tab" id="tab-workspace" aria-controls="panel-workspace" aria-selected="true" tabindex="0">Write</button><button type="button" role="tab" id="tab-canvas" aria-controls="panel-canvas" aria-selected="false" tabindex="-1">Map</button><button type="button" role="tab" id="tab-questions" aria-controls="panel-questions" aria-selected="false" tabindex="-1">Ask</button><button type="button" role="tab" id="tab-review" aria-controls="panel-review" aria-selected="false" tabindex="-1">Refine</button></div></div>
-  <figure class="tour-panel" id="panel-workspace" role="tabpanel" aria-labelledby="tab-workspace" tabindex="0">
-  <a class="screenshot-link" href="assets/screenshots/workspace-en.webp" aria-label="Enlarge screenshot: Write"><img src="assets/screenshots/workspace-en.webp" width="2160" height="1350" alt="ProseMap v0.22.4: Markdown source beside a live preview of the synthetic launch plan." fetchpriority="high" decoding="async"><span class="enlarge">Enlarge screenshot<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
-  <figcaption><h3>Keep your train of thought.</h3><p>Write Markdown beside a live preview. Switch to focus mode when all you need is the next sentence.</p></figcaption>
- </figure><figure class="tour-panel" id="panel-canvas" role="tabpanel" aria-labelledby="tab-canvas" tabindex="0">
-  <a class="screenshot-link" href="assets/screenshots/canvas-en.webp" aria-label="Enlarge screenshot: Map"><img src="assets/screenshots/canvas-en.webp" width="2160" height="1350" alt="ProseMap Mermaid canvas with a selected decision node, connections, and the properties panel." loading="lazy" decoding="async"><span class="enlarge">Enlarge screenshot<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
-  <figcaption><h3>Give the idea a shape.</h3><p>Move nodes, connect ideas, and edit properties on the Mermaid canvas. Keep the source right there with you.</p></figcaption>
- </figure><figure class="tour-panel" id="panel-questions" role="tabpanel" aria-labelledby="tab-questions" tabindex="0">
-  <a class="screenshot-link" href="assets/screenshots/questions-en.webp" aria-label="Enlarge screenshot: Ask"><img src="assets/screenshots/questions-en.webp" width="2160" height="1350" alt="ProseMap Document Q&A beside the synthetic launch plan, with an illustrative answer and a follow-up field." loading="lazy" decoding="async"><span class="enlarge">Enlarge screenshot<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
-  <figcaption><h3>Read it. Then ask it.</h3><p>Summarize a long document or ask about a selection. Keep asking follow-up questions as you read.</p></figcaption>
- </figure><figure class="tour-panel" id="panel-review" role="tabpanel" aria-labelledby="tab-review" tabindex="0">
-  <a class="screenshot-link" href="assets/screenshots/review-en.webp" aria-label="Enlarge screenshot: Refine"><img src="assets/screenshots/review-en.webp" width="2160" height="1350" alt="ProseMap Changes view pairing two original passages with synthetic AI suggestions and accept or reject controls." loading="lazy" decoding="async"><span class="enlarge">Enlarge screenshot<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></a>
-  <figcaption><h3>Make every change a choice.</h3><p>See the original and proposed passages together. Accept the complete suggestion, reject it, or keep the conversation going.</p></figcaption>
- </figure>
-  <p class="evidence-note">Actual v0.22.4 frontend. Synthetic example documents and AI replies; desktop file operations are simulated for these captures.</p>
- </section>
- <section class="diagram-section wrap" aria-labelledby="diagram-title">
-  <div class="section-intro"><h2 id="diagram-title">A diagram you can see.<br>A file you can keep.</h2><p>Explain the architecture. Untangle a workflow. Map the next release. Move between the canvas and Mermaid source, then save both words and diagrams in the same Markdown file.</p></div>
-  <div class="source-to-diagram"><div class="source-pane"><h3>Markdown checklist</h3><pre><code>## The plan
 
-- [x] Write the first draft
-- [x] Map the review process
-- [ ] Review the changes together
-- [ ] Publish the approved document</code></pre></div><div class="render-pane"><h3>The flowchart in the same file</h3><img src="assets/diagram-en.svg" width="880" height="176" loading="lazy" alt="An idea becomes a draft, a review decision returns it for refinement or publishes the plan."></div></div>
-  <p class="diagram-types">Flowcharts · Sequence · State · Class · ER · Mind maps · Gantt</p>
-  <div class="sample-download"><a class="button secondary" href="assets/launch-plan.md" download>Download the example .md</a><p>A small, fictional release plan. Open it in ProseMap and make it yours.</p></div>
- </section>
- <section class="ai-section" aria-labelledby="ai-title"><div class="wrap ai-layout">
-  <div class="ai-copy"><h2 id="ai-title">A little AI help.<br>The final say is yours.</h2><p>Get past the blank page, polish a paragraph, or ask for a clearer explanation. ProseMap keeps suggestions reviewable and your next decision close at hand.</p><dl class="capabilities"><div><dt>Bring your model.</dt><dd>Save multiple OpenAI-compatible or Anthropic connections and switch as you work.</dd></div><div><dt>Give it the right context.</dt><dd>Choose up to 12 reference or source files from a local folder. Only selected files become reference context.</dd></div><div><dt>Review before replacing.</dt><dd>Compare changed passages, open the full comparison, then decide whether to apply the suggestion.</dd></div></dl></div>
-  <figure class="edit-proof"><div class="original"><span>Original</span><blockquote>We should make the document easier to understand and then share it with the team so everyone knows what to do next.</blockquote></div><div class="suggested"><span>Suggested</span><blockquote>Clarify the plan. Share it with the team. Give everyone a clear next step.</blockquote></div><figcaption>An illustrative edit from the synthetic example. Your model supplies the suggestions.</figcaption></figure>
- </div></section>
- <section class="files-section wrap" id="your-files" aria-labelledby="files-title">
-  <div><h2 id="files-title">Your work belongs<br>in your folder.</h2><p>Open a Markdown file. Browse a local project. Paste an image and keep it beside your document. The result is ordinary files you can move, version, and open elsewhere.</p><a class="text-link" href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/docs/guide.md#ai-providers">Read the file and AI guide</a></div>
-  <div class="files-detail"><div class="file-tree" aria-label="Example project folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3Z"/></svg><code>my-project/<br><span>├── launch-plan.md</span><br><span>└── images/</span><br><span>　　└── reference.png</span></code></div><ul><li>Local Markdown editing and Mermaid rendering work offline.</li><li>AI sends the chosen scope and reference content to your configured provider.</li><li>Production model credentials use the operating system credential store.</li></ul></div>
- </section>
- <section class="download-section" id="download" aria-labelledby="download-title"><div class="wrap">
-  <div class="download-intro"><h2 id="download-title">Start with one good idea.</h2><p>Start a blank document, open an existing note or try the example above. Your next README, architecture note, or project plan can start here.</p></div>
-  <div class="downloads">
-   <div class="download-row"><div><h3>Windows</h3><p>Windows 10/11 · x64 · unsigned installers</p></div><div class="download-actions"><a class="button download-button" href="https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.4/ProseMap-Windows-x64-v0.22.4-setup.exe">Download .exe</a><a href="https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.4/ProseMap-Windows-x64-v0.22.4.msi">MSI installer</a></div></div>
-   <div class="download-row"><div><h3>Linux</h3><p>Linux · x64 · preview packages</p></div><div class="download-actions"><a class="button download-button" href="https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.4/ProseMap-Linux-x64-v0.22.4.AppImage">Download .AppImage</a><a href="https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.4/ProseMap-Linux-x64-v0.22.4.deb">Debian package</a></div></div>
-   <div class="download-row"><div><h3>macOS</h3><p>Apple Silicon and Intel · unnotarized preview · session-only model keys</p></div><div class="download-actions"><a class="button download-button" href="https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.4/ProseMap-macOS-Preview-universal-v0.22.4.dmg">Download preview .dmg</a><a href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/docs/guide.md#macos">Installation guide</a></div></div>
-   <div class="download-row"><div><h3>Collaboration server v0.20.0</h3><p>Host shared writing on Windows or Linux x64. Includes Node and the browser editor.</p></div><div class="download-actions"><a class="button download-button" href="https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.20.0">Get the server</a><a href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/docs/server/README.md">Server setup</a></div></div>
+ <section class="write wrap" id="explore" aria-labelledby="write-title">
+  <h2 id="write-title">Write in Markdown and see the page as you go.</h2>
+  <div class="facts">
+     <div><h3>Write, Split or Read</h3><p>Work in the source, beside the finished page, or just read. Focus mode hides everything but the text.</p></div>
+     <div><h3>An outline that shows where you are</h3><p>It follows the section you are writing or reading. Click a heading to go there.</p></div>
+     <div><h3>A whole folder, not just one file</h3><p>Open a folder and its Markdown files appear as a tree. Find one by any part of its path.</p></div>
   </div>
-  <div class="download-footnote"><p>This is a preview release. Native desktop acceptance remains incomplete; check the release notes for platform and verification limits.</p><a href="https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.22.4">Desktop release notes & checksums</a></div>
- </div></section>
- <section class="faq-section wrap" aria-labelledby="faq-title"><h2 id="faq-title">A few things worth knowing.</h2><div class="faq-list"><details><summary>Do I need AI to use ProseMap?</summary><p>No. Writing, local files, Markdown preview, and Mermaid rendering work without an AI connection. Connect a model when you want questions, suggestions, or AI diagram drafts.</p></details><details><summary>Is ProseMap free?</summary><p>The project is open source under the MIT License. You bring your own model connection; your model provider may charge for requests, including conversation compression.</p></details><details><summary>What stays local, and what gets sent?</summary><p>Your original files stay on your device. Confirming a share sends the title, a Markdown copy and any attachments you explicitly select to the collaboration server. When you invoke AI, the chosen document scope, selected references, instructions, and relevant conversation are sent to the provider you configured. Selecting a folder does not send the entire repository.</p></details><details><summary>Can I use these files in other tools?</summary><p>Yes. Documents are Markdown, diagrams use Mermaid source, and pasted images are saved with relative links. Canvas positions belong to the editing session; source-based previews use automatic layout.</p></details><details><summary>How mature is this version?</summary><p>It is a preview. Installed from the public download, the Mac app passed an end-to-end check with synthetic documents: files, editing, diagrams, AI requests to a local test service, settings and sharing with two browser guests. The Windows app was opened from its public installer and shared a document. The Linux app and Intel Macs have not been tried. See the release notes for details.</p></details></div></section>
+ </section>
+
+ <section class="diagrams" id="diagrams" aria-labelledby="diagram-title">
+  <div class="wrap">
+   <div class="heading"><h2 id="diagram-title">A diagram you can see.<br>A file you can keep.</h2><p class="lead">Move shapes, connect them and rename them on a canvas. ProseMap writes the Mermaid source, and the diagram stays in the same Markdown file as your words.</p></div>
+   <a class="window canvas-window" href="assets/screenshots/canvas-en.webp" aria-label="Enlarge picture: The diagram editor"><svg class="lights" viewBox="0 0 52 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#ff5f57"/><circle cx="26" cy="6" r="6" fill="#febc2e"/><circle cx="46" cy="6" r="6" fill="#28c840"/></svg><picture><source media="(max-width: 640px)" srcset="assets/screenshots/canvas-phone-en.webp" width="1120" height="900"><img src="assets/screenshots/canvas-en.webp" width="2880" height="1800" alt="The diagram editor. A decision in the flowchart is selected, and its shape, name and next steps are in the panel on the right." loading="lazy" decoding="async"></picture></a>
+  </div>
+  <div class="kinds">
+   <div class="wrap">
+    <div class="heading"><h3>Seven kinds of diagram to edit by hand.</h3><p>Each one below was drawn by ProseMap from a few lines of Mermaid.</p></div>
+    <ul>
+     <li class="flowchart"><div><img src="assets/diagrams/flowchart-en.webp" width="215" height="287" alt="" loading="lazy" decoding="async"></div><span>Flowchart</span></li>
+     <li class="sequence"><div><img src="assets/diagrams/sequence-en.webp" width="533" height="254" alt="" loading="lazy" decoding="async"></div><span>Sequence</span></li>
+     <li class="state"><div><img src="assets/diagrams/state-en.webp" width="162" height="238" alt="" loading="lazy" decoding="async"></div><span>State</span></li>
+     <li class="class"><div><img src="assets/diagrams/class-en.webp" width="257" height="311" alt="" loading="lazy" decoding="async"></div><span>Class</span></li>
+     <li class="er"><div><img src="assets/diagrams/er-en.webp" width="308" height="325" alt="" loading="lazy" decoding="async"></div><span>Entity relationship</span></li>
+     <li class="mindmap"><div><img src="assets/diagrams/mindmap-en.webp" width="449" height="343" alt="" loading="lazy" decoding="async"></div><span>Mind map</span></li>
+     <li class="gantt"><div><img src="assets/diagrams/gantt-en.webp" width="1160" height="197" alt="" loading="lazy" decoding="async"></div><span>Gantt plan</span></li>
+    </ul>
+   </div>
+  </div>
+ </section>
+
+ <section class="together" id="shared-writing" aria-labelledby="together-title">
+  <div class="wrap">
+   <div>
+    <h2 id="together-title">Write the same paragraph together.</h2>
+    <p class="lead">Share a copy of your document and work on it at the same time. Point at a cursor to see whose it is. Screenshots and files you add are there for everyone in the room.</p>
+    <div class="facts">
+     <div><h3>On the same network</h3><p>Choose <strong>Share</strong>, then <strong>Host on this device</strong>. Guests join in a browser or in ProseMap.</p></div>
+     <div><h3>From anywhere</h3><p>Run the free collaboration server and send an invitation that lets people edit or only read.</p></div>
+    </div>
+    <a class="more" href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/docs/guide.md#shared-editing-sessions">How shared writing works</a>
+   </div>
+   <a class="window together-window" href="assets/screenshots/shared-writing-en.webp" aria-label="Enlarge picture: Two people online in the same document"><picture><source media="(max-width: 640px)" srcset="assets/screenshots/shared-writing-phone-en.webp" width="960" height="900"><img src="assets/screenshots/shared-writing-en.webp" width="2000" height="1280" alt="Two people online in the same document. One of them, Mira, has selected a few words, and her name shows at her cursor." loading="lazy" decoding="async"></picture></a>
+  </div>
+ </section>
+
+ <section class="ai" id="ai" aria-labelledby="ai-title">
+  <div class="wrap">
+   <div class="heading"><h2 id="ai-title">A little AI help.<br>The final say is yours.</h2><p class="lead">Connect a model you already use. It can answer questions about your document and suggest better wording. Nothing changes until you accept it.</p></div>
+   <div class="pair" style="--ask: 0.596fr; --review: 1.587fr">
+    <figure><a class="window" href="assets/screenshots/questions-panel-en.webp" aria-label="Enlarge picture: A question about the plan and its answer, in the assistant beside the document"><picture><img src="assets/screenshots/questions-panel-en.webp" width="680" height="1140" alt="A question about the plan and its answer, in the assistant beside the document." loading="lazy" decoding="async"></picture></a><figcaption><h3>Ask about what you are reading</h3><p>Ask about the whole document or only your selection, then keep asking.</p></figcaption></figure>
+    <figure><a class="window review-window" href="assets/screenshots/review-window-en.webp" aria-label="Enlarge picture: Two suggested changes, each with the original sentence above the new one, and buttons to reject or accept"><picture><source media="(max-width: 640px)" srcset="assets/screenshots/review-phone-en.webp" width="1096" height="1300"><img src="assets/screenshots/review-window-en.webp" width="1720" height="1084" alt="Two suggested changes, each with the original sentence above the new one, and buttons to reject or accept." loading="lazy" decoding="async"></picture></a><figcaption><h3>See each change before it happens</h3><p>The original and the suggestion sit together. Accept them, reject them, or continue the conversation.</p></figcaption></figure>
+   </div>
+   <div class="facts pair" style="--ask: 0.596fr; --review: 1.587fr">
+     <div><h3>Your own model</h3><p>OpenAI-compatible services and Anthropic both work. Save several connections and switch as you write.</p></div>
+     <div><h3>The right background</h3><p>Add up to 12 files from a local folder as references. Only the files you tick are sent.</p></div>
+   </div>
+  </div>
+ </section>
+
+ <section class="day" aria-labelledby="day-title">
+  <div class="wrap heading"><h2 id="day-title">Light by day,<br>dark by night.</h2><p class="lead">ProseMap follows your system, or keeps the look you choose. Your diagrams change with it.</p></div>
+  <div class="compare">
+   <div class="window">
+    <img src="assets/screenshots/workspace-en.webp" width="2880" height="1800" alt="The same window twice: in the light look on the left and in the dark look on the right." loading="lazy" decoding="async">
+    <img class="night" src="assets/screenshots/workspace-dark-en.webp" width="2880" height="1800" alt="" loading="lazy" decoding="async">
+    <svg class="lights" viewBox="0 0 52 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#ff5f57"/><circle cx="26" cy="6" r="6" fill="#febc2e"/><circle cx="46" cy="6" r="6" fill="#28c840"/></svg>
+    <input type="range" min="0" max="100" value="50" id="day-night" aria-label="Compare the light and the dark look">
+    <span class="handle" aria-hidden="true"></span>
+   </div>
+  </div>
+ </section>
+
+ <section class="files wrap" id="your-files" aria-labelledby="files-title">
+  <a class="window files-window" href="assets/screenshots/sidebar-en.webp" aria-label="Enlarge picture: The sidebar with a folder of Markdown files above the outline of the open document"><picture><img src="assets/screenshots/sidebar-en.webp" width="496" height="1296" alt="The sidebar with a folder of Markdown files above the outline of the open document." loading="lazy" decoding="async"></picture></a>
+  <div>
+   <h2 id="files-title">Your work belongs in your folder.</h2>
+   <p class="lead">Documents are ordinary Markdown files, and pasted pictures are saved beside them. Move them, keep versions of them, or open them in another tool.</p>
+   <div class="ledger">
+    <div><h3>Stays on your computer</h3><ul><li>Your documents and the pictures in them</li><li>Writing, preview and diagrams, which all work offline</li><li>Model keys, in your system’s credential store</li></ul></div>
+    <div><h3>Leaves only when you choose</h3><ul><li><strong>When you use AI,</strong> the text, references and conversation you picked go to the model service you set up. The data of embedded images stays here.</li><li><strong>When you share,</strong> the title, a copy of the text and the files you picked go to the collaboration server.</li></ul></div>
+   </div>
+   <a class="more" href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/docs/guide.md#ai-providers">How files and AI requests work</a>
+  </div>
+ </section>
+
+ <section class="download" id="download" aria-labelledby="download-title">
+  <div class="sea"><img src="assets/harbour.svg" width="1800" height="820" alt="" loading="lazy" decoding="async"></div>
+  <div class="wrap">
+   <div class="download-copy"><h2 id="download-title">Download ProseMap</h2><p class="lead">Version 0.22.5 is a preview, free under the MIT License. The packages aren’t signed by a known publisher yet, so your system may ask before it opens them.</p></div>
+   <div class="sheet">
+    <div class="platforms">
+     <div data-platform="mac"><h3>Mac<span class="yours" hidden>Your system</span></h3><p>macOS 11 or later, Apple silicon and Intel. The preview forgets model keys when you quit.</p><a class="button" href="https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.5/ProseMap-macOS-Preview-universal-v0.22.5.dmg">Download for Mac<small>.dmg</small></a><a class="also" href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/docs/guide.md#macos">How to install it</a></div>
+     <div data-platform="windows"><h3>Windows<span class="yours" hidden>Your system</span></h3><p>Windows 10 or 11, 64-bit.</p><a class="button" href="https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.5/ProseMap-Windows-x64-v0.22.5-setup.exe">Download for Windows<small>.exe</small></a><a class="also" href="https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.5/ProseMap-Windows-x64-v0.22.5.msi">MSI package instead</a></div>
+     <div data-platform="linux"><h3>Linux<span class="yours" hidden>Your system</span></h3><p>64-bit, built on Ubuntu 22.04.</p><a class="button" href="https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.5/ProseMap-Linux-x64-v0.22.5.AppImage">Download for Linux<small>.AppImage</small></a><a class="also" href="https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.5/ProseMap-Linux-x64-v0.22.5.deb">Debian package instead</a></div>
+    </div>
+    <div class="server"><div><h3>Collaboration server 0.20.0</h3><p>For shared writing beyond your own network. It runs on Windows or Linux x64 and has everything it needs inside.</p></div><p><a class="also" href="https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.20.0">Get the server</a><a class="also" href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/docs/server/README.md">Set it up</a></p></div>
+   </div>
+   <p class="notes"><a class="more" href="https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.22.5">Release notes and checksums</a></p>
+  </div>
+ </section>
+
+ <section class="faq wrap" aria-labelledby="faq-title">
+  <h2 id="faq-title">Good to know</h2>
+  <div>
+   <details><summary>Do I need AI to use ProseMap?</summary><p>No. Writing, local files, preview and diagrams all work without it. Connect a model when you want questions answered, wording improved or a diagram drafted.</p></details>
+   <details><summary>What does it cost?</summary><p>Nothing. ProseMap is open source under the MIT License. If you connect a model, its provider may charge for requests, including the ones that summarize a long conversation.</p></details>
+   <details><summary>Can I open my files in other tools?</summary><p>Yes. Documents are Markdown, diagrams are Mermaid source inside them, and pasted pictures use relative links. Positions you set by hand on the canvas last for that editing session; after that, diagrams lay themselves out from the source.</p></details>
+   <details><summary>What happens to my file when I share it?</summary><p>It stays as it is. Sharing works on a copy, and your original remains on your computer. Export ZIP saves the shared text with its pictures and files whenever you want to keep it.</p></details>
+   <details><summary>How finished is this version?</summary><p>It is a preview. The Mac app from the public download passed an end-to-end check with made-up documents: files, editing, diagrams, AI requests to a local test service, settings, and sharing with two browser guests. The Windows app was opened from its public installer and shared a document. The Linux app and Intel Macs have not been tried yet. The release notes have the details.</p></details>
+  </div>
+ </section>
 </main>
-<footer class="site-footer wrap"><div><a class="brand" href="./"><span class="brand-mark" aria-hidden="true">P</span><span>ProseMap</span></a><p>A clearer place for words and diagrams.</p></div><nav aria-label="Resources"><a href="https://github.com/kobe8bryant24lakers/prosemap">GitHub</a><a href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/docs/guide.md">User guide</a><a href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/LICENSE">MIT License</a></nav></footer>
-<dialog class="image-dialog" aria-label="Enlarge screenshot"><div class="image-dialog-toolbar"><p>Scroll to inspect the full-size image. Press Escape to close.</p><button class="button secondary" type="button" data-close-dialog autofocus>Close screenshot</button></div><div class="image-dialog-scroll" role="region" tabindex="0" aria-label="Full-size screenshot"><img src="assets/screenshots/workspace-en.webp" alt="" loading="lazy"></div></dialog>
+<footer>
+ <div class="wrap">
+  <a class="brand" href="./"><img src="assets/favicon.svg" width="34" height="34" alt="">ProseMap</a>
+  <nav aria-label="Resources"><a href="https://github.com/kobe8bryant24lakers/prosemap">GitHub</a><a href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/docs/guide.md">User guide</a><a href="https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.22.5">Release notes</a><a href="https://github.com/kobe8bryant24lakers/prosemap/blob/main/LICENSE">MIT License</a></nav>
+  <p>The pictures show the real v0.22.5 interface. The documents, people and AI answers in them are made up, and file access was simulated while they were taken. The chart is not a real place.</p>
+ </div>
+</footer>
+<dialog class="viewer" aria-label="Enlarged picture">
+ <div class="viewer-bar"><p>Scroll to see all of it. Press Escape to close.</p><button class="button light" type="button" data-close autofocus>Close</button></div>
+ <div class="viewer-scroll" role="region" tabindex="0" aria-label="Enlarged picture"><img alt=""></div>
+</dialog>
 </body>
 </html>

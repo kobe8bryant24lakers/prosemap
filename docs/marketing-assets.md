@@ -1,8 +1,8 @@
 # Product image provenance
 
 The pictures in [website/assets/screenshots](../website/assets/screenshots/) and
-[website/assets/diagrams](../website/assets/diagrams/) show the real v0.22.4
-production frontend, built from commit `f6de58b` and captured with
+[website/assets/diagrams](../website/assets/diagrams/) show the real v0.22.5
+production frontend, built from commit `9ce101c` and captured with
 [capture-marketing.mjs](../scripts/capture-marketing.mjs) and
 [capture-shared-writing.mjs](../scripts/capture-shared-writing.mjs). They are not
 generated mockups and are not retouched.

@@ -6,7 +6,7 @@
 
 **A local-first Markdown and Mermaid desktop workspace.** Write solo or with a coauthor, turn ideas into editable diagrams, and review AI suggestions before applying them.
 
-[Explore the product page](https://kobe8bryant24lakers.github.io/prosemap/) · [Download v0.22.4](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.22.4) · [User guide](docs/guide.md)
+[Explore the product page](https://kobe8bryant24lakers.github.io/prosemap/) · [Download v0.22.5](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.22.5) · [User guide](docs/guide.md)
 
 ## Write together in Markdown
 
@@ -27,7 +27,7 @@ Edit the same paragraph, follow each other’s cursors and see the preview updat
 | Give AI useful project context | Explicitly select up to 12 reference or source files from a local folder. Use the same selected context for writing and diagram assistance. |
 | Keep your existing file workflow | Open Markdown files and folders, paste images into a sibling `images/` folder, and open relative attachments in their default apps. |
 
-![ProseMap v0.22.4: a folder and the outline, Markdown source and the finished page of a made-up launch plan](website/assets/screenshots/workspace-en.webp)
+![ProseMap v0.22.5: a folder and the outline, Markdown source and the finished page of a made-up launch plan](website/assets/screenshots/workspace-en.webp)
 
 ## Give the idea a shape
 
@@ -51,7 +51,7 @@ Ask for clearer wording, a continuation, a summary, or a custom edit. Read the d
 
 ![Changes view showing original passages and synthetic AI suggestions before acceptance](website/assets/screenshots/review-en.webp)
 
-The shared writing image shows two real v0.22.4 sessions editing a synthetic document. The other screenshots show the v0.22.4 production frontend with synthetic documents and model replies. Native file operations are simulated for capture; these images do not establish installed desktop acceptance.
+The shared writing image shows two real v0.22.5 sessions editing a synthetic document. The other screenshots show the v0.22.5 production frontend with synthetic documents and model replies. Native file operations are simulated for capture; these images do not establish installed desktop acceptance.
 
 ## Start writing
 
@@ -59,15 +59,15 @@ The shared writing image shows two real v0.22.4 sessions editing a synthetic doc
 2. **Create or open a document.** Choose **File → New document**, **Open file** or **Open folder**. Local editing, split preview and Mermaid rendering work without an AI connection.
 3. **Connect a model when you want help.** In Settings, add an OpenAI-compatible Chat Completions or Anthropic Messages connection. Save multiple profiles and switch while you work.
 
-| Desktop platform | v0.22.4 downloads |
+| Desktop platform | v0.22.5 downloads |
 | --- | --- |
-| Windows 10/11 x64 | [EXE installer](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.4/ProseMap-Windows-x64-v0.22.4-setup.exe) · [MSI installer](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.4/ProseMap-Windows-x64-v0.22.4.msi). Unsigned preview packages. |
-| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.4/ProseMap-Linux-x64-v0.22.4.AppImage) · [DEB package](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.4/ProseMap-Linux-x64-v0.22.4.deb). Native Linux runtime acceptance is pending. |
-| macOS · Apple Silicon and Intel | [Download the universal preview DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.4/ProseMap-macOS-Preview-universal-v0.22.4.dmg). **ProseMap Preview** uses an ad-hoc signature without Apple notarization. Model credentials last until you quit. [Installation guide](docs/guide.md#macos). |
+| Windows 10/11 x64 | [EXE installer](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.5/ProseMap-Windows-x64-v0.22.5-setup.exe) · [MSI installer](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.5/ProseMap-Windows-x64-v0.22.5.msi). Unsigned preview packages. |
+| Linux x64 | [AppImage](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.5/ProseMap-Linux-x64-v0.22.5.AppImage) · [DEB package](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.5/ProseMap-Linux-x64-v0.22.5.deb). Native Linux runtime acceptance is pending. |
+| macOS · Apple Silicon and Intel | [Download the universal preview DMG](https://github.com/kobe8bryant24lakers/prosemap/releases/download/v0.22.5/ProseMap-macOS-Preview-universal-v0.22.5.dmg). **ProseMap Preview** uses an ad-hoc signature without Apple notarization. Model credentials last until you quit. [Installation guide](docs/guide.md#macos). |
 
 **Hosting shared writing?** The Windows x64 and Linux x64 server archives include Node and the browser editor. Extract the archive, set the service address and run the included launcher. [Server v0.20.0 downloads and checksums](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/server-v0.20.0) · [Server setup](docs/server/README.md).
 
-The app starts in Simplified Chinese on a Chinese system and in English on any other. **Settings → General** changes the language and the light or dark appearance without changing your document. Checksums are attached to the [release](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.22.4). Mobile apps are not implemented.
+The app starts in Simplified Chinese on a Chinese system and in English on any other. **Settings → General** changes the language and the light or dark appearance without changing your document. Checksums are attached to the [release](https://github.com/kobe8bryant24lakers/prosemap/releases/tag/v0.22.5). Mobile apps are not implemented.
 
 ## Your files. Your model. Your decision.
 
@@ -80,7 +80,7 @@ Model usage, including conversation compression, may incur provider charges. See
 
 ## Current release
 
-Press `Cmd/Ctrl+N` or right-click empty space in the **Local files** list and choose **New document**. The first save suggests the open workspace folder. Use **File → Save as** (`Cmd/Ctrl+Shift+S`) to make a copy and keep working in it. [What v0.22 changed](docs/releases/v0.22.0.md) · [v0.22.4 fixes and verification limits](docs/releases/v0.22.4.md) · [20-writer performance measurements](docs/releases/v0.18.2.md).
+Press `Cmd/Ctrl+N` or right-click empty space in the **Local files** list and choose **New document**. The first save suggests the open workspace folder. Use **File → Save as** (`Cmd/Ctrl+Shift+S`) to make a copy and keep working in it. [What v0.22 changed](docs/releases/v0.22.0.md) · [v0.22.5 fixes and verification limits](docs/releases/v0.22.5.md) · [20-writer performance measurements](docs/releases/v0.18.2.md).
 
 ## Develop locally
 
